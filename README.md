@@ -14,6 +14,8 @@ Recent foundational research has introduced rigorous mathematical frameworks to 
 **KLens was built to point the lens made possible by their research directly back at the mirror.** Rather than treating discussion as static textual outputs, KLens treats deliberative processes—across synthetic LLMs, human deliberation traces, and hybrid human-AI debates—as continuous-time nonlinear dynamical systems. By projecting non-linear belief trajectories into an observable Hilbert space, KLens investigates whether operator spectra can uncover the universal dynamics of how collectives form factions, isolate contrarians, and converge on key issue resolutions.
 
 > 📖 **Research Perspective (Working Draft)**: Read the cross-disciplinary whitepaper on this emerging area of study: [**[DRAFT] Spectral Telemetry and Operator-Theoretic Foundations for Multi-Agent Deliberation**](docs/RESEARCH_PERSPECTIVE.md).
+>
+> 🎨 **Visualization Guide & Fresh Benchmark Walkthroughs**: Explore all 9 dashboard styles (`rigor`, `fields`, `envelopes`, `footprints`, `ribbons`, `flow`, `narrative`, `paths`, `diagnostic`), the 3D MP4 tour renderer, and the 6-tab HTML5 explorer in [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md).
 
 ---
 
@@ -67,14 +69,23 @@ For low-level dynamical systems tracking, KLens plots the Koopman eigenvalues on
 * **2D Semantic Manifold & Centroid Drift (Panel C)**: Projects lifted state trajectories into principal observable coordinates (PC 1 vs. PC 2) and tracks the drift of the **Consensus Centroid $\bar{z}(t)$** (dashed gold path).
 * **Forward Trajectory Projection & Contraction Cone (Panel D)**: Projects agent belief states forward $k$ rounds ($\hat{\Psi}_{t+k} = \Psi_t \hat{K}^k$) to forecast whether subsequent rounds will contract toward consensus or expand into deadlock.
 
-### 4. Trajectory Paths, Alluvial Concept Flow & Narrative Insights
+### 4. 3D Concept Fields, Positional Shapes, Spectral Rigor & Interactive Explorer
 
-Beyond eigenvalue spectra, KLens includes dedicated views for persuasion paths, concept merges/splits, and structural power dynamics:
+Beyond eigenvalue spectra, KLens ships a full suite of multi-angle deliberation dashboards (see [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md) for full panel-by-panel walkthroughs and fresh benchmark runs):
 
-* **Directed Paths & Inflection Dossier (`--style paths`)**: Traces each participant from start diamond (`◇`) to end marker (`●`) in silence-aware PCA space, overlays semantic axis poles and concept pins, marks top merges (`Collection`) and splits (`Divergence`) with numbered badges (`#1`–`#K`), and lists contrastive wedge concepts and verbatim medoid claims in Panel D.
-* **Alluvial Faction-Flow (`--style flow`)**: Connects per-round cluster blocks across rounds with cubic Bezier participant ribbons to visualize coalition merges and splits directly beside contrastive wedge concepts, shared terms, and synchronized `K*(t)` contraction.
-* **Deliberation Narrative (`--style narrative`)**: Surfaces asymmetric **Framing Anchors vs. Co-opted Conceders** with lagged concept-transfer arcs, plots the $(K^*, \text{Velocity})$ deliberation phase portrait with agenda pivots ($\ge 45^\circ$), flags **False Consensus** (high shared vocabulary alongside high $\sin\theta$), and ranks **Catalyst / Bridge Turns**.
-* **Interactive Explorer (`--html`)**: Zero-dependency HTML5 timeline toggling between `2D Spatial Map`, `Alluvial Faction-Flow`, and `Narrative Insights` with clickable Cluster Lens term highlighting and verbatim round claims.
+* **3D Concept Fields & Planar Distinction (`--style fields`)**: Extracts $K$ macro-concept scalar fields with exact $d$-dim co-activation overlap $\Omega_{AB}$ and orientation angle $\theta^\circ$, separating overlapping 2D projections onto distinct `PC3` horizontal strata (`+PC3` / `z=0` / `−PC3`).
+* **Participant-as-Shape Positional Views (`--style envelopes`, `footprints`, `ribbons`)**: Models each participant as a normalized commitment simplex $\hat{a}_i(t) \in \Delta^{K-1}$ across concept strata—draping 3D coalition & dissenter membranes (`envelopes`), zero-occlusion small-multiples polar constellations (`footprints`), and `PC3`-ordered vertical commitment spines synchronized with $K^*(t)$ (`ribbons`).
+* **Spectral Rigor & Out-of-Sample Verification (`--style rigor`)**: Plots $|\lambda_2(t)|$ with terminal unit-disk inset, causal 1-step walk-forward EDMD forecast vs. observed $\|\Delta(t)\|_2$, high-dimensional local isolation rhythm (`MAD Z`), and exact $d$-dim pairwise alignment shift $\Delta S_{ij}$.
+* **Paths, Alluvial Faction-Flow & Deliberation Narrative (`--style paths`, `flow`, `narrative`)**: Traces directed semantic paths (`◇ → ●`), coalition merges/splits with wedge concepts, Framing Anchors vs. Co-opted Conceders, and catalyst bridge turns.
+* **Choreographed 3D MP4 Tour (`--video <path.mp4>`) & 6-Tab HTML5 Explorer (`--html <path.html>`)**: Renders 3-act HD MP4 camera orbits solving for the optimal unoccluded 3D vantage, plus a zero-dependency 6-tab browser explorer (`2D Spatial Map`, `Alluvial Faction-Flow`, `Narrative Insights`, `Spectral Rigor`, `3D Concept Fields`, and `Positional Shapes`).
+
+![3D Concept Fields — 1992 Bush-Clinton-Perot Debate](assets/vis/bush_1992_fields.png)
+
+![3D Positional Envelopes — 1992 Bush-Clinton-Perot Debate](assets/vis/bush_1992_envelopes.png)
+
+![Spectral Rigor — SCOTUS Trump v. United States (2024)](assets/vis/scotus_trump_rigor.png)
+
+![Stacked-Strata Positional Ribbons — Targeted-Adversary Negotiation](assets/vis/targeted_adv_ribbons.png)
 
 ---
 
@@ -516,14 +527,27 @@ from klens import (
     AlertConfig,
     HierarchicalConfig,
     plot_from_transcript_file,
+    render_concept_fields_dashboard,
+    render_concept_fields_video,
+    render_positional_envelopes_dashboard,
+    render_positional_footprints_dashboard,
+    render_positional_ribbons_dashboard,
+    export_interactive_timeline_html,
 )
 
-# --- Option A: One-line transcript visualization ---
+# --- Option A: One-line transcript visualization (any style) ---
 processor, saved_path = plot_from_transcript_file(
-    transcript_path="samples/delaware_merger_deliberation.json",
-    output_path="out/delaware_telemetry.png",
+    transcript_path="samples/debate_bush_clinton_perot_1992.json",
+    output_path="out/bush_envelopes.png",
+    style="envelopes",  # diagnostic | paths | flow | narrative | rigor | fields | envelopes | footprints | ribbons
     show=False,
 )
+# Emit additional views from the same processed stream without re-embedding
+render_concept_fields_dashboard(processor, output_path="out/bush_fields.png", show=False)
+render_positional_footprints_dashboard(processor, output_path="out/bush_footprints.png", show=False)
+render_positional_ribbons_dashboard(processor, output_path="out/bush_ribbons.png", show=False)
+render_concept_fields_video(processor, output_path="out/bush_3d_fields.mp4", fps=24, duration_sec=14.0)
+export_interactive_timeline_html(processor, output_path="out/bush_interactive.html")
 
 # --- Option B: Streaming ingestion & real-time monitoring ---
 # 1. Configure processor, alert thresholds, and scaling
