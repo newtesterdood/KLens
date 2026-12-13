@@ -32,6 +32,7 @@ class AlertConfig:
     alert_on_conformal_breach: bool = True
     spurious_kappa_threshold: float = 500.0
     spurious_lambda_2_threshold: float = 0.98
+    false_consensus_threshold: float = 0.65
     enabled: bool = True
 
     def __post_init__(self):
@@ -155,6 +156,10 @@ class SpectralMetrics:
     conformal_n_calibration: int = 0
     eigenvector_condition_number: Optional[float] = None
     spurious_mode_warning: bool = False
+    false_consensus_risk: Optional[float] = None
+    evidence_collapse_round: Optional[int] = None
+    integrity_verdict: str = ""
+    decision_robustness_margin: Optional[float] = None
 
     def __post_init__(self):
         if self.orthogonal_agent_detected and not self.rogue_agent_detected:

@@ -1480,6 +1480,18 @@ def render_spectral_dashboard(
             title=title or "Conformal Koopman Certification & Spectral Conditioning Audit",
             dpi=dpi,
         )
+    elif style == "integrity":
+        from klens.vis_integrity import render_deliberation_integrity_dashboard
+
+        return render_deliberation_integrity_dashboard(
+            source=source,
+            speakers=speakers,
+            rounds=rounds,
+            output_path=output_path,
+            show=show,
+            title=title or "Evidence Saturation, Conformity Audit & Belief Engine Integrity",
+            dpi=dpi,
+        )
 
     # 'telemetry' style
     plt = _ensure_matplotlib(show=show)

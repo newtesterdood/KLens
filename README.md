@@ -15,7 +15,7 @@ Recent foundational research has introduced rigorous mathematical frameworks to 
 
 > 📖 **Research Perspective (Working Draft)**: Read the cross-disciplinary whitepaper on this emerging area of study: [**[DRAFT] Spectral Telemetry and Operator-Theoretic Foundations for Multi-Agent Deliberation**](docs/RESEARCH_PERSPECTIVE.md).
 >
-> 🎨 **Visualization Guide & Fresh Benchmark Walkthroughs**: Explore all 17 `--style` CLI dashboard modes (`conformal`, `triad`, `leverage`, `basins`, `spectrum`, `rigor`, `fields`, `envelopes`, `footprints`, `ribbons`, `flow`, `narrative`, `paths`, `diagnostic`, plus `telemetry`, `evolution`, and counterfactual `shortcut`), the 3D MP4 tour renderer, and the 6-tab HTML5 explorer in [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md). See [**docs/CONFORMAL_KOOPMAN_UPGRADE_PLAN.md**](docs/CONFORMAL_KOOPMAN_UPGRADE_PLAN.md) for the Split Conformal Koopman roadmap (`arXiv:2610.28285`).
+> 🎨 **Visualization Guide & Fresh Benchmark Walkthroughs**: Explore all 18 `--style` CLI dashboard modes (`conformal`, `integrity`, `triad`, `leverage`, `basins`, `spectrum`, `rigor`, `fields`, `envelopes`, `footprints`, `ribbons`, `flow`, `narrative`, `paths`, `diagnostic`, plus `telemetry`, `evolution`, and counterfactual `shortcut`), the 3D MP4 tour renderer, and the 6-tab HTML5 explorer in [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md). See [**docs/CONFORMAL_KOOPMAN_UPGRADE_PLAN.md**](docs/CONFORMAL_KOOPMAN_UPGRADE_PLAN.md) for the full 3-phase Conformal Koopman + Integrity roadmap (`arXiv:2610.28285`, `2612.03780`, `2605.15343`).
 >
 > 🏛️ **System Architecture Diagram**: Interactive editorial SVG/HTML blueprint in [**docs/klens_architecture.html**](docs/klens_architecture.html) ([SVG](assets/klens_architecture.svg) · [PNG](assets/klens_architecture.png)).
 
@@ -79,9 +79,10 @@ For low-level dynamical systems tracking, KLens plots the Koopman eigenvalues on
 
 ### 4. Triad, Leverage, Dynamical Basins, Multi-Mode Spectra, 3D Concept Fields & Positional Shapes
 
-Beyond basic eigenvalue telemetry, KLens ships **17 `--style` dashboards** spanning conformal certification, dynamical flow, counterfactual leverage, triad geometry, and 3D concept strata (see [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md) for full panel-by-panel walkthroughs and fresh benchmark runs):
+Beyond basic eigenvalue telemetry, KLens ships **18 `--style` dashboards** spanning conformal certification, evidence integrity, dynamical flow, counterfactual leverage, triad geometry, and 3D concept strata (see [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md) for full panel-by-panel walkthroughs and fresh benchmark runs):
 
-* **Conformal Koopman Certification & Spectral Conditioning Audit (`--style conformal`)**: Calibrates the spectral envelope prefactor $q_{1-\delta}$ (`arXiv:2610.28285`, Eq. 4–7) against uncalibrated $C=1$ and conservative $\kappa(W)$ bounds, plots Corollary 1 simultaneous deadline curves $\widehat{T}_{\text{CK}}(\varepsilon)$ across $\varepsilon \in [10^{-1}, 10^{-4}]$, distinguishes exchangeable Split CP corpora from single-trace empirical sub-trajectories, and sweeps RFF dictionary width $D$ to guard against $\kappa(W)$-driven spurious near-unit eigenvalues (§IV-4).
+* **Conformal Koopman Certification & Spectral Conditioning Audit (`--style conformal`)**: Calibrates the spectral envelope prefactor $q_{1-\delta}$ (`arXiv:2610.28285`, Eq. 4–7) against uncalibrated $C=1$ and conservative $\kappa(W)$ bounds, plots Corollary 1 simultaneous deadline curves $\widehat{T}_{\text{CK}}(\varepsilon)$ across $\varepsilon \in [10^{-1}, 10^{-4}]$, distinguishes exchangeable Split CP corpora (`--calibration-dir`) from single-trace empirical sub-trajectories, and sweeps RFF dictionary width $D$ to guard against $\kappa(W)$-driven spurious near-unit eigenvalues (§IV-4).
+* **Evidence Saturation, Conformity Audit & Belief Engine Integrity (`--style integrity`)**: Tracks DISSENT evidence novelty decay & Evidence Collapse Point (`arXiv:2612.03780`), decomposes agent transitions into Evidence-Grounded Shifts vs. Echo Assimilation vs. Isolation (`arXiv:2606.00820`), maps Belief Engine log-odds Uptake–Anchoring `(u, a)` profiles (`arXiv:2605.15343`), and certifies collective stance robustness via Theorem 2 (`arXiv:2610.28285`).
 
 * **Geometric Triad Compass & Eigenmode Tug-of-War (`--style triad`)**: Semicircular polar compass plotting every speaker by dispute-axis angle $\theta_i$ and local residual $d_i^{\text{local}}$, paired with the exact primal sub-dominant eigenvector loading tug-of-war (`agent_mode_loadings`) and round-by-round triad role strip (`Consensus` / `Outlier` / `Contrarian` / `Orthogonal`).
 * **Spectral Leverage & Counterfactual Keystone Map (`--style leverage`)**: Exact leave-one-out counterfactual quadrants comparing Friction Leverage $\Delta|\lambda_2|^{(-i)}$ against Diversity Leverage $\Delta K^{*(-i)}$ (separating *Principled Holdouts*, *Consensus Bridges*, *Pure Friction*, and *Redundant Echoes*), paired with a directed Lead-Lag Vocabulary Transfer matrix $L_{ij}$.
@@ -433,6 +434,7 @@ klens plot samples/debate_bush_clinton_perot_1992.json --style leverage --output
 klens plot samples/debate_bush_clinton_perot_1992.json --style basins --output out/bush_perot_basins.png
 klens plot samples/scotus_trump_v_us_2024.json --style spectrum --output out/scotus_trump_spectrum.png
 klens plot samples/scotus_trump_v_us_2024.json --style conformal --output out/scotus_trump_conformal.png
+klens plot samples/scotus_trump_v_us_2024.json --style integrity --output out/scotus_trump_integrity.png
 klens plot samples/debate_bush_clinton_perot_1992.json --video out/bush_perot_3d_fields.mp4
 
 # Or use the standalone Python file loader
@@ -483,6 +485,7 @@ from klens import (
     render_concept_fields_video,
     render_koopman_basins_dashboard,
     render_conformal_koopman_dashboard,
+    render_deliberation_integrity_dashboard,
     render_multimode_spectrum_dashboard,
     render_positional_envelopes_dashboard,
     render_positional_footprints_dashboard,
@@ -492,11 +495,11 @@ from klens import (
     export_interactive_timeline_html,
 )
 
-# --- Option A: One-line transcript visualization (any of the 17 styles) ---
+# --- Option A: One-line transcript visualization (any of the 18 styles) ---
 processor, saved_path = plot_from_transcript_file(
     transcript_path="samples/debate_bush_clinton_perot_1992.json",
     output_path="out/bush_triad.png",
-    style="triad",  # conformal | triad | leverage | basins | spectrum | rigor | fields | envelopes | footprints | ribbons | paths | flow | narrative | diagnostic | telemetry | evolution | shortcut
+    style="triad",  # conformal | integrity | triad | leverage | basins | spectrum | rigor | fields | envelopes | footprints | ribbons | paths | flow | narrative | diagnostic | telemetry | evolution | shortcut
     show=False,
 )
 # Emit additional views from the same processed stream without re-embedding

@@ -77,6 +77,13 @@ def format_semantic_synthesis_summary(m: SpectralMetrics) -> str:
     ]
     if conformal_line:
         lines.append(conformal_line)
+    if m.false_consensus_risk is not None:
+        ecp_s = f"ECP=R{m.evidence_collapse_round}" if m.evidence_collapse_round is not None else "No ECP"
+        rho_cp_s = f"{m.decision_robustness_margin:.2f}" if m.decision_robustness_margin is not None else "n/a"
+        lines.append(
+            f"• Deliberation Integrity (DISSENT + Belief Engine): {m.integrity_verdict} "
+            f"| False-Consensus Risk={m.false_consensus_risk:.2f} | {ecp_s} | Thm 2 ρ_CP={rho_cp_s}"
+        )
     lines.extend([
         f"• Center of Disagreement: {synth.center_of_disagreement}",
         f"  \"{synth.center_of_disagreement_statement}\"",
@@ -403,9 +410,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     run_parser.add_argument(
         "--style",
-        choices=["telemetry", "diagnostic", "evolution", "shortcut", "paths", "flow", "narrative", "rigor", "fields", "envelopes", "footprints", "ribbons", "triad", "leverage", "basins", "spectrum", "conformal"],
+        choices=["telemetry", "diagnostic", "evolution", "shortcut", "paths", "flow", "narrative", "rigor", "fields", "envelopes", "footprints", "ribbons", "triad", "leverage", "basins", "spectrum", "conformal", "integrity"],
         default="telemetry",
-        help="Plot style: telemetry, diagnostic, evolution, shortcut, paths, flow, narrative, rigor, fields, envelopes, footprints, ribbons, triad, leverage, basins, spectrum, or conformal (default: telemetry)",
+        help="Plot style: telemetry, diagnostic, evolution, shortcut, paths, flow, narrative, rigor, fields, envelopes, footprints, ribbons, triad, leverage, basins, spectrum, conformal, or integrity (default: telemetry)",
     )
     run_parser.add_argument(
         "--html",
@@ -449,9 +456,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     plot_parser.add_argument(
         "--style",
-        choices=["telemetry", "diagnostic", "evolution", "shortcut", "paths", "flow", "narrative", "rigor", "fields", "envelopes", "footprints", "ribbons", "triad", "leverage", "basins", "spectrum", "conformal"],
+        choices=["telemetry", "diagnostic", "evolution", "shortcut", "paths", "flow", "narrative", "rigor", "fields", "envelopes", "footprints", "ribbons", "triad", "leverage", "basins", "spectrum", "conformal", "integrity"],
         default="telemetry",
-        help="Plot style: telemetry, diagnostic, evolution, shortcut, paths, flow, narrative, rigor, fields, envelopes, footprints, ribbons, triad, leverage, basins, spectrum, or conformal (default: telemetry)",
+        help="Plot style: telemetry, diagnostic, evolution, shortcut, paths, flow, narrative, rigor, fields, envelopes, footprints, ribbons, triad, leverage, basins, spectrum, conformal, or integrity (default: telemetry)",
     )
     plot_parser.add_argument(
         "--html",
@@ -575,6 +582,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 suffix = "_spectrum.png"
             elif args.style == "conformal":
                 suffix = "_conformal.png"
+            elif args.style == "integrity":
+                suffix = "_integrity.png"
             else:
                 suffix = "_telemetry.png"
             plot_target = os.path.join("out", f"{base}{suffix}")

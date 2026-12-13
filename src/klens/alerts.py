@@ -117,6 +117,30 @@ class AlertMonitor:
                 )
             )
 
+        if (
+            metrics.is_converging
+            and metrics.false_consensus_risk is not None
+            and metrics.false_consensus_risk >= self.config.false_consensus_threshold
+        ):
+            ecp_note = (
+                f", ECP at Round {metrics.evidence_collapse_round}"
+                if metrics.evidence_collapse_round is not None
+                else ""
+            )
+            alerts.append(
+                Alert(
+                    level=AlertLevel.WARNING,
+                    code="FALSE_CONSENSUS_RISK",
+                    message=(
+                        f"Elevated false-consensus risk ({metrics.false_consensus_risk:.2f} >= "
+                        f"{self.config.false_consensus_threshold:.2f}{ecp_note}): contractive convergence "
+                        f"driven by ungrounded echo assimilation (arXiv:2612.03780)."
+                    ),
+                    round_id=r_id,
+                    metric_value=float(metrics.false_consensus_risk),
+                )
+            )
+
         limit = min(self.config.orthogonal_persistence_rounds, self.config.rogue_persistence_rounds)
         sig_ok = (not self.config.require_statistical_significance) or metrics.is_statistically_orthogonal
         if self.history and limit > 1 and sig_ok:

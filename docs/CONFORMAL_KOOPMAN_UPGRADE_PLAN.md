@@ -116,11 +116,11 @@ Additional caveats enforced in code and UI:
   - `SPURIOUS_EIGENVALUE_WARNING`: fires when $\kappa(W)$ exceeds `spurious_kappa_threshold` while $|\hat{\lambda}_2| \ge 0.98$ (or when the §IV-4 dictionary sweep flags the active RFF width).
 - Wired `--calibration-dir` and `--conformal-csv` into `klens run` and `klens plot` (`src/klens/cli.py`).
 
-### Phase 3 — Theorem 2 Decision Robustness & Cross-Paper Synergy *(Future Research)*
-Combine `arXiv:2610.28285` with the six companion 2025–2026 papers downloaded in `research/papers/`:
-- **DISSENT (`2612.03780`)** & **Okawa (`2608.02827`)**: Pair conformal convergence certification with *evidence-grounded false-consensus detection* so KLens distinguishes genuine contractive consensus from sycophantic/biased collapse.
-- **Hao et al. (`2606.00820`)** & **Belief Engine (`2605.15343`)**: Decompose agent stance shifts into *principled belief revision* vs. *conformity flips* and attach Theorem 2 conformal margins $\hat{\rho}_{\text{CP}}$ to auditable stance scores.
-- **He et al. (`2602.12583`)** & **Bakker (`2506.15589`)**: Extend KLens's hierarchical macro-faction coarse-graining with multi-scale Koopman operators and LLM dialog influence graphs, using Split CP across simulated dialog ensembles to calibrate finite-sample convergence envelopes.
+### Phase 3 — Theorem 2 Decision Robustness & Cross-Paper Synergy *(Implemented)*
+Combined `arXiv:2610.28285` (Theorem 2 decision robustness margin) with the companion 2026 papers in `research/papers/` inside `src/klens/evidence.py`, `src/klens/vis_integrity.py` (`--style integrity`), and `AlertMonitor`:
+- **DISSENT (`2612.03780`) Evidence Novelty & Collapse Point (ECP)**: Tracks turn-level cosine novelty against the cumulative semantic evidence pool (§3.3.1), patience-based Evidence Collapse Point (§3.3.2), and `Iso` vs. `Ass` stance-move transitions (§3.4 Eq. 1–2), surfacing a `FALSE_CONSENSUS_RISK` alert whenever contractive convergence is driven by ungrounded echo assimilation.
+- **Hao et al. (`2606.00820`) & Belief Engine (`2605.15343`)**: Separates *Evidence-Grounded Shifts* from *Echo Assimilation* and fits each participant's deterministic log-odds **Uptake–Anchoring `(u, a)` profile** (Eq. 1) on the uncentered primary dispute axis, attaching Theorem 2's conformal robustness margin $\hat{\rho}_{\text{CP}}$ to the collective stance trajectory $\bar{S}(t)$.
+- **He et al. (`2602.12583`) & Bakker (`2506.15589`)**: Provide the multi-scale hierarchical Koopman and dialog-simulation foundation for future multi-run calibration benchmarks using `--calibration-dir`.
 
 ---
 

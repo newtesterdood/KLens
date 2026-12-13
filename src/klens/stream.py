@@ -7,6 +7,7 @@ import numpy as np
 
 from klens.alerts import AlertMonitor
 from klens.encoders import TextEncoder, TfidfTextEncoder
+from klens.evidence import analyze_deliberation_integrity
 from klens.exporter import CSVLogExporter
 from klens.models import (
     Alert,
@@ -137,6 +138,7 @@ class LiveTranscriptStreamProcessor:
         self.latest_feature_names: List[str] = []
         self.latest_metrics: Optional[SpectralMetrics] = None
         self.latest_conformal_certificate: Optional[dict[str, object]] = None
+        self.latest_integrity_audit: Optional[dict[str, object]] = None
 
         if auto_init_csv:
             self.init_csv_log()
@@ -341,6 +343,15 @@ class LiveTranscriptStreamProcessor:
         else:
             self.latest_conformal_certificate = None
 
+        integrity = analyze_deliberation_integrity(
+            Z=Z,
+            speakers=speakers,
+            rounds=rounds,
+            delta=self.conformal_config.delta,
+            active_mask=appeared_mask,
+        )
+        self.latest_integrity_audit = integrity
+
         metrics = SpectralMetrics(
             round_id=current_round,
             active_agents_count=N,
@@ -381,6 +392,10 @@ class LiveTranscriptStreamProcessor:
             conformal_n_calibration=conf_n_cal,
             eigenvector_condition_number=conf_kappa_w,
             spurious_mode_warning=conf_spurious,
+            false_consensus_risk=float(integrity["false_consensus_risk"]),
+            evidence_collapse_round=integrity["ecp_round"],
+            integrity_verdict=str(integrity["integrity_verdict"]),
+            decision_robustness_margin=float(integrity["decision_margin"]["certified_margin"]),
         )
 
         new_alerts = self.alert_monitor.evaluate(metrics)

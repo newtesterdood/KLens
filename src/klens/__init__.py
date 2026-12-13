@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from klens.alerts import AlertMonitor
 from klens.encoders import TextEncoder, TfidfTextEncoder
+from klens.evidence import analyze_deliberation_integrity
 from klens.exporter import CONFORMAL_COLUMNS, CSVLogExporter, DEFAULT_COLUMNS
 from klens.models import (
     Alert,
@@ -56,6 +57,7 @@ from klens.vis import (
 )
 from klens.vis_basins import extract_koopman_basins_data, render_koopman_basins_dashboard
 from klens.vis_conformal import extract_conformal_koopman_data, render_conformal_koopman_dashboard
+from klens.vis_integrity import extract_deliberation_integrity_data, render_deliberation_integrity_dashboard
 from klens.vis_leverage import extract_spectral_leverage_data, render_spectral_leverage_dashboard
 from klens.vis_spectrum import extract_multimode_spectrum_data, render_multimode_spectrum_dashboard
 from klens.vis_triad import extract_triad_compass_data, render_triad_compass_dashboard
@@ -80,6 +82,7 @@ __all__ = [
     "TextEncoder",
     "TfidfTextEncoder",
     "TranscriptTurn",
+    "analyze_deliberation_integrity",
     "apply_silent_speaker_carry_forward",
     "classify_geometric_triad",
     "cluster_factions",
@@ -96,6 +99,7 @@ __all__ = [
     "detect_rogue_from_states",
     "extract_centroid_keywords",
     "extract_conformal_koopman_data",
+    "extract_deliberation_integrity_data",
     "extract_koopman_basins_data",
     "extract_last_active_states",
     "extract_multimode_spectrum_data",
@@ -111,6 +115,7 @@ __all__ = [
     "render_concept_fields_video",
     "render_concept_flow_dashboard",
     "render_conformal_koopman_dashboard",
+    "render_deliberation_integrity_dashboard",
     "render_koopman_basins_dashboard",
     "render_multimode_spectrum_dashboard",
     "render_narrative_dashboard",

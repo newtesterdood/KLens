@@ -1,6 +1,6 @@
 # KLens Visualization Guide & Fresh Benchmark Walkthroughs
 
-KLens provides **17 `--style` static dashboard modes** (14 primary analytical dashboards plus the default `telemetry` alias, compact `evolution`, and counterfactual `shortcut` views), a **choreographed 3D MP4 video renderer**, a **zero-dependency 6-tab HTML5 interactive explorer**, and an **editorial 4-layer System Architecture Diagram** ([`docs/klens_architecture.html`](klens_architecture.html) · [SVG](../assets/klens_architecture.svg) · [PNG](../assets/klens_architecture.png)). Every visualization reads directly from the exact $d$-dimensional semantic state tensor $Z \in \mathbb{R}^{T \times N \times d}$ and Koopman operator telemetry without altering the underlying spectral solver.
+KLens provides **18 `--style` static dashboard modes** (15 primary analytical dashboards plus the default `telemetry` alias, compact `evolution`, and counterfactual `shortcut` views), a **choreographed 3D MP4 video renderer**, a **zero-dependency 6-tab HTML5 interactive explorer**, and an **editorial 4-layer System Architecture Diagram** ([`docs/klens_architecture.html`](klens_architecture.html) · [SVG](../assets/klens_architecture.svg) · [PNG](../assets/klens_architecture.png)). Every visualization reads directly from the exact $d$-dimensional semantic state tensor $Z \in \mathbb{R}^{T \times N \times d}$ and Koopman operator telemetry without altering the underlying spectral solver.
 
 ![KLens 4-Layer System Architecture](../assets/klens_architecture.png)
 
@@ -15,6 +15,7 @@ KLens provides **17 `--style` static dashboard modes** (14 primary analytical da
 | **Koopman Basin Streamlines** | `--style basins` | Where is the learned Koopman operator pulling the debate next (contractive sink vs. expansive saddle/repeller)? | Visual phase-portrait dynamics with transparent walk-forward confidence |
 | **Multi-Mode Spectral Waterfall** | `--style spectrum` | Is the debate monotonically decaying, stuck in an oscillatory ping-pong cycle, or experiencing non-normal transient growth? | Detecting hidden secondary deadlock modes ($\lambda_3..\lambda_5$) and overshoot |
 | **Conformal Koopman Certification** | `--style conformal` | How tight is the calibrated disagreement envelope $q_{1-\delta}\hat{\rho}^k$ vs. uncalibrated $C=1$ and conservative $\kappa(W)$, and is the RFF dictionary well-conditioned? | Finite-sample Split CP deadline curves $\widehat{T}_{\text{CK}}(\varepsilon)$ (Corollary 1) and §IV-4 spurious-mode audits (`arXiv:2610.28285`) |
+| **Deliberation Integrity & Conformity** | `--style integrity` | Is convergence evidence-grounded or echo-driven false consensus, what is each agent's Belief Engine `(u, a)` profile, and how robust is the collective decision? | Detecting premature false consensus (DISSENT `2612.03780`), uptake–anchoring profiles (Belief Engine `2605.15343`), and Theorem 2 robustness margins |
 | **Spectral Rigor** | `--style rigor` | Is the Koopman operator predictive out-of-sample, and which pairs converged vs. polarized without PCA distortion? | Quantitative validation, peer review, adversarial negotiation audits |
 | **3D Concept Fields** | `--style fields` | Which macro-concepts exist, how closely do they overlap in $d$-space, and which concepts sit on distinct `PC3` strata? | Discovering semantic structure, non-overlapping planes, and concept relations |
 | **3D Positional Envelopes** | `--style envelopes` | How do focal coalitions and dissenters drape across multiple concept strata simultaneously? | Comparing coalition vs. dissenter multi-layer stances and volumetric overlap |
@@ -282,6 +283,24 @@ On *Trump v. United States* (`|\hat{\lambda}_2| = 0.9614`), uncalibrated $C=1$ (
 
 ![Conformal Koopman Certification — 1992 Bush-Clinton-Perot Debate](../assets/vis/bush_1992_full_conformal.png)
 
+### 6F. Evidence Saturation, Conformity Audit & Belief Engine Integrity (`--style integrity`)
+
+Unifies DISSENT (`arXiv:2612.03780`), Hao et al. (`arXiv:2606.00820`), Belief Engine (`arXiv:2605.15343`), and Dey & Marchetti Theorem 2 (`arXiv:2610.28285`) to audit *whether* convergence is backed by novel evidence rather than sycophantic echo assimilation:
+
+- **Panel A**: Round-by-round evidence novelty rate, novelty margin $1 - s_{\max}$, and Evidence Collapse Point (ECP) overlaid with normalized disagreement $d_k / d_0$.
+- **Panel B**: Stance-move taxonomy contrasting *Evidence-Grounded Shifts*, *Echo Assimilation (Conformity Risk)*, *Independent Isolation / Dissent*, and *Anchored Holds*.
+- **Panel C**: Belief Engine log-odds **Uptake–Anchoring `(u, a)`** behavioral map classifying participants into *Anchored Holdouts*, *Balanced Deliberators*, *High-Uptake Conceders*, and *Unexplained Drifters*.
+- **Panel D**: Dispute-axis stance trajectories $S_i(t) \in [-1, +1]$ and collective mean $\bar{S}(t)$ with Theorem 2 conformal decision robustness margin $\hat{\rho}_{\text{CP}}$.
+
+```bash
+klens plot samples/scotus_trump_v_us_2024.json --style integrity --output assets/vis/scotus_trump_integrity.png
+klens plot samples/real_llm_negotiation_gpt4_coop.json --style integrity --output assets/vis/gpt4_coop_integrity.png
+```
+
+![Deliberation Integrity — SCOTUS Trump v. United States (2024)](../assets/vis/scotus_trump_integrity.png)
+
+![Deliberation Integrity — GPT-4 Cooperative Multi-Agent Negotiation](../assets/vis/gpt4_coop_integrity.png)
+
 ---
 
 ## 7. Choreographed 3D Concept Fields Video (`--video`)
@@ -333,6 +352,7 @@ from klens import (
     render_concept_fields_dashboard,
     render_concept_fields_video,
     render_conformal_koopman_dashboard,
+    render_deliberation_integrity_dashboard,
     render_koopman_basins_dashboard,
     render_multimode_spectrum_dashboard,
     render_positional_envelopes_dashboard,
@@ -343,7 +363,7 @@ from klens import (
     export_interactive_timeline_html,
 )
 
-# 1. One-line render with any of the 17 styles
+# 1. One-line render with any of the 18 styles
 processor, out_png = plot_from_transcript_file(
     transcript_path="samples/debate_bush_clinton_perot_1992.json",
     output_path="out/bush_triad.png",
