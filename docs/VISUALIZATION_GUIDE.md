@@ -1,6 +1,8 @@
 # KLens Visualization Guide & Fresh Benchmark Walkthroughs
 
-KLens provides **12 `--style` static dashboard modes** (9 primary analytical dashboards plus the default `telemetry` alias, compact `evolution`, and counterfactual `shortcut` views), a **choreographed 3D MP4 video renderer**, and a **zero-dependency 6-tab HTML5 interactive explorer**. Every visualization reads directly from the exact $d$-dimensional semantic state tensor $Z \in \mathbb{R}^{T \times N \times d}$ and Koopman operator telemetry without altering the underlying spectral solver.
+KLens provides **16 `--style` static dashboard modes** (13 primary analytical dashboards plus the default `telemetry` alias, compact `evolution`, and counterfactual `shortcut` views), a **choreographed 3D MP4 video renderer**, a **zero-dependency 6-tab HTML5 interactive explorer**, and an **editorial 4-layer System Architecture Diagram** ([`docs/klens_architecture.html`](klens_architecture.html) · [SVG](../assets/klens_architecture.svg) · [PNG](../assets/klens_architecture.png)). Every visualization reads directly from the exact $d$-dimensional semantic state tensor $Z \in \mathbb{R}^{T \times N \times d}$ and Koopman operator telemetry without altering the underlying spectral solver.
+
+![KLens 4-Layer System Architecture](../assets/klens_architecture.png)
 
 ---
 
@@ -8,6 +10,10 @@ KLens provides **12 `--style` static dashboard modes** (9 primary analytical das
 
 | Style / Output | CLI Flag | Core Question Answered | Best Suited For |
 | :--- | :--- | :--- | :--- |
+| **Triad Compass & Tug-of-War** | `--style triad` | Why is someone dissenting (180° Contrarian vs. 90° Orthogonal vs. Outlier), and who pulls the slowest eigenmode $\lambda_2$? | Separating substantive opposition from lateral framing and procedural outliers |
+| **Spectral Leverage & Keystones** | `--style leverage` | Who is a Principled Holdout vs. Consensus Bridge vs. Redundant Echo, and who drives vocabulary adoption? | Actionable facilitator triage and leave-one-out counterfactual impact |
+| **Koopman Basin Streamlines** | `--style basins` | Where is the learned Koopman operator pulling the debate next (contractive sink vs. expansive saddle/repeller)? | Visual phase-portrait dynamics with transparent walk-forward confidence |
+| **Multi-Mode Spectral Waterfall** | `--style spectrum` | Is the debate monotonically decaying, stuck in an oscillatory ping-pong cycle, or experiencing non-normal transient growth? | Detecting hidden secondary deadlock modes ($\lambda_3..\lambda_5$) and overshoot |
 | **Spectral Rigor** | `--style rigor` | Is the Koopman operator predictive out-of-sample, and which pairs converged vs. polarized without PCA distortion? | Quantitative validation, peer review, adversarial negotiation audits |
 | **3D Concept Fields** | `--style fields` | Which macro-concepts exist, how closely do they overlap in $d$-space, and which concepts sit on distinct `PC3` strata? | Discovering semantic structure, non-overlapping planes, and concept relations |
 | **3D Positional Envelopes** | `--style envelopes` | How do focal coalitions and dissenters drape across multiple concept strata simultaneously? | Comparing coalition vs. dissenter multi-layer stances and volumetric overlap |
@@ -195,7 +201,69 @@ klens run samples/debate_bush_clinton_perot_1992.json \
 
 ---
 
-## 6. Choreographed 3D Concept Fields Video (`--video`)
+## 6. Triad Compass, Spectral Leverage, Dynamical Basins & Multi-Mode Spectra (`triad`, `leverage`, `basins`, `spectrum`)
+
+### 6A. Geometric Triad Compass & Koopman Eigenmode Tug-of-War (`--style triad`)
+
+Combines three views of exact geometric dissent and slow-mode ownership:
+- **Panel A (Polar Triad Compass)**: Plots active speakers at dispute-axis angle $\theta_i = \arccos(\cos\angle(z_i - \bar{z}, v_1)) \in [0^\circ, 180^\circ]$ and local residual radius $r_i = d_i^{\text{local}}$, separating `Consensus`, `Outlier`, `Contrarian` ($180^\circ$), and `Orthogonal` ($90^\circ$).
+- **Panel B (Bipolar Koopman Eigenmode Tug-of-War)**: Diverging bar chart of exact primal sub-dominant eigenvector loadings (`agent_mode_loadings`) with the opposing slow-mode vocabulary terms.
+- **Panel C (Round-by-Round Triad Strip)**: Causal role evolution across rounds $t = 2 \dots T$ with `MAD Z ≥ 2.0` significance markers.
+
+```bash
+klens run samples/real_llm_werewolf_gpt5_vs_gemini.json --style triad --plot assets/vis/werewolf_triad.png
+klens run samples/fomc_monetary_policy_aug2011.json --style triad --plot assets/vis/fomc_2011_triad.png
+klens run samples/debate_bush_clinton_perot_1992.json --style triad --plot assets/vis/bush_1992_triad.png
+```
+
+![Geometric Triad Compass — GPT-5 vs. Gemini Werewolf](../assets/vis/werewolf_triad.png)
+
+![Geometric Triad Compass — FOMC August 2011](../assets/vis/fomc_2011_triad.png)
+
+![Geometric Triad Compass — 1992 Bush-Clinton-Perot Debate](../assets/vis/bush_1992_triad.png)
+
+### 6B. Spectral Leverage & Counterfactual Keystone Map (`--style leverage`)
+
+Runs exact leave-one-out counterfactuals $Z^{(-i)}$ for every speaker to measure **Friction Leverage** $\Delta|\lambda_2|^{(-i)} = |\lambda_2| - |\lambda_2^{(-i)}|$ vs. **Diversity Leverage** $\Delta K^{*(-i)} = K^* - K^{*(-i)}$, paired with an asymmetric **Lead-Lag Vocabulary Transfer** matrix $L_{ij} \in [0, 1]$ ($t \to t+1$):
+
+```bash
+klens run samples/debate_bush_clinton_perot_1992.json --style leverage --plot assets/vis/bush_1992_leverage.png
+klens run samples/real_llm_negotiation_targeted_adv.json --style leverage --plot assets/vis/targeted_adv_leverage.png
+```
+
+![Spectral Leverage — 1992 Bush-Clinton-Perot Debate](../assets/vis/bush_1992_leverage.png)
+
+![Spectral Leverage — Targeted-Adversary Negotiation](../assets/vis/targeted_adv_leverage.png)
+
+### 6C. Koopman Dynamical Phase-Portrait & Basin Streamlines (`--style basins`)
+
+Evaluates the fitted RFF-EDMD operator $\hat{K}$ across a 2D `PC1 × PC2` mesh to map induced velocity streamlines $\vec{v}(x,y)$, local divergence $\nabla \cdot \vec{v}$ (contractive sinks vs. expansive repellers), radial contraction profiles $v_{\text{rad}}(r)$, and observed vs. 1-step predicted displacements ($\Delta z$ vs. $\Delta\hat{z}$) with streamline opacity modulated by `koopman_fit_confidence`:
+
+```bash
+klens run samples/debate_bush_clinton_perot_1992.json --style basins --plot assets/vis/bush_1992_basins.png
+klens run samples/scotus_trump_v_us_2024.json --style basins --plot assets/vis/scotus_trump_basins.png
+```
+
+![Koopman Basin Streamlines — 1992 Bush-Clinton-Perot Debate](../assets/vis/bush_1992_basins.png)
+
+![Koopman Basin Streamlines — SCOTUS Trump v. United States (2024)](../assets/vis/scotus_trump_basins.png)
+
+### 6D. Multi-Mode Spectral Waterfall & Transient-Growth Seismograph (`--style spectrum`)
+
+Tracks causal-prefix magnitudes $|\lambda_2(t)| \dots |\lambda_5(t)|$, maps complex oscillatory conjugate pairs and round periods $P_k = 2\pi / |\arg(\lambda_k)|$ on the unit disk, and compares exact deflated operator power norms $\|\hat{K}_{\text{sub}}^k\|_2$ against asymptotic $|\lambda_2|^k$ (with Henrici non-normality $\nu_F$) to expose non-normal transient overshoot:
+
+```bash
+klens run samples/scotus_trump_v_us_2024.json --style spectrum --plot assets/vis/scotus_trump_spectrum.png
+klens run samples/debate_bush_clinton_perot_1992_full.json --style spectrum --plot assets/vis/bush_1992_full_spectrum.png
+```
+
+![Multi-Mode Spectral Waterfall — SCOTUS Trump v. United States (2024)](../assets/vis/scotus_trump_spectrum.png)
+
+![Multi-Mode Spectral Waterfall — 1992 Bush-Clinton-Perot Full Debate](../assets/vis/bush_1992_full_spectrum.png)
+
+---
+
+## 7. Choreographed 3D Concept Fields Video (`--video`)
 
 Render a 3-act HD MP4 camera tour that solves for the optimal unoccluded 3D vantage $(\text{azim}^*, \text{elev}^*)$ maximizing pairwise concept separation:
 1. **Act I (2D Plan → Side-Elevation Peel-Apart)**: Tilts from `78°` overhead down to `14°` edge-on so overlapping 2D shadows visibly peel apart into `PC3` strata.
@@ -215,7 +283,7 @@ klens run samples/scotus_trump_v_us_2024.json \
 
 ---
 
-## 7. Zero-Dependency 6-Tab Interactive HTML5 Explorer (`--html`)
+## 8. Zero-Dependency 6-Tab Interactive HTML5 Explorer (`--html`)
 
 Export any deliberation into a standalone, offline-ready HTML file containing six synchronized tabs:
 1. **2D Spatial Map**: Round-by-round trajectories, concept pins, and clickable Cluster Lens highlighting.
@@ -234,7 +302,7 @@ klens run samples/debate_bush_clinton_perot_1992.json \
 
 ---
 
-## 8. Python API Quick Reference
+## 9. Python API Quick Reference
 
 All visualization renderers accept either a `LiveTranscriptStreamProcessor` instance or a raw `(T, N, d)` NumPy state tensor:
 
@@ -243,21 +311,28 @@ from klens import (
     plot_from_transcript_file,
     render_concept_fields_dashboard,
     render_concept_fields_video,
+    render_koopman_basins_dashboard,
+    render_multimode_spectrum_dashboard,
     render_positional_envelopes_dashboard,
     render_positional_footprints_dashboard,
     render_positional_ribbons_dashboard,
+    render_spectral_leverage_dashboard,
+    render_triad_compass_dashboard,
     export_interactive_timeline_html,
 )
 
-# 1. One-line render with any style ("diagnostic", "paths", "flow", "narrative", "rigor", "fields", "envelopes", "footprints", "ribbons")
+# 1. One-line render with any of the 16 styles
 processor, out_png = plot_from_transcript_file(
     transcript_path="samples/debate_bush_clinton_perot_1992.json",
-    output_path="out/bush_envelopes.png",
-    style="envelopes",
+    output_path="out/bush_triad.png",
+    style="triad",
     show=False,
 )
 
 # 2. Reuse the same processed stream to emit additional views without re-embedding
+render_spectral_leverage_dashboard(processor, output_path="out/bush_leverage.png", show=False)
+render_koopman_basins_dashboard(processor, output_path="out/bush_basins.png", show=False)
+render_multimode_spectrum_dashboard(processor, output_path="out/bush_spectrum.png", show=False)
 render_concept_fields_dashboard(processor, output_path="out/bush_fields.png", show=False)
 render_positional_footprints_dashboard(processor, output_path="out/bush_footprints.png", show=False)
 render_positional_ribbons_dashboard(processor, output_path="out/bush_ribbons.png", show=False)

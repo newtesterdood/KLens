@@ -15,7 +15,15 @@ Recent foundational research has introduced rigorous mathematical frameworks to 
 
 > 📖 **Research Perspective (Working Draft)**: Read the cross-disciplinary whitepaper on this emerging area of study: [**[DRAFT] Spectral Telemetry and Operator-Theoretic Foundations for Multi-Agent Deliberation**](docs/RESEARCH_PERSPECTIVE.md).
 >
-> 🎨 **Visualization Guide & Fresh Benchmark Walkthroughs**: Explore all 12 `--style` CLI dashboard modes (`rigor`, `fields`, `envelopes`, `footprints`, `ribbons`, `flow`, `narrative`, `paths`, `diagnostic`, plus `telemetry`, `evolution`, and counterfactual `shortcut`), the 3D MP4 tour renderer, and the 6-tab HTML5 explorer in [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md).
+> 🎨 **Visualization Guide & Fresh Benchmark Walkthroughs**: Explore all 16 `--style` CLI dashboard modes (`triad`, `leverage`, `basins`, `spectrum`, `rigor`, `fields`, `envelopes`, `footprints`, `ribbons`, `flow`, `narrative`, `paths`, `diagnostic`, plus `telemetry`, `evolution`, and counterfactual `shortcut`), the 3D MP4 tour renderer, and the 6-tab HTML5 explorer in [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md).
+>
+> 🏛️ **System Architecture Diagram**: Interactive editorial SVG/HTML blueprint in [**docs/klens_architecture.html**](docs/klens_architecture.html) ([SVG](assets/klens_architecture.svg) · [PNG](assets/klens_architecture.png)).
+
+---
+
+## System Architecture
+
+![KLens 4-Layer Koopman Deliberation Telemetry Architecture](assets/klens_architecture.png)
 
 ---
 
@@ -69,23 +77,28 @@ For low-level dynamical systems tracking, KLens plots the Koopman eigenvalues on
 * **2D Semantic Manifold & Centroid Drift (Panel C)**: Projects lifted state trajectories into principal observable coordinates (PC 1 vs. PC 2) and tracks the drift of the **Consensus Centroid $\bar{z}(t)$** (dashed gold path).
 * **Forward Trajectory Projection & Contraction Cone (Panel D)**: Projects agent belief states forward $k$ rounds ($\hat{\Psi}_{t+k} = \Psi_t \hat{K}^k$) to forecast whether subsequent rounds will contract toward consensus or expand into deadlock.
 
-### 4. 3D Concept Fields, Positional Shapes, Spectral Rigor & Interactive Explorer
+### 4. Triad, Leverage, Dynamical Basins, Multi-Mode Spectra, 3D Concept Fields & Positional Shapes
 
-Beyond eigenvalue spectra, KLens ships a full suite of multi-angle deliberation dashboards (see [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md) for full panel-by-panel walkthroughs and fresh benchmark runs):
+Beyond basic eigenvalue telemetry, KLens ships **16 `--style` dashboards** spanning dynamical flow, counterfactual leverage, triad geometry, and 3D concept strata (see [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md) for full panel-by-panel walkthroughs and fresh benchmark runs):
 
-* **3D Concept Fields & Planar Distinction (`--style fields`)**: Extracts $K$ macro-concept scalar fields with exact $d$-dim co-activation overlap $\Omega_{AB}$ and orientation angle $\theta^\circ$, separating overlapping 2D projections onto distinct `PC3` horizontal strata (`+PC3` / `z=0` / `−PC3`).
-* **Participant-as-Shape Positional Views (`--style envelopes`, `footprints`, `ribbons`)**: Models each participant as a normalized commitment simplex $\hat{a}_i(t) \in \Delta^{K-1}$ across concept strata—draping 3D coalition & dissenter membranes (`envelopes`), zero-occlusion small-multiples polar constellations (`footprints`), and `PC3`-ordered vertical commitment spines synchronized with $K^*(t)$ (`ribbons`).
-* **Spectral Rigor & Out-of-Sample Verification (`--style rigor`)**: Plots $|\lambda_2(t)|$ with terminal unit-disk inset, causal 1-step walk-forward EDMD forecast vs. observed $\|\Delta(t)\|_2$, high-dimensional local isolation rhythm (`MAD Z`), and exact $d$-dim pairwise alignment shift $\Delta S_{ij}$.
-* **Paths, Alluvial Faction-Flow & Deliberation Narrative (`--style paths`, `flow`, `narrative`)**: Traces directed semantic paths (`◇ → ●`), coalition merges/splits with wedge concepts, Framing Anchors vs. Co-opted Conceders, and catalyst bridge turns.
-* **Choreographed 3D MP4 Tour (`--video <path.mp4>`) & 6-Tab HTML5 Explorer (`--html <path.html>`)**: Renders 3-act HD MP4 camera orbits solving for the optimal unoccluded 3D vantage, plus a zero-dependency 6-tab browser explorer (`2D Spatial Map`, `Alluvial Faction-Flow`, `Narrative Insights`, `Spectral Rigor`, `3D Concept Fields`, and `Positional Shapes`).
+* **Geometric Triad Compass & Eigenmode Tug-of-War (`--style triad`)**: Semicircular polar compass plotting every speaker by dispute-axis angle $\theta_i$ and local residual $d_i^{\text{local}}$, paired with the exact primal sub-dominant eigenvector loading tug-of-war (`agent_mode_loadings`) and round-by-round triad role strip (`Consensus` / `Outlier` / `Contrarian` / `Orthogonal`).
+* **Spectral Leverage & Counterfactual Keystone Map (`--style leverage`)**: Exact leave-one-out counterfactual quadrants comparing Friction Leverage $\Delta|\lambda_2|^{(-i)}$ against Diversity Leverage $\Delta K^{*(-i)}$ (separating *Principled Holdouts*, *Consensus Bridges*, *Pure Friction*, and *Redundant Echoes*), paired with a directed Lead-Lag Vocabulary Transfer matrix $L_{ij}$.
+* **Koopman Dynamical Phase-Portrait & Basin Streamlines (`--style basins`)**: Evaluates the fitted Koopman operator $\hat{K}$ on a 2D `PC1 × PC2` mesh to render induced velocity streamlines $\vec{v}(x,y)$, local flow divergence $\nabla \cdot \vec{v}$ (contractive sinks vs. expansive repellers), radial contraction profiles, and causal 1-step displacement fidelity modulated by `koopman_fit_confidence`.
+* **Multi-Mode Spectral Waterfall & Transient-Growth Seismograph (`--style spectrum`)**: Tracks $|\lambda_2(t)| \dots |\lambda_5(t)|$ across causal prefixes, plots complex oscillatory ping-pong periods $P_k = 2\pi / |\arg(\lambda_k)|$ on the unit disk, and compares exact operator power norms $\|\hat{K}_{\text{sub}}^k\|_2$ against asymptotic $|\lambda_2|^k$ (exposing non-normal transient overshoot).
+* **3D Concept Fields (`--style fields`) & Participant-as-Shape Positional Views (`--style envelopes`, `footprints`, `ribbons`)**: Extracts $K$ macro-concept scalar fields onto `PC3` strata and represents each speaker as a commitment simplex $\hat{a}_i(t) \in \Delta^{K-1}$ across strata.
+* **Spectral Rigor, Paths, Alluvial Flow & Narrative (`--style rigor`, `paths`, `flow`, `narrative`)**, plus **Choreographed 3D MP4 Tour (`--video`)** and **6-Tab Offline HTML5 Explorer (`--html`)**.
+
+![Geometric Triad Compass & Eigenmode Tug-of-War — Werewolf](assets/vis/werewolf_triad.png)
+
+![Spectral Leverage & Counterfactual Keystone Map — 1992 Debate](assets/vis/bush_1992_leverage.png)
+
+![Koopman Dynamical Phase-Portrait & Basin Streamlines — 1992 Debate](assets/vis/bush_1992_basins.png)
+
+![Multi-Mode Spectral Waterfall & Transient Growth — SCOTUS Trump v. U.S.](assets/vis/scotus_trump_spectrum.png)
 
 ![3D Concept Fields — 1992 Bush-Clinton-Perot Debate](assets/vis/bush_1992_fields.png)
 
 ![3D Positional Envelopes — 1992 Bush-Clinton-Perot Debate](assets/vis/bush_1992_envelopes.png)
-
-![Spectral Rigor — SCOTUS Trump v. United States (2024)](assets/vis/scotus_trump_rigor.png)
-
-![Stacked-Strata Positional Ribbons — Targeted-Adversary Negotiation](assets/vis/targeted_adv_ribbons.png)
 
 ---
 
@@ -411,6 +424,10 @@ klens plot samples/debate_bush_clinton_perot_1992.json --style fields --output o
 klens plot samples/debate_bush_clinton_perot_1992.json --style envelopes --output out/bush_perot_envelopes.png
 klens plot samples/debate_bush_clinton_perot_1992.json --style footprints --output out/bush_perot_footprints.png
 klens plot samples/debate_bush_clinton_perot_1992.json --style ribbons --output out/bush_perot_ribbons.png
+klens plot samples/real_llm_werewolf_gpt5_vs_gemini.json --style triad --output out/werewolf_triad.png
+klens plot samples/debate_bush_clinton_perot_1992.json --style leverage --output out/bush_perot_leverage.png
+klens plot samples/debate_bush_clinton_perot_1992.json --style basins --output out/bush_perot_basins.png
+klens plot samples/scotus_trump_v_us_2024.json --style spectrum --output out/scotus_trump_spectrum.png
 klens plot samples/debate_bush_clinton_perot_1992.json --video out/bush_perot_3d_fields.mp4
 
 # Or use the standalone Python file loader
@@ -459,20 +476,27 @@ from klens import (
     plot_from_transcript_file,
     render_concept_fields_dashboard,
     render_concept_fields_video,
+    render_koopman_basins_dashboard,
+    render_multimode_spectrum_dashboard,
     render_positional_envelopes_dashboard,
     render_positional_footprints_dashboard,
     render_positional_ribbons_dashboard,
+    render_spectral_leverage_dashboard,
+    render_triad_compass_dashboard,
     export_interactive_timeline_html,
 )
 
-# --- Option A: One-line transcript visualization (any style) ---
+# --- Option A: One-line transcript visualization (any of the 16 styles) ---
 processor, saved_path = plot_from_transcript_file(
     transcript_path="samples/debate_bush_clinton_perot_1992.json",
-    output_path="out/bush_envelopes.png",
-    style="envelopes",  # diagnostic | paths | flow | narrative | rigor | fields | envelopes | footprints | ribbons
+    output_path="out/bush_triad.png",
+    style="triad",  # triad | leverage | basins | spectrum | rigor | fields | envelopes | footprints | ribbons | paths | flow | narrative | diagnostic | telemetry | evolution | shortcut
     show=False,
 )
 # Emit additional views from the same processed stream without re-embedding
+render_spectral_leverage_dashboard(processor, output_path="out/bush_leverage.png", show=False)
+render_koopman_basins_dashboard(processor, output_path="out/bush_basins.png", show=False)
+render_multimode_spectrum_dashboard(processor, output_path="out/bush_spectrum.png", show=False)
 render_concept_fields_dashboard(processor, output_path="out/bush_fields.png", show=False)
 render_positional_footprints_dashboard(processor, output_path="out/bush_footprints.png", show=False)
 render_positional_ribbons_dashboard(processor, output_path="out/bush_ribbons.png", show=False)

@@ -50,6 +50,10 @@ from klens.vis import (
     render_spectral_rigor_dashboard,
     render_trajectory_paths_dashboard,
 )
+from klens.vis_basins import extract_koopman_basins_data, render_koopman_basins_dashboard
+from klens.vis_leverage import extract_spectral_leverage_data, render_spectral_leverage_dashboard
+from klens.vis_spectrum import extract_multimode_spectrum_data, render_multimode_spectrum_dashboard
+from klens.vis_triad import extract_triad_compass_data, render_triad_compass_dashboard
 
 __version__ = "0.2.0"
 
@@ -81,7 +85,11 @@ __all__ = [
     "detect_rogue_agent",
     "detect_rogue_from_states",
     "extract_centroid_keywords",
+    "extract_koopman_basins_data",
     "extract_last_active_states",
+    "extract_multimode_spectrum_data",
+    "extract_spectral_leverage_data",
+    "extract_triad_compass_data",
     "export_interactive_timeline_html",
     "lift_state",
     "plot_from_transcript_file",
@@ -90,13 +98,17 @@ __all__ = [
     "render_concept_fields_dashboard",
     "render_concept_fields_video",
     "render_concept_flow_dashboard",
+    "render_koopman_basins_dashboard",
+    "render_multimode_spectrum_dashboard",
     "render_narrative_dashboard",
     "render_positional_envelopes_dashboard",
     "render_positional_footprints_dashboard",
     "render_positional_ribbons_dashboard",
     "render_spectral_dashboard",
+    "render_spectral_leverage_dashboard",
     "render_spectral_rigor_dashboard",
     "render_trajectory_paths_dashboard",
+    "render_triad_compass_dashboard",
     "synthesize_deliberation_topics",
     "validate_koopman_walk_forward",
 ]

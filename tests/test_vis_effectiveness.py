@@ -236,6 +236,10 @@ def test_all_eight_styles_render_legible_nonblank_figures():
         "envelopes": 3,
         "footprints": 6,
         "ribbons": 2,
+        "triad": 3,
+        "leverage": 3,
+        "basins": 3,
+        "spectrum": 3,
     }
     with tempfile.TemporaryDirectory() as tmpdir:
         for style, min_axes in expected_min_axes.items():

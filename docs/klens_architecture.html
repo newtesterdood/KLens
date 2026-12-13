@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KLens · System Architecture</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --color-paper:       #f5f5f5;
+      --color-paper-2:     #ececec;
+      --color-ink:         #2d3142;
+      --color-muted:       #4f5d75;
+      --color-soft:        #5a6580;
+      --color-rule:        rgba(45,49,66,0.12);
+      --color-rule-solid:  #bfc0c0;
+      --color-accent:      #bf4520;
+      --color-accent-tint: rgba(191,69,32,0.08);
+      --color-link:        #2e5aa8;
+      --font-sans:         'Geist', system-ui, sans-serif;
+      --font-serif:        'Instrument Serif', Georgia, serif;
+      --font-mono:         'Geist Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      padding: 3rem 2rem;
+    }
+
+    .container {
+      max-width: 1408px;
+      margin: 0 auto;
+    }
+
+    .header {
+      margin-bottom: 2rem;
+    }
+
+    .header-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.65rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.75rem, 3vw + 1rem, 2.5rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      color: var(--color-ink);
+      margin-bottom: 0.5rem;
+    }
+
+    .subtitle {
+      font-family: var(--font-sans);
+      font-size: 0.98rem;
+      line-height: 1.55;
+      color: var(--color-muted);
+      max-width: 70ch;
+    }
+
+    .diagram-container {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    svg {
+      width: 100%;
+      min-width: 1360px;
+      display: block;
+    }
+
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr 0.85fr;
+      gap: 1rem;
+      margin-top: 1.75rem;
+    }
+
+    @media (max-width: 900px) {
+      .cards { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: #ffffff;
+      border-radius: 6px;
+      border: 1px solid var(--color-rule);
+      padding: 1.25rem;
+    }
+
+    .card .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.56rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      margin-bottom: 0.875rem;
+      padding-bottom: 0.875rem;
+      border-bottom: 1px solid rgba(45,49,66,0.08);
+    }
+
+    .card-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .card-dot.coral { background: var(--color-accent); }
+    .card-dot.ink   { background: var(--color-ink); }
+    .card-dot.link  { background: var(--color-link); }
+
+    .card h3 {
+      font-family: var(--font-sans);
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--color-ink);
+      letter-spacing: -0.005em;
+    }
+
+    .card ul {
+      list-style: none;
+      color: var(--color-muted);
+      font-size: 0.8125rem;
+      line-height: 1.55;
+    }
+
+    .card li {
+      margin-bottom: 0.35rem;
+      padding-left: 0.875rem;
+      position: relative;
+    }
+
+    .card li::before {
+      content: '—';
+      position: absolute;
+      left: 0;
+      color: rgba(45,49,66,0.28);
+      font-size: 0.75rem;
+    }
+
+    .card code {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--color-ink);
+    }
+
+    .footer {
+      margin-top: 2rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid rgba(45,49,66,0.10);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.06em;
+      color: var(--color-soft);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <div class="header">
+      <p class="header-eyebrow">Architecture · KLens Hardened Spectral Pipeline</p>
+      <h1>KLens End-to-End System Architecture</h1>
+      <p class="subtitle">From raw JSON/JSONL or live transcript turns to consensus-anchored Rahimi–Recht RFF Koopman EDMD, eigenvector attribution, 3-way geometric triad classification, semantic synthesis, and 16 static telemetry views plus interactive and video surfaces.</p>
+    </div>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1360 1096" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="klens-architecture-title klens-architecture-desc">
+        <title id="klens-architecture-title">KLens System Architecture</title>
+        <desc id="klens-architecture-desc">Four-layer architecture of KLens from transcript ingress and silence-aware encoding through consensus-anchored RFF Koopman EDMD and spectral, topological, and semantic analytics to 16 static visual styles, 3D MP4 tours, an offline 6-tab HTML5 explorer, and 9-column CSV logs.</desc>
+        <defs>
+          <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r="0.9" fill="rgba(45,49,66,0.10)"/>
+          </pattern>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
+          </marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#bf4520"/>
+          </marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/>
+          </marker>
+        </defs>
+
+        <!-- Background -->
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+        <rect width="100%" height="100%" fill="url(#dots)" opacity="0.45"/>
+
+        <!-- In-SVG Editorial Header (survives standalone SVG & PNG export) -->
+        <text x="40" y="38" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.18em">KLENS · SYSTEM ARCHITECTURE · 4-LAYER SPECTRAL PIPELINE</text>
+        <text x="40" y="70" fill="#2d3142" font-size="28" font-weight="400" font-family="'Instrument Serif', Georgia, serif" letter-spacing="-0.02em">Koopman Deliberation Telemetry &amp; Analytics</text>
+        <text x="1320" y="70" fill="#4f5d75" font-size="14" font-style="italic" font-family="'Instrument Serif', Georgia, serif" text-anchor="end">Zero-training EDMD from raw transcript turns to empirical contraction timescales</text>
+        <line x1="40" y1="88" x2="1320" y2="88" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+
+        <!-- =================================================================
+             LAYER ZONES (painted before arrows and nodes)
+             ================================================================= -->
+
+        <!-- Layer 01 Zone -->
+        <rect x="40" y="104" width="1280" height="164" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.12)" stroke-width="0.8"/>
+        <text x="64" y="122" fill="#5a6580" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">LAYER 01 · INGRESS &amp; STATE ENCODING</text>
+
+        <!-- Layer 02 Zone -->
+        <rect x="40" y="316" width="1280" height="188" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.12)" stroke-width="0.8"/>
+        <text x="64" y="334" fill="#5a6580" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">LAYER 02 · KOOPMAN LIFTING &amp; EDMD CORE</text>
+
+        <!-- Layer 03 Zone -->
+        <rect x="40" y="552" width="1280" height="196" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.12)" stroke-width="0.8"/>
+        <text x="64" y="570" fill="#5a6580" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">LAYER 03 · SPECTRAL &amp; SEMANTIC ANALYTICS</text>
+
+        <!-- Layer 04 Zone -->
+        <rect x="40" y="796" width="1280" height="208" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.12)" stroke-width="0.8"/>
+        <text x="64" y="814" fill="#5a6580" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">LAYER 04 · 16 VIEWS, INTERACTIVE &amp; EXPORTS</text>
+
+        <!-- =================================================================
+             CONNECTORS (orthogonal only, painted before labels and nodes)
+             ================================================================= -->
+
+        <!-- Layer 01 horizontal -->
+        <line x1="432" y1="196" x2="496" y2="196" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <line x1="864" y1="196" x2="928" y2="196" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+        <!-- Layer 01 -> Layer 02 (1C bottom -> corridor y=292 -> 2A top at x=344, clear of zone eyebrow) -->
+        <path d="M 1112,252 V 284 Q 1112,292 1104,292 H 352 Q 344,292 344,300 V 352"
+              fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+        <!-- Layer 02 horizontal -->
+        <line x1="384" y1="420" x2="444" y2="420" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+        <line x1="936" y1="420" x2="996" y2="420" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+        <!-- Layer 02 -> Layer 03 (4 disjoint orthogonal routes, zero crossings, clear of zone eyebrow) -->
+        <path d="M 548,488 V 520 Q 548,528 540,528 H 352 Q 344,528 344,536 V 588"
+              fill="none" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+        <path d="M 692,488 V 520 Q 692,528 684,528 H 568 Q 560,528 560,536 V 588"
+              fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <path d="M 836,488 V 520 Q 836,528 844,528 H 892 Q 900,528 900,536 V 588"
+              fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="1188" y1="488" x2="1188" y2="588" stroke="#4f5d75" stroke-width="1.1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+
+        <!-- Layer 03 horizontal enrichment -->
+        <line x1="716" y1="660" x2="744" y2="660" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="1060" y1="660" x2="1088" y2="660" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+        <!-- Layer 03 -> Layer 04 (4 straight vertical routes, clear of zone eyebrow) -->
+        <line x1="344" y1="732" x2="344" y2="832" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+        <line x1="560" y1="732" x2="560" y2="832" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="864" y1="732" x2="864" y2="832" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="1188" y1="732" x2="1188" y2="832" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+
+        <!-- =================================================================
+             ARROW LABELS (opaque paper mask, 6-10px gap from stroke)
+             ================================================================= -->
+
+        <!-- 1A -> 1B -->
+        <rect x="436" y="176" width="56" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="464" y="185" fill="#2e5aa8" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">TEXT GRID</text>
+
+        <!-- 1B -> 1C -->
+        <rect x="876" y="176" width="40" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="896" y="185" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">Z_RAW</text>
+
+        <!-- 1C -> 2A -->
+        <rect x="680" y="272" width="96" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="728" y="281" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">Z + ACTIVE MASK</text>
+
+        <!-- 2A -> 2B -->
+        <rect x="396" y="400" width="36" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="414" y="409" fill="#bf4520" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">Δ(t)</text>
+
+        <!-- 2B -> 2C -->
+        <rect x="940" y="400" width="52" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="966" y="409" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">PREFIX</text>
+
+        <!-- 2B -> 3A -->
+        <rect x="406" y="508" width="80" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="446" y="517" fill="#bf4520" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">EIGENPAIRS</text>
+
+        <!-- 2B -> 3B -->
+        <rect x="596" y="508" width="60" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="626" y="517" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">Δ(t), Z̄</text>
+
+        <!-- 2B -> 3C -->
+        <rect x="848" y="508" width="40" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="868" y="517" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">Z, Δ</text>
+
+        <!-- 2C -> 3D (vertical segment: beside line with 8px gap) -->
+        <rect x="1196" y="522" width="56" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="1224" y="531" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">WF CONF</text>
+
+        <!-- 3A -> 4A (label left of x=344 with 8px gap) -->
+        <rect x="244" y="766" width="92" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="290" y="775" fill="#bf4520" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">SPECTRUM + K*</text>
+
+        <!-- 3B -> 4B -->
+        <rect x="568" y="766" width="92" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="614" y="775" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">TRIAD + HULLS</text>
+
+        <!-- 3C -> 4C -->
+        <rect x="872" y="766" width="92" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="918" y="775" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">TOPICS + FLOW</text>
+
+        <!-- 3D -> 4D -->
+        <rect x="1088" y="766" width="92" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="1134" y="775" fill="#2e5aa8" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">METRICS + LOG</text>
+
+        <!-- =================================================================
+             LAYER 01 COMPONENT BOXES
+             ================================================================= -->
+
+        <!-- 1A: Transcript & Stream Ingress (input treatment) -->
+        <rect x="64" y="140" width="368" height="112" rx="6" fill="#f5f5f5"/>
+        <rect x="64" y="140" width="368" height="112" rx="6" fill="rgba(79,93,117,0.10)" stroke="#5a6580" stroke-width="1"/>
+        <rect x="76" y="148" width="48" height="12" rx="2" fill="transparent" stroke="rgba(90,101,128,0.45)" stroke-width="0.8"/>
+        <text x="100" y="157" fill="#5a6580" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">INGRESS</text>
+        <text x="248" y="180" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Transcript &amp; Stream Ingress</text>
+        <text x="248" y="200" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">cli.py · JSON / JSONL · TranscriptTurn</text>
+        <text x="248" y="216" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">LiveTranscriptStreamProcessor (stream.py)</text>
+        <text x="248" y="232" fill="#5a6580" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">sliding_window_rounds · round/alert hooks</text>
+
+        <!-- 1B: Text Encoder Protocol (backend treatment) -->
+        <rect x="496" y="140" width="368" height="112" rx="6" fill="#f5f5f5"/>
+        <rect x="496" y="140" width="368" height="112" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="508" y="148" width="44" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="530" y="157" fill="#2d3142" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">ENCODE</text>
+        <text x="680" y="180" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Text Encoder Protocol</text>
+        <text x="680" y="200" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">encoders.py · TextEncoder Protocol</text>
+        <text x="680" y="216" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">TfidfTextEncoder (max_features=30)</text>
+        <text x="680" y="232" fill="#5a6580" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">encode_grid() → Z_raw ∈ ℝ^(T×N×d), vocab</text>
+
+        <!-- 1C: Silence Carry-Forward & Masks (store/state treatment) -->
+        <rect x="928" y="140" width="368" height="112" rx="6" fill="#f5f5f5"/>
+        <rect x="928" y="140" width="368" height="112" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <rect x="940" y="148" width="40" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.50)" stroke-width="0.8"/>
+        <text x="960" y="157" fill="#4f5d75" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">STATE</text>
+        <text x="1112" y="180" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Silence Carry-Forward &amp; Masks</text>
+        <text x="1112" y="200" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">apply_silent_speaker_carry_forward(Z_raw)</text>
+        <text x="1112" y="216" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">spoken_mask &amp; appeared_mask (active_mask)</text>
+        <text x="1112" y="232" fill="#5a6580" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">Z ∈ ℝ^(T×N×d) · zero pre-entry bias</text>
+
+        <!-- =================================================================
+             LAYER 02 COMPONENT BOXES
+             ================================================================= -->
+
+        <!-- 2A: Centered Disagreement Delta(t) (backend treatment) -->
+        <rect x="64" y="352" width="320" height="136" rx="6" fill="#f5f5f5"/>
+        <rect x="64" y="352" width="320" height="136" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="76" y="360" width="44" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="98" y="369" fill="#2d3142" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">CENTER</text>
+        <text x="224" y="392" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Centered Disagreement Δ(t)</text>
+        <text x="224" y="412" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">_compute_centered_delta(Z, active_mask)</text>
+        <text x="224" y="428" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">Z̄(t) = mean_{active} Z(t, i)</text>
+        <text x="224" y="444" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">Δ(t) = (Z − Z̄) ∈ ℝ^(T × Nd)</text>
+        <text x="224" y="464" fill="#5a6580" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">coarse_grain_faction_centroids (N&gt;K_max)</text>
+
+        <!-- 2B: Consensus-Anchored RFF & Primal/Dual EDMD (FOCAL #1 — CORAL) -->
+        <rect x="444" y="352" width="492" height="136" rx="6" fill="#f5f5f5"/>
+        <rect x="444" y="352" width="492" height="136" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.2"/>
+        <rect x="456" y="360" width="56" height="12" rx="2" fill="transparent" stroke="rgba(191,69,32,0.55)" stroke-width="0.8"/>
+        <text x="484" y="369" fill="#bf4520" font-size="7" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">EDMD CORE</text>
+        <text x="924" y="374" fill="rgba(191,69,32,0.12)" font-size="24" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">K̂</text>
+        <text x="690" y="392" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Consensus-Anchored RFF &amp; Primal/Dual EDMD Solver</text>
+        <text x="690" y="412" fill="#2d3142" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">sample_rff_weights(Δ, γ=0.5) · RMS-scaled W_f ~ N(0, γ/‖Δ‖_rms)</text>
+        <text x="690" y="428" fill="#bf4520" font-size="9" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">Ψ(Δ) = [1, Δ, √(2/D)·(cos(ΔW_f + b_f) − cos(b_f))]</text>
+        <text x="690" y="444" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">Primal (ΨᵀΨ+ρI) vs. Snapshot Dual (S&lt;p, p&gt;200): (ΨΨᵀ+ρI)⁻¹ Ψ₊Ψᵀ</text>
+        <text x="690" y="464" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">S=1 Guard (T=2): bias-free Rayleigh |⟨Δ₁,Δ₀⟩| / (‖Δ₀‖² + ρ)</text>
+
+        <!-- 2C: Causal Walk-Forward Validator (backend treatment) -->
+        <rect x="996" y="352" width="300" height="136" rx="6" fill="#f5f5f5"/>
+        <rect x="996" y="352" width="300" height="136" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="1008" y="360" width="44" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="1030" y="369" fill="#2d3142" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">VERIFY</text>
+        <text x="1146" y="392" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Causal Walk-Forward Validator</text>
+        <text x="1146" y="412" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">validate_koopman_walk_forward(Z)</text>
+        <text x="1146" y="428" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">prefix t = 2..T−1 → 1-step Δ̂(t+1)</text>
+        <text x="1146" y="444" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">rel_err = ‖Δ̂ − Δ‖ / ‖Δ‖</text>
+        <text x="1146" y="464" fill="#5a6580" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">koopman_fit_confidence = exp(−err)</text>
+
+        <!-- =================================================================
+             LAYER 03 COMPONENT BOXES
+             ================================================================= -->
+
+        <!-- 3A: Spectral & Eigenmode Engine (FOCAL #2 — CORAL) -->
+        <rect x="64" y="588" width="308" height="144" rx="6" fill="#f5f5f5"/>
+        <rect x="64" y="588" width="308" height="144" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.2"/>
+        <rect x="76" y="596" width="52" height="12" rx="2" fill="transparent" stroke="rgba(191,69,32,0.55)" stroke-width="0.8"/>
+        <text x="102" y="605" fill="#bf4520" font-size="7" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">SPECTRAL</text>
+        <text x="360" y="610" fill="rgba(191,69,32,0.12)" font-size="22" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">λ₂</text>
+        <text x="218" y="628" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Spectral &amp; Eigenmode Engine</text>
+        <text x="218" y="648" fill="#bf4520" font-size="8.5" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">compute_koopman_metrics → |λ₂|, T_cert</text>
+        <text x="218" y="664" fill="#2d3142" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">compute_subdominant_mode_loadings (v₂)</text>
+        <text x="218" y="680" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">compute_effective_channels_k_star → K*</text>
+        <text x="218" y="696" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">predict_agent_trajectories (K̂^h Δ_T)</text>
+        <text x="218" y="714" fill="#5a6580" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">T_cert = ⌈ln(1/ε) / (−ln|λ₂|)⌉</text>
+
+        <!-- 3B: Multi-Cluster & Geometric Triad (backend treatment) -->
+        <rect x="400" y="588" width="316" height="144" rx="6" fill="#f5f5f5"/>
+        <rect x="400" y="588" width="316" height="144" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="412" y="596" width="52" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="438" y="605" fill="#2d3142" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">GEOMETRY</text>
+        <text x="558" y="628" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Multi-Cluster &amp; 3-Way Triad</text>
+        <text x="558" y="648" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">compute_multi_cluster_residuals (KMeans)</text>
+        <text x="558" y="664" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">Hungarian align · linear_sum_assignment</text>
+        <text x="558" y="680" fill="#2d3142" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">classify_geometric_triad → 4 Roles:</text>
+        <text x="558" y="696" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">Consensus · Outlier · Contrarian · Ortho</text>
+        <text x="558" y="714" fill="#5a6580" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">compute_orthogonal_significance (MAD Z)</text>
+
+        <!-- 3C: Topology & Semantic Synthesis (backend treatment) -->
+        <rect x="744" y="588" width="316" height="144" rx="6" fill="#f5f5f5"/>
+        <rect x="744" y="588" width="316" height="144" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="756" y="596" width="52" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="782" y="605" fill="#2d3142" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">SEMANTIC</text>
+        <text x="902" y="628" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Topology &amp; Semantic Synthesis</text>
+        <text x="902" y="648" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">5 States: Convergence · Factionalization</text>
+        <text x="902" y="664" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">· Dissent · Migration · Dissolution</text>
+        <text x="902" y="680" fill="#2d3142" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">synthesize_deliberation_topics (SVD)</text>
+        <text x="902" y="696" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">Batched SVD poles + n-gram phrase score</text>
+        <text x="902" y="714" fill="#5a6580" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">NNLS conic orthogonality · sin(θ⁺)</text>
+
+        <!-- 3D: AlertMonitor (store/state treatment) -->
+        <rect x="1088" y="588" width="208" height="144" rx="6" fill="#f5f5f5"/>
+        <rect x="1088" y="588" width="208" height="144" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <rect x="1100" y="596" width="44" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.50)" stroke-width="0.8"/>
+        <text x="1122" y="605" fill="#4f5d75" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">ALERTS</text>
+        <text x="1192" y="628" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">AlertMonitor</text>
+        <text x="1192" y="648" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">alerts.py · evaluate()</text>
+        <text x="1192" y="664" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">DIVERGENT_DYNAMICS</text>
+        <text x="1192" y="680" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">T_CERT_EXCEEDED</text>
+        <text x="1192" y="696" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">ORTHOGONAL_PERSISTENCE</text>
+        <text x="1192" y="714" fill="#5a6580" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">→ SpectralMetrics</text>
+
+        <!-- =================================================================
+             LAYER 04 COMPONENT BOXES
+             ================================================================= -->
+
+        <!-- 4A: Spectral & Dynamical (6 styles) -->
+        <rect x="64" y="832" width="316" height="156" rx="6" fill="#f5f5f5"/>
+        <rect x="64" y="832" width="316" height="156" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="76" y="840" width="52" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="102" y="849" fill="#2d3142" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">6 STYLES</text>
+        <text x="222" y="872" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Spectral &amp; Dynamical Views</text>
+        <text x="222" y="892" fill="#5a6580" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">vis.py · vis_spectrum · vis_basins</text>
+        <text x="222" y="910" fill="#2d3142" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">diagnostic · telemetry · rigor</text>
+        <text x="222" y="928" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">spectrum (waterfall + transient growth)</text>
+        <text x="222" y="946" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">basins (phase portrait + ∇·v field)</text>
+        <text x="222" y="964" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">shortcut (blending counterfactual)</text>
+
+        <!-- 4B: Coalition & Positional Geometry (6 styles) -->
+        <rect x="404" y="832" width="316" height="156" rx="6" fill="#f5f5f5"/>
+        <rect x="404" y="832" width="316" height="156" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="416" y="840" width="52" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="442" y="849" fill="#2d3142" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">6 STYLES</text>
+        <text x="562" y="872" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Coalition &amp; Positional Geometry</text>
+        <text x="562" y="892" fill="#5a6580" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">vis.py · vis_triad · vis_leverage</text>
+        <text x="562" y="910" fill="#2d3142" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">fields (3D hulls) · envelopes</text>
+        <text x="562" y="928" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">footprints (polar grid) · ribbons</text>
+        <text x="562" y="946" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">triad (polar compass + v₂ tug-of-war)</text>
+        <text x="562" y="964" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">leverage (LOO Δ|λ₂|×ΔK* + lead-lag)</text>
+
+        <!-- 4C: Narrative & Flow (4 styles) -->
+        <rect x="744" y="832" width="244" height="156" rx="6" fill="#f5f5f5"/>
+        <rect x="744" y="832" width="244" height="156" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="756" y="840" width="52" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="782" y="849" fill="#2d3142" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">4 STYLES</text>
+        <text x="866" y="872" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Narrative &amp; Flow Views</text>
+        <text x="866" y="892" fill="#5a6580" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">vis.py (16 total static PNGs)</text>
+        <text x="866" y="910" fill="#2d3142" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">paths (silence-aware PCA)</text>
+        <text x="866" y="928" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">flow (cluster migrations)</text>
+        <text x="866" y="946" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">narrative (claim timeline)</text>
+        <text x="866" y="964" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">evolution (temporal grid)</text>
+
+        <!-- 4D: Interactive, Video & CSV Exports (store treatment) -->
+        <rect x="1012" y="832" width="284" height="156" rx="6" fill="#f5f5f5"/>
+        <rect x="1012" y="832" width="284" height="156" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <rect x="1024" y="840" width="48" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.50)" stroke-width="0.8"/>
+        <text x="1048" y="849" fill="#4f5d75" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">EXPORTS</text>
+        <text x="1154" y="872" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Interactive, Video &amp; CSV</text>
+        <text x="1154" y="892" fill="#2e5aa8" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">--video · 3D Concept Fields MP4</text>
+        <text x="1154" y="910" fill="#2e5aa8" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">--html · 6-Tab Offline HTML5 Explorer</text>
+        <text x="1154" y="928" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">export_interactive_timeline_html</text>
+        <text x="1154" y="946" fill="#2d3142" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">CSVLogExporter (exporter.py)</text>
+        <text x="1154" y="964" fill="#5a6580" font-size="8.5" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">9-col spectral_debate_log.csv</text>
+
+        <!-- =================================================================
+             LEGEND STRIP (outside all zones, bottom 72px)
+             ================================================================= -->
+        <line x1="40" y1="1024" x2="1320" y2="1024" stroke="rgba(45,49,66,0.12)" stroke-width="0.8"/>
+        <text x="40" y="1044" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.18em">LEGEND</text>
+
+        <rect x="40" y="1058" width="14" height="10" rx="2" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+        <text x="60" y="1066" fill="#4f5d75" font-size="9" font-family="'Geist', system-ui, sans-serif">Focal Spectral Core</text>
+
+        <rect x="200" y="1058" width="14" height="10" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="220" y="1066" fill="#4f5d75" font-size="9" font-family="'Geist', system-ui, sans-serif">Compute / Visual Module</text>
+
+        <rect x="380" y="1058" width="14" height="10" rx="2" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <text x="400" y="1066" fill="#4f5d75" font-size="9" font-family="'Geist', system-ui, sans-serif">State / Export Sink</text>
+
+        <rect x="536" y="1058" width="14" height="10" rx="2" fill="rgba(79,93,117,0.10)" stroke="#5a6580" stroke-width="1"/>
+        <text x="556" y="1066" fill="#4f5d75" font-size="9" font-family="'Geist', system-ui, sans-serif">Transcript Ingress</text>
+
+        <line x1="684" y1="1063" x2="712" y2="1063" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+        <text x="720" y="1066" fill="#4f5d75" font-size="9" font-family="'Geist', system-ui, sans-serif">Primary Spectral Spine</text>
+
+        <line x1="864" y1="1063" x2="892" y2="1063" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <text x="900" y="1066" fill="#4f5d75" font-size="9" font-family="'Geist', system-ui, sans-serif">Ingress / Export I/O</text>
+
+        <line x1="1028" y1="1063" x2="1056" y2="1063" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <text x="1064" y="1066" fill="#4f5d75" font-size="9" font-family="'Geist', system-ui, sans-serif">Internal Tensor Flow</text>
+
+        <line x1="1192" y1="1063" x2="1220" y2="1063" stroke="#4f5d75" stroke-width="1.1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <text x="1228" y="1066" fill="#4f5d75" font-size="9" font-family="'Geist', system-ui, sans-serif">Walk-Forward Signal</text>
+      </svg>
+    </div>
+
+    <!-- Varied-Width Editorial Summary Cards -->
+    <div class="cards">
+      <div class="card">
+        <p class="eyebrow">HARDENED MATHEMATICAL CORE</p>
+        <div class="card-header">
+          <span class="card-dot coral"></span>
+          <h3>Consensus-Anchored RFF &amp; Dual EDMD</h3>
+        </div>
+        <ul>
+          <li><code>sample_rff_weights</code> scales Gaussian frequencies by empirical RMS norm of <code>Δ(t)</code>, anchoring <code>Ψ(0) = [1, 0, 0]</code> so equilibrium maps cleanly to the bias mode.</li>
+          <li><code>_solve_koopman_spectrum</code> switches automatically to the Snapshot Dual kernel solver when <code>S &lt; p</code> and <code>p &gt; 200</code>, while guarding <code>S = 1</code> (<code>T = 2</code>) with a bias-free Rayleigh quotient.</li>
+          <li><code>validate_koopman_walk_forward</code> scores strictly causal 1-step predictions on prefixes <code>t = 2..T−1</code> into <code>koopman_fit_confidence = exp(−err)</code>.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <p class="eyebrow">MULTI-VIEW DIAGNOSTIC SUITE</p>
+        <div class="card-header">
+          <span class="card-dot ink"></span>
+          <h3>Triad Geometry, Eigenvectors &amp; Synthesis</h3>
+        </div>
+        <ul>
+          <li><code>compute_subdominant_mode_loadings</code> projects the primal eigenvector of <code>λ₂</code> onto each speaker to attribute slow-mode resistance.</li>
+          <li><code>classify_geometric_triad</code> separates <code>Consensus</code>, <code>Outlier</code>, <code>Contrarian</code>, and <code>Orthogonal</code> roles using Hungarian-aligned local residuals and MAD <code>Z</code>.</li>
+          <li><code>synthesize_deliberation_topics</code> pairs batched SVD pole extraction with NNLS conic orthogonality <code>sin(θ⁺)</code> and 5 topological regime states.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <p class="eyebrow">DELIVERY SURFACES</p>
+        <div class="card-header">
+          <span class="card-dot link"></span>
+          <h3>16 Static Views + Interactive + Logs</h3>
+        </div>
+        <ul>
+          <li>16 CLI <code>--style</code> dashboards across Spectral &amp; Dynamical (6), Coalition &amp; Positional (6), and Narrative &amp; Flow (4).</li>
+          <li><code>--video</code> renders 3D Concept Fields MP4 tours; <code>--html</code> writes a self-contained 6-tab offline HTML5 Canvas explorer.</li>
+          <li><code>CSVLogExporter</code> streams a 9-column round-by-round telemetry log alongside real-time <code>AlertMonitor</code> hooks.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span>KLens · Koopman Spectral Analysis for Multi-Agent Deliberation</span>
+      <span>docs/klens_architecture.html · Editorial Default Skin</span>
+    </div>
+
+  </div>
+</body>
+</html>

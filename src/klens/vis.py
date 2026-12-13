@@ -1420,6 +1420,54 @@ def render_spectral_dashboard(
             title=title or "Stacked-Strata Positional Ribbons: Cross-Layer Commitment Spines & Alignment",
             dpi=dpi,
         )
+    elif style == "triad":
+        from klens.vis_triad import render_triad_compass_dashboard
+
+        return render_triad_compass_dashboard(
+            source=source,
+            speakers=speakers,
+            rounds=rounds,
+            output_path=output_path,
+            show=show,
+            title=title or "Geometric Triad Compass & Koopman Eigenmode Tug-of-War",
+            dpi=dpi,
+        )
+    elif style == "leverage":
+        from klens.vis_leverage import render_spectral_leverage_dashboard
+
+        return render_spectral_leverage_dashboard(
+            source=source,
+            speakers=speakers,
+            rounds=rounds,
+            output_path=output_path,
+            show=show,
+            title=title or "Spectral Leverage & Counterfactual Keystone Map",
+            dpi=dpi,
+        )
+    elif style == "basins":
+        from klens.vis_basins import render_koopman_basins_dashboard
+
+        return render_koopman_basins_dashboard(
+            source=source,
+            speakers=speakers,
+            rounds=rounds,
+            output_path=output_path,
+            show=show,
+            title=title or "Koopman Dynamical Phase-Portrait & Basin Streamlines",
+            dpi=dpi,
+        )
+    elif style == "spectrum":
+        from klens.vis_spectrum import render_multimode_spectrum_dashboard
+
+        return render_multimode_spectrum_dashboard(
+            source=source,
+            speakers=speakers,
+            rounds=rounds,
+            output_path=output_path,
+            show=show,
+            title=title or "Multi-Mode Spectral Waterfall & Non-Normal Transient-Growth Seismograph",
+            dpi=dpi,
+        )
 
     # 'telemetry' style
     plt = _ensure_matplotlib(show=show)
