@@ -102,23 +102,25 @@ where $\{\mathbf{C}_k(t)\}_{k=1}^K$ are the emergent cluster centroids of the ac
 - Divergence is measured against an agent's nearest ideological basin, preserving multi-polar stability.
 - Outliers and transverse dissenters are identified by persistent distance across *all* emergent clusters.
 
-### 2. Nonlinear Lifting via Random Fourier Features
+### 2. Nonlinear Lifting via Consensus-Anchored Random Fourier Features
 Because natural language interactions involve contextual shifts, retorts, and rhetorical concessions, consensus trajectories are fundamentally nonlinear. Drawing upon Rahimi & Recht’s Random Fourier Features and Williams et al.’s kernel EDMD, the concatenated disagreement vector $\boldsymbol{\Delta}(t) \in \mathbb{R}^{Nd}$ is lifted into an observable feature space:
 
-$$\boldsymbol{\Psi}(\boldsymbol{\Delta}(t)) = \sqrt{\frac{2}{D}} \cos(\mathbf{W}_f \boldsymbol{\Delta}(t) + \mathbf{b}_f)$$
+$$\boldsymbol{\Psi}(\boldsymbol{\Delta}(t)) = \begin{bmatrix} 1 & \boldsymbol{\Delta}(t) & \sqrt{\frac{2}{D}}\!\left(\cos(\boldsymbol{\Delta}(t) \mathbf{W}_f + \mathbf{b}_f) - \cos(\mathbf{b}_f)\right) \end{bmatrix}$$
 
-A finite-rank approximation of the Koopman transfer operator $\hat{\mathbf{K}}$ is then computed by solving the regularized least-squares regression between consecutive temporal snapshots:
+with RMS-scaled weights $\mathbf{W}_f \sim \mathcal{N}\!\left(0, (\gamma / \sigma_\Delta)^2\right)$ ($\gamma = 0.5$, $\sigma_\Delta = \max(10^{-6}, \text{RMS}(\|\boldsymbol{\Delta}\|_2))$) and $\mathbf{b}_f \sim \mathcal{U}(0, 2\pi)$. Anchoring by $-\cos(\mathbf{b}_f)$ sets the nonlinear lifting to zero at consensus ($\boldsymbol{\Delta} = \mathbf{0}$), isolating the constant mode in column 0.
+
+For $T = 2$ ($S = 1$), KLens computes the bias-free 1-step Rayleigh quotient $|\lambda_2| = |\langle \boldsymbol{\Delta}(1), \boldsymbol{\Delta}(0) \rangle| / (\|\boldsymbol{\Delta}(0)\|_2^2 + \rho)$. For $T \ge 3$ ($S \ge 2$), a finite-rank approximation of the Koopman transfer operator $\hat{\mathbf{K}}$ is computed by solving the regularized least-squares regression between consecutive temporal snapshots (or its algebraically identical Snapshot Dual form when $S < P$):
 
 $$\hat{\mathbf{K}} = \left( \boldsymbol{\Psi}_X^T \boldsymbol{\Psi}_X + \rho \mathbf{I} \right)^{-1} \boldsymbol{\Psi}_X^T \boldsymbol{\Psi}_Y$$
 
-### 3. Spectral Certificates and Timescales
-The spectrum of $\hat{\mathbf{K}}$ provides an objective, domain-agnostic metric of group dynamics:
-- **Subdominant Eigenvalue ($\lambda_2$)**: Measures the spectral radius of the slowest-decaying disagreement mode.
-- **Certified Deadline ($T_{\text{cert}}$)**: Extends classical linear contraction bounds to quantify the upper bound of rounds required to achieve residual consensus within tolerance $\epsilon$:
+### 3. Spectral Telemetry and Empirical Contraction Timescales
+From the $S$ non-zero eigenvalues of $\hat{\mathbf{K}}$, KLens removes at most one bias mode closest to $1 + 0j$ within $|\mu - 1| \le 1 - \text{unit\_filter}$ (default `unit_filter = 0.985`) when $S \ge 2$:
+- **Subdominant Eigenvalue ($\lambda_2$)**: Measures the spectral radius of the slowest-decaying disagreement mode in the empirical EDMD operator.
+- **Empirical Contraction Timescale ($T_{\text{cert}}$)**: Translates $|\lambda_2|$ into an implied exponential decay horizon for residual tolerance $\epsilon$ (default $\epsilon = 0.05$):
 
 $$T_{\text{cert}} = \left\lceil \frac{\ln(1/\epsilon)}{-\ln |\lambda_2|} \right\rceil$$
 
-When $|\lambda_2| \to 1.0$ ($T_{\text{cert}} \gg 50$), the system formally certifies the presence of an entrenched deadlock or persistent limit cycle, providing a principled criterion for early algorithmic halting.
+Because real short-horizon deliberations are underdetermined ($S \ll P$) and may exhibit non-normal transient growth ($C = \kappa(V)\|\boldsymbol{\Delta}(0)\|$), $T_{\text{cert}}$ is an **empirical Koopman contraction timescale conditioned on causal walk-forward fit confidence** (`koopman_fit_confidence = exp(-mean_rel_err)`), rather than an unconditional formal upper bound. High $|\lambda_2| \to 1.0$ ($T_{\text{cert}} \gg 50$) paired with high `koopman_fit_confidence` provides a principled early-warning signal of entrenched deadlock or persistent oscillation.
 
 ---
 
@@ -160,37 +162,35 @@ Rather than collapsing all non-consensus participants into a pejorative "rogue" 
 
 ## 5. The Five Topological States of Collective Reasoning
 
-Over multi-turn deliberations, collective reasoning transitions across five canonical topological states:
+Over multi-turn deliberations, `classify_topological_state` (`src/klens/spectral.py`) maps operator telemetry and Hungarian-aligned cluster transitions (`linear_sum_assignment` on consecutive round centroids) into five canonical topological states evaluated in strict precedence order:
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
 │                      THE 5 TOPOLOGICAL STATES OF COLLECTIVE REASONING                  │
 ├──────────────────────────┬──────────────────────────┬──────────────────────────────────┤
-│ State                    │ Mathematical Signature   │ Deliberative Phenomenon          │
+│ State                    │ Exact Code Signature     │ Deliberative Phenomenon          │
 ├──────────────────────────┼──────────────────────────┼──────────────────────────────────┤
-│ 1. Convergence           │ |λ2| < 0.85,             │ Clusters collapse toward a       │
-│    (Contraction)         │ Contraction Rate < 0.90x │ singular consensus attractor.    │
+│ 1. Dissolution           │ |λ2| ≥ 1.0, or           │ Cohesive clusters disperse into  │
+│    (Entropy / Fracture)  │ (|λ2| ≥ 0.95 & C ≥ 1.15) │ non-contractive trajectories.    │
 ├──────────────────────────┼──────────────────────────┼──────────────────────────────────┤
-│ 2. Factionalization      │ K ≥ 2, |λ2| ≈ 0.85–0.98, │ Stable polarized cluster basins  │
-│    (Bifurcation)         │ Inter/Intra Var > 2.0    │ deadlocked along dispute axes.   │
+│ 2. Migration             │ Hungarian-aligned        │ Active speakers switch aligned   │
+│    (Cluster Defection)   │ c_i(t) ≠ c_i(t-1)        │ cluster basins across rounds.    │
 ├──────────────────────────┼──────────────────────────┼──────────────────────────────────┤
-│ 3. Dissent               │ d_i_local > τ across     │ Orthogonal or contrarian agents  │
-│    (Persistent Isolation)│ consecutive rounds       │ holding positions outside basins.│
+│ 3. Dissent               │ max_res > 1.8 ×          │ Orthogonal or contrarian agent   │
+│    (Persistent Isolation)│ max(median_res, 1e-4)    │ isolated outside all clusters.   │
 ├──────────────────────────┼──────────────────────────┼──────────────────────────────────┤
-│ 4. Migration             │ c_i(t) ≠ c_i(t-1) for    │ Agents actively defecting or     │
-│    (Ideological Defection│ active participants      │ switching cluster assignments.   │
+│ 4. Factionalization      │ K ≥ 2 & (|λ2| ≥ 0.85 or  │ Distinct polarized cluster       │
+│    (Bifurcation)         │ predicted C ≥ 0.90)      │ basins with slow contraction.    │
 ├──────────────────────────┼──────────────────────────┼──────────────────────────────────┤
-│ 5. Dissolution           │ |λ2| ≥ 1.0,              │ Cohesive clusters disperse into  │
-│    (Entropy / Fracture)  │ Variance expansion       │ chaotic, unaligned trajectories. │
+│ 5. Convergence           │ Otherwise (|λ2| < 0.85   │ Clusters contract toward a       │
+│    (Contraction)         │ and no active migration) │ shared consensus basin.          │
 └──────────────────────────┴──────────────────────────┴──────────────────────────────────┘
 ```
 
-### Dynamic Attractors: Centripetal vs. Centrifugal Minority Catalysts
-By tracking multi-cluster residuals and centroid movement vectors, KLens captures the sociophysics of minority conversion (Moscovici):
-1. **Centrifugal Outliers (Intractable Dissent)**: The dissenter remains distant while group factions solidify elsewhere ($\|\mathbf{z}_{\text{ortho}}(t) - \bar{\mathbf{z}}(t)\|$ stable or increasing).
-2. **Centripetal Catalysts (Consensus Rallying)**: The dissenter remains firmly anchored, while the collective centroid $\bar{\mathbf{z}}(t)$ and surrounding clusters actively migrate toward them:
-   $$\|\bar{\mathbf{z}}(t+1) - \mathbf{z}_{\text{ortho}}(t)\| < \|\bar{\mathbf{z}}(t) - \mathbf{z}_{\text{ortho}}(t)\|$$
-   This migration culminates in a rapid spectral contraction ($\Delta |\lambda_2| < -0.30$) as the surrounding factions collapse into compliance with the catalyst's coordinate (as observed in Delaware Chancery merger enforcement and the archetypal jury dynamic of *12 Angry Men*).
+### Conceptual Research Hypothesis: Centripetal vs. Centrifugal Minority Catalysts
+As a qualitative interpretive lens inspired by Moscovici's minority-influence theory (rather than a separate automated classifier in `src/klens/`), multi-cluster residuals and centroid drift trajectories suggest two contrasting minority regimes worth empirical study:
+1. **Centrifugal Outliers (Intractable Dissent)**: The isolated speaker remains distant while surrounding coalitions solidify elsewhere ($\|\mathbf{z}_{\text{ortho}}(t) - \bar{\mathbf{z}}(t)\|$ stable or increasing).
+2. **Centripetal Catalysts (Consensus Rallying)**: The minority speaker remains anchored while the collective centroid $\bar{\mathbf{z}}(t)$ migrates toward their coordinate ($\|\bar{\mathbf{z}}(t+1) - \mathbf{z}_{\text{ortho}}(t)\| < \|\bar{\mathbf{z}}(t) - \mathbf{z}_{\text{ortho}}(t)\|$), pulling surrounding coalitions toward their frame.
 
 ---
 

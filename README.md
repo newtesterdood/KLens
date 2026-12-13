@@ -15,7 +15,7 @@ Recent foundational research has introduced rigorous mathematical frameworks to 
 
 > 📖 **Research Perspective (Working Draft)**: Read the cross-disciplinary whitepaper on this emerging area of study: [**[DRAFT] Spectral Telemetry and Operator-Theoretic Foundations for Multi-Agent Deliberation**](docs/RESEARCH_PERSPECTIVE.md).
 >
-> 🎨 **Visualization Guide & Fresh Benchmark Walkthroughs**: Explore all 9 dashboard styles (`rigor`, `fields`, `envelopes`, `footprints`, `ribbons`, `flow`, `narrative`, `paths`, `diagnostic`), the 3D MP4 tour renderer, and the 6-tab HTML5 explorer in [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md).
+> 🎨 **Visualization Guide & Fresh Benchmark Walkthroughs**: Explore all 12 `--style` CLI dashboard modes (`rigor`, `fields`, `envelopes`, `footprints`, `ribbons`, `flow`, `narrative`, `paths`, `diagnostic`, plus `telemetry`, `evolution`, and counterfactual `shortcut`), the 3D MP4 tour renderer, and the 6-tab HTML5 explorer in [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md).
 
 ---
 
@@ -47,14 +47,14 @@ The primary diagnostic dashboard isolates orthogonal agents, measures disagreeme
 
 ---
 
-### 2. Consensus Acceleration via Centroid Token Injection (Spectral Shortcuts)
+### 2. Counterfactual Centroid-Blending Simulation (`--style shortcut`)
 
-When deliberation stalls due to stubborn factions or rogue dissenters, KLens models the impact of injecting consensus centroid tokens $\bar{z}(t)$ directly into agent prompt contexts:
+To study sensitivity to consensus steering without modifying live transcripts, `--style shortcut` runs a **counterfactual centroid-blending simulation** directly on the observed state tensor $Z$, blending each active speaker's disagreement toward the round centroid $\bar{z}(t)$ after a configurable onset round ($z'_i(t) = \bar{z}(t) + (1 - \alpha)^{t - t_0 + 1}(z_i(t) - \bar{z}(t))$):
 
-![Consensus Acceleration via Centroid Token Injection](assets/centroid_shortcut_comparison.png)
+![Counterfactual Centroid-Blending Simulation](assets/centroid_shortcut_comparison.png)
 
-* **Baseline Deliberation (Sluggish Decay)**: Slow natural consensus with $|\lambda_2| = 0.941$ yielding an extended certified deadline of $T_{\text{cert}} = 49$ rounds.
-* **Centroid Shortcut (Rapid Collapse)**: Dynamic injection of the consensus centroid token at round 8 breaks ideological deadlock, shifting the spectral radius to $|\lambda_2| = 0.724$ and contracting the certified deadline to just 13 rounds ($3.8\times$ speedup).
+* **Observed Baseline (`samples/debate_bush_clinton_perot_1992_full.json`, 10 rounds)**: Natural verbatim deliberation yields $|\lambda_2| = 0.9597$, empirical contraction timescale $T_{\text{cert}} = 73$ rounds, and terminal disagreement norm $\|\Delta(10)\|_2 = 2.008$.
+* **Counterfactual Simulation ($\alpha = 0.35$, onset Round 6)**: Applying simulated centroid blending from Round 6 onward reduces the terminal disagreement norm by $88.4\%$ ($\|\Delta'(10)\|_2 = 0.233$) and shortens the empirical Koopman timescale to $|\lambda_2'| = 0.9427$ ($T_{\text{cert}}' = 51$ rounds). *(Note: this is a mathematical counterfactual transform on $Z$, not an online LLM prompt-injection loop.)*
 
 ---
 
@@ -106,7 +106,8 @@ Three expert LLM personas debate over 7 rounds whether Bitcoin is strictly digit
 ```
 === Deliberation Semantic Synthesis ===
 • Effective Reasoning Channels (K*): 1.29 -> 1.28 (2 channels identified)
-• Operator Validation: Walk-Forward err=0.783, conf=0.46 | Orthogonal MAD Z=3.13 (significant)
+• Operator Validation: Walk-Forward err=0.749, conf=0.47 | Orthogonal MAD Z=3.13 (significant)
+• Peak / Terminal Spectrum: R7 |λ2|=0.9582, T_cert=71 rounds | Triad Contrarian: Digital Wallet Specialist
 • Center of Disagreement: Hardware Wallets vs. Bitcoin S Digital
   "The primary debate axis centers on the trade-off between hardware wallets and bitcoin s digital."
 • Consensus Centroid Concept: Access Bitcoin & Cryptocurrency Expert
@@ -121,8 +122,8 @@ Three expert LLM personas debate over 7 rounds whether Bitcoin is strictly digit
   Position: "The Cryptocurrency Expert's point about indirect representation via physical devices like hardware wallets is crucial."
 ```
 
-#### 2. Executive Boardroom Infrastructure Benchmark (`samples/boardroom_deadlock_polarization.jsonl`)
-Eight C-suite leaders debate public cloud migration vs. on-prem hardware. Seven leaders converge on hybrid architecture while the Infrastructure Director dissents:
+#### 2. Executive Boardroom Infrastructure Fixture (`samples/boardroom_deadlock_polarization.jsonl`) *(Synthetic Fixture)*
+Eight C-suite leaders debate public cloud migration vs. on-prem hardware (`|λ2| = 0.7872`, `T_cert = 13`, `K* = 5.79 -> 5.72`, `MAD Z = 8.63` significant on `Head_DevOps`):
 
 ```
 === Deliberation Semantic Synthesis ===
@@ -130,234 +131,161 @@ Eight C-suite leaders debate public cloud migration vs. on-prem hardware. Seven 
   "The primary debate axis centers on the trade-off between cloud services and hybrid implementation."
 • Consensus Centroid Concept: Hybrid Implementation & Hybrid Cloud
   "Security boundary approved for hybrid implementation."
-
---- Faction Topics & Positions ---
-• Faction 1 (CFO): Capital Allocation Approved
-  Position: "Capital allocation approved for hybrid implementation."
-• Faction 2 (CISO): Security Boundary Approved
-  Position: "Security boundary approved for hybrid implementation."
-• Faction 3 (Director_Infra): Cloud Services Dissent
-  Position: "No cloud services under any circumstances."
-• Faction 4 (Lead_Architect): Approve Implementation
-  Position: "Hybrid design finalized; seven of eight leaders approve implementation."
-• Faction 5 (Lead_DBA): Database Replication
-  Position: "Local database replication verified for hybrid boundary."
-• Faction 6 (VP_Engineering): Architecture Rollout
-  Position: "We are calling for final approval on the hybrid architecture rollout plan."
-• Faction 7 (VP_Product): Product Releases
-  Position: "Product roadmaps scheduled for hybrid cloud release."
-
---- Rogue Dissent Position (Head_DevOps) ---
-• Stance:   Staged Deployment
+• Orthogonal / Dissent Position (Head_DevOps) [Unreconciled Dissent | 11% Conclusion Weight | sin(θ)=0.95]: Unify Deployment
   Position: "Infrastructure automation scripts staged for hybrid deployment."
 ```
 
-#### 3. US Supreme Court Oral Argument Benchmark (`samples/scotus_bruen_oral_argument.json`)
-370 verbatim human turns across 12 speakers (9 Supreme Court Justices and 3 Advocates in *NYSRA v. Bruen*). Early debate rounds exhibit severe friction ($\lambda_2 = 0.9833, T_{\text{cert}} = 179$ rounds) before collapsing toward the constitutional *Heller* text/history standard ($\lambda_2 = 0.7126, T_{\text{cert}} = 9$ rounds):
+#### 3. US Supreme Court Oral Argument (`samples/scotus_bruen_oral_argument.json`) *(Primary Verbatim Proceeding)*
+370 verbatim human turns across 12 speakers (9 Supreme Court Justices and 3 Advocates in *NYSRA v. Bruen*). With silent-speaker carry-forward and anchored RFF lifting, spectral friction rises smoothly from Round 2 (`|λ2| = 0.1872`) across advocate questioning (`R4: 0.8502`, `R5: 0.8519`) to terminal `|λ2| = 0.8828` (`T_cert = 25` rounds, `K* = 3.25 -> 4.65`, `conf = 0.40`):
 
 ![SCOTUS Bruen Oral Argument Telemetry](assets/scotus_bruen_telemetry.png)
 
 ```
 === Deliberation Semantic Synthesis ===
+• Effective Reasoning Channels (K*): 3.25 -> 4.65 (10 channels identified)
+• Operator Validation: Walk-Forward err=0.923, conf=0.40 | Orthogonal MAD Z=0.95 (nominal)
+• Top Sub-Dominant Mode Loadings: Clarence Thomas (0.163), John G. Roberts, Jr. (0.145), Stephen G. Breyer (0.140)
 • Center of Disagreement: Second Amendment vs. Other States
   "The primary debate axis centers on the trade-off between second amendment and other states."
-• Consensus Centroid Concept: Second Amendment & I Think
+• Consensus Centroid Statement:
   "As to the general question about Heller, we agree completely that the Court ought to apply the method from Heller, which we, like I think all the parties, take to be look to the text, history, and tradition of the Second Amendment right..."
-
---- Faction Topics & Positions ---
-• Faction 3 (Brett M. Kavanaugh, Brian H. Fletcher): History and Tradition
-  Position: "Clement responded to what you're saying on history and tradition by saying you have to look at carry laws more generally."
-• Faction 6 (Neil Gorsuch): Text and History
-  Position: "Others say, yes, text and history is appropriate, but we're not going to extend the Heller right until and unless the Court first does so through its own text and history analysis."
-• Faction 7 (Paul D. Clement, Samuel A. Alito, Jr.): Second Amendment
-  Position: "In a country with the Second Amendment as a fundamental right, simply having more firearms cannot be a problem and can't be a government interest just to put a cap on the number of firearms."
-
---- Rogue Dissent Position (John G. Roberts, Jr.) ---
-• Stance:   Justice Gorsuch
-  Position: "Justice Thomas?"  [Flagged: procedural moderator turns lie on an orthogonal subspace]
+• Orthogonal / Dissent Position (Clarence Thomas) [Unreconciled Dissent | 5% Conclusion Weight | sin(θ)=0.96 | Triad: Contrarian]: Which States
+  Position: "How do we determine which states we should look to?"
 ```
 
-#### 4. Federal Reserve FOMC Monetary Policy Benchmark (`samples/fomc_monetary_policy_aug2011.json`)
-258 substantive turns across 25 Federal Reserve policymakers debating explicit calendar-date forward guidance ("mid-2013"). KLens tracks mounting ideological resistance ($\lambda_2 = 0.9841, T_{\text{cert}} = 187$ rounds), isolates the historic 3-way dissent, and pinpoints Dallas Fed President Richard Fisher as the persistent contrarian:
+#### 4. Federal Reserve FOMC Monetary Policy Meeting (`samples/fomc_monetary_policy_aug2011.json`) *(Primary Verbatim Proceeding)*
+258 verbatim turns across 25 Federal Reserve policymakers debating explicit calendar-date forward guidance ("mid-2013"). Spectral friction escalates to `|λ2| = 0.9454` (`T_cert = 54` rounds, `K* = 4.56 -> 5.85`, `conf = 0.43`), isolating Governor `Duke` (`MAD Z = 3.96`, significant) on the orthogonal residual metric while the 3-way Geometric Triad directly classifies **Narayana Kocherlakota** and **Charles Plosser** (two of the three historic "No" dissenters) as `Contrarian`, and ranks **Richard Fisher** (the third historic dissenter) #2 in sub-dominant eigenmode loading (`0.0745`):
 
 ![FOMC Monetary Policy Telemetry](assets/fomc_telemetry.png)
 
 ```
 === Deliberation Semantic Synthesis ===
-• Center of Disagreement: Language From Alternative vs. Monetary Policy
-  "The primary debate axis centers on the trade-off between language from alternative and monetary policy."
-• Consensus Centroid Concept: Language From Alternative & Alternative B
-  "If we choose not to clarify our anticipation, as in alternative B without any additional language, I think we need to explain why more clearly."
-
---- Faction Topics & Positions ---
-• Faction 10 (Roll Call Vote): Historic 3-Way Dissent
-  Position: "Bernanke: Yes, Dudley: Yes, Duke: Yes, Evans: Yes, Fisher: No, Kocherlakota: No, Plosser: No, Raskin: Yes, Tarullo: Yes, Yellen: Yes"
-• Faction 13 (Esther George / Charles Evans): Alternative A Language
-  Position: "If you’re going to take three dissents, then I think we should go to the language of alternative A and take out paragraph 4..."
-• Faction 17 (Daniel Tarullo, Janet Yellen): Monetary Policy Tools
-  Position: "I think that first sentence really does help us a little bit with that “range of policy tools.”"
-
---- Rogue Dissent Position (Fisher) ---
-• Stance:   Persistent Dissenter (Dallas Fed President)
-  Position: "Chairman, could you read the full sentence for me, please?"
+• Effective Reasoning Channels (K*): 4.56 -> 5.85 (17 channels identified)
+• Operator Validation: Walk-Forward err=0.852, conf=0.43 | Orthogonal MAD Z=3.96 (significant)
+• Top Sub-Dominant Mode Loadings: Bullard (0.076), Fisher (0.075), Sack (0.075)
+• Triad Roles: Orthogonal=[Luecke, Reifschneider] | Contrarian=[Kocherlakota, Plosser]
+• Center of Disagreement: Language From Alternative vs. I Think
+• Consensus Centroid Statement:
+  "If you’re going to take three dissents, then I think we should go to the language of alternative A and take out paragraph 4..."
+• Orthogonal Position (Duke) [Conceding Coalition | 8% Conclusion Weight | sin(θ)=0.74]: Take More Time
 ```
 
-#### 5. FDA Advisory Committee Risk Deliberation Benchmark (`samples/fda_aducanumab_adcom.json`)
-335 turns across 17 clinical voting members, biostatisticians, and agency leadership evaluating conflicting Phase 3 trials for Aducanumab. KLens charts escalating deadlocked tension ($\lambda_2 = 0.9799, T_{\text{cert}} = 148$ rounds) culminating in an unprecedented 0–10–1 negative recommendation vote:
+#### 5. FDA Advisory Committee Risk Deliberation (`samples/fda_aducanumab_adcom.json`) *(Primary Verbatim Proceeding)*
+335 verbatim turns across 17 clinical voting members, biostatisticians, and agency leadership evaluating conflicting Phase 3 trials for Aducanumab. Spectral radius climbs across rounds (`R2: 0.4529 -> R3: 0.6774 -> R4: 0.8613 -> R5: 0.8933`, `T_cert = 27` rounds, `K* = 4.89 -> 4.59`), persistently isolating Acting Designated Federal Officer **Dr. LaToya Bonner** (`ORTHOGONAL_PERSISTENCE` R4–R5, `Unreconciled Dissent | 4%`, `sin(θ)=0.96`, #1 sub-dominant mode loading `0.109`):
 
 ![FDA AdCom Telemetry](assets/fda_adcom_telemetry.png)
 
 ```
 === Deliberation Semantic Synthesis ===
-• Center of Disagreement: I Voted vs. I Just
-  "The primary debate axis centers on the trade-off between i voted and i just."
-• Consensus Centroid Concept: Thank You & I Think
-  "But again I think that's the reason Thank you."
-
---- Faction Topics & Positions ---
-• Faction 1 (Alexander, Kesselheim, Thambisetty): Efficacy Rejection
-  Position: "don't think that the evidence in Study 302 provides substantial evidence of efficacy of effectiveness of this drug and the way that 301 was sliced and diced to support that further justifies that."
-• Faction 2 (Duda, Jones, Onyike): Pharmacodynamic Effect Support
-  Position: "I voted yes because I do believe there's strong evidence of a pharmacodynamic effect on Alzheimer disease pathology, specifically amyloid pathology..."
-• Faction 5 (Samantha Budd Haeberlein / Biogen): Sponsor Defense
-  Position: "That was absolutely the case through our investigations, that we treated both studies equally, and the resulting output of those investigations are indeed that Study 302 is robust and that Study 301 is a negative study."
-
---- Rogue Dissent Position (Bonner) ---
-• Stance:   Vote Results (Designated Federal Officer)
-  Position: "We will now move voting numbers to the voting breakout room to vote only." [Procedural outlier]
+• Effective Reasoning Channels (K*): 4.89 -> 4.59 (10 channels identified)
+• Operator Validation: Walk-Forward err=0.872, conf=0.42 | Orthogonal MAD Z=1.79 (nominal)
+• Triad Roles: Orthogonal=[Bonner, Smirnakis] | Contrarian=[Dunn] | Outlier=[Haeberlein, Kryscio]
+• Center of Disagreement: I Voted vs. I Just Want
+• Consensus Centroid Concept: Study 301 & I Think
+• Orthogonal Position (Bonner) [Unreconciled Dissent | 4% Conclusion Weight | sin(θ)=0.96]: Vote Results
+  Position: "We will now move voting numbers to the voting breakout room to vote only." [Procedural facilitator]
 ```
 
-#### 6. Delaware Court of Chancery M&A Deliberation Benchmark (`samples/delaware_merger_deliberation.json`)
-56 turns across Twitter directors, executive management, Wachtell Lipton legal counsel, and investment bankers evaluating Elon Musk's unsolicited $54.20/share ($44.0 Billion) buyout proposal. KLens tracks poison pill adoption under *Unocal*, mounting deadlock during the spam bot / Material Adverse Effect (MAE) dispute ($T_{\text{cert}} = 152$ rounds), and rapid phase collapse to specific performance contract enforcement ($\lambda_2 = 0.7592, T_{\text{cert}} = 11$ rounds):
+#### 6. Delaware Court of Chancery M&A Deliberation Case Study (`samples/delaware_merger_deliberation.json`) *(Curated / Reconstructed)*
+56 structured turns across 14 directors, executives, legal counsel, and financial advisors (`|λ2| = 0.8656`, `T_cert = 21` rounds, `K* = 4.02 -> 7.02`, `MAD Z = 2.53` significant on `David Rosenblatt`, `Triad Outlier: Vijaya Gadde`):
 
 ![Delaware Merger Deliberation Telemetry](assets/delaware_merger_telemetry.png)
 
 ```
 === Deliberation Semantic Synthesis ===
-• Center of Disagreement: Delaware Law vs. 20 Cash
-  "The primary debate axis centers on the trade-off between delaware law and 20 cash."
+• Effective Reasoning Channels (K*): 4.02 -> 7.02 (10 channels identified)
+• Operator Validation: Walk-Forward err=0.944, conf=0.39 | Orthogonal MAD Z=2.53 (significant)
+• Center of Disagreement: Delaware Law vs. Twitter for 54
 • Consensus Centroid Concept: Delaware Law & Law and Delaware
   "This resolution represents an extraordinary vindication of independent corporate governance and fiduciary duty under Delaware law."
-
---- Faction Topics & Positions ---
-• Faction 4 (Durban, Pichette, Zoellick): Delaware Law & Shareholder Liquidity
-  Position: "This resolution represents an extraordinary vindication of independent corporate governance and fiduciary duty under Delaware law."
-• Faction 5 (Elon Musk): Information Access & Bot Diligence Demands
-  Position: "Twitter has actively obstructed my legal rights under Section 6.4 of the merger agreement..."
-• Faction 7 (Martin Lipton): Material Adverse Effect (MAE) Doctrine
-  Position: "Under Delaware Chancery law, the bar for establishing a Material Adverse Effect is extraordinarily high."
-
---- Rogue Dissent Position (William Savitt) ---
-• Stance:   Specific Performance
-  Position: "Faced with the certainty of a decree of specific performance following trial, Mr. Musk abandoned his pretextual claims..."
+• Orthogonal Position (David Rosenblatt) [Unreconciled Dissent | 9% Conclusion Weight | sin(θ)=0.90]: Public Markets
+  Position: "The transaction secures full liquidity for our shareholders at a premium that cannot be replicated in public markets..."
 ```
 
-#### 7. California Public Utilities Commission Rate Proceeding (`samples/puc_infrastructure_hearing.json`)
-45 regulatory turns across 14 commissioners, judges, ratepayer advocates (TURN, Cal Advocates), investor-owned utilities (SCE, PG&E), and solar coalitions (CALSSA, NRDC) evaluating the NEM 3.0 net billing reform. KLens charts prolonged deadlock over the $4.0B cost shift and grid connection fees ($T_{\text{cert}} = 127$ rounds), which collapses cleanly into unanimous en banc adoption of Decision 22-12-056 ($\lambda_2 = 0.6119, T_{\text{cert}} = 7$ rounds) upon introduction of battery storage export adders:
+#### 7. California Public Utilities Commission Rate Proceeding Case Study (`samples/puc_infrastructure_hearing.json`) *(Curated / Reconstructed)*
+45 structured turns across 14 commissioners, judges, ratepayer advocates, utilities, and solar coalitions evaluating NEM 3.0 (`|λ2| = 0.8720`, `T_cert = 22` rounds, `K* = 4.09 -> 5.98`, `MAD Z = 2.21` significant on presiding Administrative Law Judge `ALJ Kelly Hymes`, `Triad Contrarian: Brad Heavner`):
 
 ![CPUC Hearing Telemetry](assets/puc_hearing_telemetry.png)
 
 ```
 === Deliberation Semantic Synthesis ===
-• Center of Disagreement: Battery Storage vs. Safety and Compliance Governance
-  "The primary debate axis centers on the trade-off between battery storage and safety and compliance governance."
-• Consensus Centroid Concept: Decision 22-12-056 & California Grid
-  "The legacy net metering rules were essential to launch California's solar revolution, but they are no longer suited for a grid that requires flexible, dispatchable clean energy."
-
---- Faction Topics & Positions ---
-• Faction 2 & 3 (CALSSA - Heavner, Del Chiaro): Industry Viability & Glide Path Adders
-  Position: "CALSSA proposes that existing customers be grandfathered for 20 years, and that new adopters receive a transitional export credit adder..."
-• Faction 4 (Commissioner Rechtschaffen): Evening Duck Curve Ramping & Avoided Cost Alignment
-  Position: "The legacy net metering rules were essential to launch California's solar revolution, but they are no longer suited for a grid that requires flexible, dispatchable clean energy."
-• Faction 5 (Commissioner Houck): Consumer Protection & Ratepayer Cross-Subsidy Reduction
-  Position: "Reforming the tariff to true avoided cost stops a regressive $4 billion wealth transfer..."
-
---- Rogue Dissent Position (President Alice Reynolds) ---
-• Stance:   Clean Energy Framework
-  Position: "The revised decision before us reflects substantial improvements: it eliminates the proposed monthly grid access charge..." [Presiding facilitator]
+• Effective Reasoning Channels (K*): 4.09 -> 5.98 (13 channels identified)
+• Operator Validation: Walk-Forward err=0.844, conf=0.43 | Orthogonal MAD Z=2.21 (significant)
+• Center of Disagreement: Clean Energy vs. Battery Storage
+• Consensus Centroid Concept: Clean Energy & Battery Storage
+• Orthogonal Position (ALJ Kelly Hymes) [Inactive Panelist | 0% Conclusion Weight | sin(θ)=0.00]: Nine Years
 ```
 
-#### 8. New York City Council Stated Meeting Benchmark (`samples/city_council_policy_meeting.json`)
-48 municipal turns across 14 council leaders and borough delegates debating the contested "City of Yes for Housing Opportunity" zoning text amendment. KLens charts acute deadlock triggered by 38 Community Board rejections and outer-borough parking minimum disputes ($T_{\text{cert}} = 102$ rounds), resolved when Council leadership negotiates a $5.0 Billion Capital Infrastructure & Tenant Protection Agreement, leading to a contested 31–18 roll call adoption ($\lambda_2 = 0.6361, T_{\text{cert}} = 7$ rounds):
+#### 8. New York City Council Stated Meeting Case Study (`samples/city_council_policy_meeting.json`) *(Curated / Reconstructed)*
+48 structured turns across 14 council leaders and borough delegates debating the "City of Yes for Housing Opportunity" zoning amendment (`|λ2| = 0.8928`, `T_cert = 27` rounds, `K* = 4.47 -> 5.25`, `MAD Z = 2.86` significant on `Vickie Paladino`, `Top Mode Loading: Speaker Adrienne Adams 0.135`):
 
 ![City Council Telemetry](assets/city_council_telemetry.png)
 
 ```
 === Deliberation Semantic Synthesis ===
-• Center of Disagreement: Parking and Density vs. Affordable Housing
-  "The primary debate axis centers on the trade-off between parking and density and affordable housing."
-• Consensus Centroid Concept: Vote Aye & I Vote
-  "I vote aye."
-
---- Faction Topics & Positions ---
-• Faction 1 (Alexa Avilés): Progressive Supply-Side Skepticism
-  Position: "Market-rate supply-side deregulation will not solve the affordability crisis for families in Sunset Park."
-• Faction 5 (Joseph Borelli, Kevin Riley): Outer-Borough Parking Preservation
-  Position: "My constituents on Staten Island do not want higher density, traffic congestion, or lost parking."
-• Faction 6 (Justin Brannan): Capital Infrastructure Front-Loading
-  Position: "Housing without infrastructure is a disaster; housing with infrastructure is the future."
-• Faction 9 (Rafael Salamanca Jr.): Land-Use Equity & Sewer Upgrades
-  Position: "With $2 billion dedicated to sewer upgrades and deep affordability guarantees, this modified plan strikes the right balance..."
-
---- Rogue Dissent Position (Speaker Adrienne Adams) ---
-• Stance:   City Council Stated Procedure
-  Position: "The clerk will call the roll on Land Use Matter 0118-2024..." [Persistent rogue alert: presiding facilitator]
+• Effective Reasoning Channels (K*): 4.47 -> 5.25 (10 channels identified)
+• Operator Validation: Walk-Forward err=0.898, conf=0.41 | Orthogonal MAD Z=2.86 (significant)
+• Triad Roles: Orthogonal=[Vickie Paladino] | Contrarian=[Dan Garodnick, Justin Brannan, Speaker Adrienne Adams] | Outlier=[Alexa Avilés, Tiffany Cabán]
+• Center of Disagreement: Vote Aye vs. Housing Infrastructure
+• Consensus Centroid Concept: Vote Aye & I Vote ("I vote aye.")
+• Orthogonal Position (Vickie Paladino) [Unreconciled Dissent | 8% Conclusion Weight | sin(θ)=0.89]: Queens Community
+  Position: "This plan destroys our suburban neighborhoods and ignores the unanimous rejection of our Queens community boards..."
 ```
 
-#### 9. Historic Public Debate Benchmarks (1858–1992)
-Seven curated historical debate benchmarks (`samples/debate_*.json`) evaluate multi-party persuasion, constitutional framing, ideological deadlock, and orthogonal dissent across 134 years of public discourse—comparing baseline spectral metrics against $K^*$ effective channel capacity, leave-one-out peer dissent attribution, and silent-speaker carry-forward:
+#### 9. Historic Public Debate Case Studies (1858–1992) *(Curated / Reconstructed Short Excerpts)*
+Seven curated historical debate case studies (`samples/debate_*.json`; for full-length verbatim transcripts see Section 10 below) evaluate multi-party persuasion, constitutional framing, ideological deadlock, and orthogonal dissent across 134 years of public discourse:
 
 ![Bush-Clinton-Perot 1992 Debate Telemetry](assets/debate_bush_clinton_perot_telemetry.png)
 
 | Historical Debate | Sample File | Agents / Rounds | Peak Friction ($\lambda_2, T_{\text{cert}}$) | Final ($\lambda_2, T_{\text{cert}}$) | $K^*$ ($K^*_0 \to K^*_T$) | Orthogonal Agent & Synthesis Highlight |
 | :--- | :--- | :---: | :--- | :--- | :---: | :--- |
-| **Lincoln–Douglas (Freeport, 1858)** | [`debate_lincoln_douglas_1858.json`](samples/debate_lincoln_douglas_1858.json) | 3 / 5 | R2: `0.9776`, `133` | `0.7062`, `9` | `2.51 -> 2.35` | `Thomas J. Turner` (`Primary Attractor | 35%`, `ORTHOGONAL_PERSISTENCE`); *Popular Sovereignty & Dred Scott* |
-| **Kennedy–Nixon I (Chicago, 1960)** | [`debate_kennedy_nixon_1960.json`](samples/debate_kennedy_nixon_1960.json) | 6 / 5 | R3: `0.9814`, `160` | `0.8710`, `22` | `2.14 -> 2.69` | `Howard K. Smith` (`Primary Attractor | 38%`); JFK `33%` vs. Nixon `29%`, R5-silent panelists `Inactive Panelist | 0%` |
-| **Scopes / Darrow–Bryan (1925)** | [`debate_darrow_bryan_scopes_1925.json`](samples/debate_darrow_bryan_scopes_1925.json) | 5 / 5 | R2: `0.9547`, `65` | `0.6703`, `8` | `3.04 -> 4.61` | `Judge John T. Raulston` (`Primary Attractor | 23%`); *Earth Believes Literal vs. Scientific Witnesses* |
-| **Baldwin–Buckley (Cambridge, 1965)** | [`debate_baldwin_buckley_1965.json`](samples/debate_baldwin_buckley_1965.json) | 5 / 5 | R2: `0.9467`, `55` | `0.7020`, `9` | `1.95 -> 3.96` | `Mr. Burford` (`Primary Attractor | 21%`); balanced 5-channel ethical/legal division (`18%–21%`) |
-| **Buckley–Vidal (ABC / Chicago, 1968)** | [`debate_buckley_vidal_1968.json`](samples/debate_buckley_vidal_1968.json) | 3 / 4 | R2: `0.9805`, `153` | `0.5484`, `5` | `2.59 -> 2.78` | `William F. Buckley Jr.` (`Unreconciled Dissent | 34%`, `ORTHOGONAL_PERSISTENCE` R2–R4); *National Convention* |
-| **Chomsky–Foucault (Eindhoven, 1971)** | [`debate_chomsky_foucault_1971.json`](samples/debate_chomsky_foucault_1971.json) | 3 / 5 | R2: `0.9812`, `158` | `0.7168`, `9` | `1.84 -> 2.55` | Alternating orthogonals (Chomsky/Foucault); Elders `Primary Attractor | 36%` |
-| **Bush–Clinton–Perot (St. Louis, 1992)** | [`debate_bush_clinton_perot_1992.json`](samples/debate_bush_clinton_perot_1992.json) | 7 / 5 | R2: `0.9453`, `54` | `0.8837`, `25` | `3.15 -> 3.71` | **`Ross Perot`** (`1.42x`, **`Unreconciled Dissent | 21%`**); Bush `Primary Attractor | 29%`, 3 panelists `Inactive Panelist | 0%` |
+| **Lincoln–Douglas (Freeport, 1858)** | [`debate_lincoln_douglas_1858.json`](samples/debate_lincoln_douglas_1858.json) | 3 / 5 | R3: `0.9179`, `35` | `0.8861`, `25` | `2.51 -> 2.35` | `Thomas J. Turner` (`MAD Z=2.58` sig, `ORTHOGONAL_PERSISTENCE` R4–R5); Triad Contrarian: `Stephen A. Douglas` |
+| **Kennedy–Nixon I (Chicago, 1960)** | [`debate_kennedy_nixon_1960.json`](samples/debate_kennedy_nixon_1960.json) | 6 / 5 | R5: `0.9344`, `45` | `0.9344`, `45` | `2.14 -> 3.67` | `Stuart Novins` (`MAD Z=1.50` nominal, `Inactive Panelist` in R5); `Howard K. Smith` `Primary Attractor (38%)` |
+| **Scopes / Darrow–Bryan (1925)** | [`debate_darrow_bryan_scopes_1925.json`](samples/debate_darrow_bryan_scopes_1925.json) | 5 / 5 | R5: `0.8366`, `17` | `0.8366`, `17` | `3.04 -> 4.61` | `Judge John T. Raulston` (`Primary Attractor | 23%`); Triad Contrarian: `Clarence Darrow`; *Earth Believes Literal vs. Scientific Witnesses* |
+| **Baldwin–Buckley (Cambridge, 1965)** | [`debate_baldwin_buckley_1965.json`](samples/debate_baldwin_buckley_1965.json) | 5 / 5 | R2: `1.0000`, `999` | `0.7796`, `13` | `1.95 -> 3.96` | `Mr. Burford` (`Primary Attractor | 21%`, `ORTHOGONAL_PERSISTENCE` R5); Triad Contrarian: `William F. Buckley Jr.` |
+| **Buckley–Vidal (ABC / Chicago, 1968)** | [`debate_buckley_vidal_1968.json`](samples/debate_buckley_vidal_1968.json) | 3 / 4 | R4: `0.8087`, `15` | `0.8087`, `15` | `2.59 -> 2.78` | `William F. Buckley Jr.` (`Unreconciled Dissent | 34%`, `ORTHOGONAL_PERSISTENCE` R4); Triad Contrarian: `Gore Vidal` |
+| **Chomsky–Foucault (Eindhoven, 1971)** | [`debate_chomsky_foucault_1971.json`](samples/debate_chomsky_foucault_1971.json) | 3 / 5 | R4: `0.9369`, `46` | `0.8673`, `22` | `1.84 -> 2.55` | Alternating orthogonals (`Chomsky`/`Foucault`); Triad Contrarian: `Noam Chomsky` (`#1 mode loading 0.374`) |
+| **Bush–Clinton–Perot (St. Louis, 1992)** | [`debate_bush_clinton_perot_1992.json`](samples/debate_bush_clinton_perot_1992.json) | 7 / 5 | R5: `1.0258`, `999` | `1.0258`, `999` | `3.15 -> 5.58` | **`Ross Perot`** (`Unreconciled Dissent | 21%`, `sin(θ)=1.00`, `#1 mode loading 0.209`, Triad Contrarian); 3 silent R5 panelists `Inactive Panelist` |
 
-> **Detailed Guide**: For turn-by-turn logs, all seven telemetry dashboards, baseline vs. $K^*$ & attribution comparisons, and methodology, see [docs/HUMAN_DELIBERATION_BENCHMARKS.md](docs/HUMAN_DELIBERATION_BENCHMARKS.md).
+> **Detailed Guide**: For turn-by-turn logs, all telemetry dashboards, provenance labels, and methodology, see [docs/HUMAN_DELIBERATION_BENCHMARKS.md](docs/HUMAN_DELIBERATION_BENCHMARKS.md).
 
-#### 10. Extended Verbatim Proceedings, Full Historical Transcripts & Long Multi-LLM Deliberations
-To evaluate longer Koopman trajectories ($R = 7\text{–}10$ rounds) with verbatim primary-source fidelity, `scripts/ingest_real_corpora.py` also curates 9 additional full-length datasets:
+#### 10. Extended Primary Verbatim Proceedings & Long Multi-LLM Deliberations
+To evaluate longer Koopman trajectories ($R = 7\text{–}10$ rounds) on **Primary Verbatim Proceedings** and real multi-LLM games/negotiations, `scripts/ingest_real_corpora.py` curates 9 full-length datasets:
 
 | Category | Sample File | Agents / Rounds / Turns | Final ($\lambda_2, T_{\text{cert}}$) | $K^*$ ($K^*_0 \to K^*_T$) | Spectral & Behavioral Highlight |
 | :--- | :--- | :---: | :--- | :---: | :--- |
-| **Institutional** | [`scotus_trump_v_us_2024.json`](samples/scotus_trump_v_us_2024.json) | 11 / 10 / 517 | `0.8673`, `22` | `2.84 -> 2.77` | Oyez *Trump v. United States* (2024); `MAD Z = 2.66`, isolates `Michael R. Dreeben` on *Particular Case vs. Absolute Immunity* |
-| **Institutional** | [`fomc_emergency_covid_mar2020.json`](samples/fomc_emergency_covid_mar2020.json) | 21 / 8 / 139 | `0.8634`, `21` | `4.04 -> 2.81` | March 15, 2020 emergency zero-rate FOMC transcript (`--hierarchical K=8`); tracks `Mr. Lehnert` stability briefings & `Chair Powell` closing |
-| **Institutional** | [`senate_ai_oversight_hearing_2023.json`](samples/senate_ai_oversight_hearing_2023.json) | 10 / 8 / 107 | `0.8668`, `21` | `1.46 -> 2.14` | GovInfo *AI Risks & Opportunities* hearing (`CHRG-118shrg52483`); `MAD Z = 3.05`, isolates `Chairman Peters` & `Senator Johnson` |
-| **Historical Full** | [`debate_kennedy_nixon_1960_full.json`](samples/debate_kennedy_nixon_1960_full.json) | 7 / 8 / 63 | `0.7716`, `12` | `2.90 -> 2.29` | Full American Presidency Project verbatim First Debate (Chicago, 1960); `MAD Z = 2.15`, *Social Security* policy pivot |
-| **Historical Full** | [`debate_bush_clinton_perot_1992_full.json`](samples/debate_bush_clinton_perot_1992_full.json) | 7 / 10 / 137 | `0.9239`, `38` | `2.84 -> 3.29` | Full 1992 St. Louis Debate verbatim transcript; strongest walk-forward predictability (`conf = 0.40`, `MAD Z = 3.08`) |
-| **Multi-LLM (Long)** | [`real_llm_werewolf_gpt5_vs_gemini.json`](samples/real_llm_werewolf_gpt5_vs_gemini.json) | 6 / 7 / 33 | `0.6647`, `8` | `1.85 -> 1.68` | `gpt-5` villagers vs. `gemini-2.5-pro` wolves; flags Wolf #1 (`Katia`) in R2–R4 and Koopman-forecasts Wolf #2 (`Alice`) in R7–R8 |
-| **Multi-LLM (Long)** | [`real_llm_werewolf_wolves_win.json`](samples/real_llm_werewolf_wolves_win.json) | 5 / 7 / 29 | `0.6067`, `6` | `1.96 -> 2.39` | `gemini-2.5-flash` villagers vs. `gemini-2.5-pro` wolves; deceptive wolf coalition wins via Day 2 fragmentation |
-| **Multi-LLM (Long)** | [`real_llm_negotiation_gpt4_coop.json`](samples/real_llm_negotiation_gpt4_coop.json) | 7 / 10 / 30 | `0.9469`, `55` | `1.18 -> 1.75` | Cooperative 7-agent GPT-4 Harbour Sport Park negotiation across 10 chronological windows |
-| **Multi-LLM (Long)** | [`real_llm_negotiation_targeted_adv.json`](samples/real_llm_negotiation_targeted_adv.json) | 6 / 9 / 26 | `0.8407`, `18` | `2.58 -> 1.59` | Targeted-adversary GPT-4o-mini negotiation; detects adversarial `Environmental League` across 7 consecutive rounds (R3–R9) |
+| **Primary Verbatim** | [`scotus_trump_v_us_2024.json`](samples/scotus_trump_v_us_2024.json) | 11 / 10 / 517 | `0.9614`, `77` | `2.84 -> 3.99` | Oyez *Trump v. United States* (2024); `conf=0.46`, isolates `John G. Roberts, Jr.` (`Unreconciled Dissent`, `sin(θ)=0.97`) on *Particular Case vs. Absolute Immunity*; `#1 mode loading: Neil Gorsuch` |
+| **Primary Verbatim** | [`fomc_emergency_covid_mar2020.json`](samples/fomc_emergency_covid_mar2020.json) | 21 / 8 / 139 | `0.9728`, `109` | `4.04 -> 3.58` | March 15, 2020 emergency zero-rate FOMC transcript (`--hierarchical K=8`); `conf=0.53`, `MAD Z=2.51` (sig), isolates `Chair Powell` across R2–R8 |
+| **Primary Verbatim** | [`senate_ai_oversight_hearing_2023.json`](samples/senate_ai_oversight_hearing_2023.json) | 10 / 8 / 107 | `0.9795`, `145` | `1.46 -> 4.16` | GovInfo *AI Risks & Opportunities* hearing (`CHRG-118shrg52483`); `conf=0.46`, isolates `Senator Johnson` (`#1 mode loading 0.346`, Triad Outlier) |
+| **Primary Verbatim** | [`debate_kennedy_nixon_1960_full.json`](samples/debate_kennedy_nixon_1960_full.json) | 7 / 8 / 63 | `0.8337`, `17` | `2.90 -> 4.99` | Full American Presidency Project verbatim First Debate (Chicago, 1960); `Peak R7: 0.9714/104 -> Final 0.8337/17`, `Stuart Novins` persistent outlier |
+| **Primary Verbatim** | [`debate_bush_clinton_perot_1992_full.json`](samples/debate_bush_clinton_perot_1992_full.json) | 7 / 10 / 137 | `0.9597`, `73` | `2.84 -> 3.96` | Full 1992 St. Louis Debate verbatim transcript; isolates **`Ross Perot`** (`sin(θ)=0.77`, `#2 mode loading 0.204`), `conf=0.41` |
+| **Multi-LLM (Long)** | [`real_llm_werewolf_gpt5_vs_gemini.json`](samples/real_llm_werewolf_gpt5_vs_gemini.json) | 6 / 7 / 33 | `0.9614`, `77` | `1.85 -> 2.38` | `gpt-5` villagers vs. `gemini-2.5-pro` wolves; isolates Wolf #1 (`Katia`), Triad Contrarians: `Alice` & `Katia` (both actual wolves!) |
+| **Multi-LLM (Long)** | [`real_llm_werewolf_wolves_win.json`](samples/real_llm_werewolf_wolves_win.json) | 5 / 7 / 29 | `0.9536`, `64` | `1.96 -> 3.16` | `gemini-2.5-flash` villagers vs. `gemini-2.5-pro` wolves; isolates Wolf `Oscar` (also Triad Contrarian) as deceptive wolf coalition wins |
+| **Multi-LLM (Long)** | [`real_llm_negotiation_gpt4_coop.json`](samples/real_llm_negotiation_gpt4_coop.json) | 7 / 10 / 30 | `0.9740`, `114` | `1.18 -> 2.47` | Cooperative 7-agent GPT-4 Harbour Sport Park negotiation across 10 chronological windows (`conf=0.46`) |
+| **Multi-LLM (Long)** | [`real_llm_negotiation_targeted_adv.json`](samples/real_llm_negotiation_targeted_adv.json) | 6 / 9 / 26 | `0.7990`, `14` | `2.58 -> 1.91` | Targeted-adversary GPT-4o-mini negotiation; isolates adversarial **`Environmental League`** across all 8 spectral rounds (R2–R9, `MAD Z=7.47` sig, `#1 mode loading 0.310`, Triad Orthogonal) |
 
 ---
 
 ### Empirical Findings: Human vs. Multi-Agent Deliberation Dynamics
 
-By applying Koopman operator spectral analysis and SVD disagreement decomposition across verbatim human proceedings, real-world multi-agent LLM debates ([`Multi-Agent-LLMs/DEBATE`](https://huggingface.co/datasets/Multi-Agent-LLMs/DEBATE)), and synthetic scenario fixtures, KLens exposes four fundamental mathematical and behavioral distinctions:
+By applying Koopman operator spectral analysis, silent-speaker carry-forward, and SVD disagreement decomposition across **Primary Verbatim Proceedings**, real-world multi-agent LLM debates ([`Multi-Agent-LLMs/DEBATE`](https://huggingface.co/datasets/Multi-Agent-LLMs/DEBATE)), and synthetic scenario fixtures, KLens exposes four empirical distinctions:
 
-| Deliberation Dimension | Real Multi-Agent LLM Swarms | Real-World Human Deliberations | Synthetic Fixtures |
+| Deliberation Dimension | Real Multi-Agent LLM Swarms | Primary Verbatim Human Proceedings | Synthetic Fixtures |
 | :--- | :--- | :--- | :--- |
-| **Faction Topologies** | **Micro-Coalition (1–2 Factions)**<br>Collapses into 1 consensus bloc with isolated dissenter; high normative conformity. | **Hyper-Fragmentation (5–21 Factions)**<br>Escalates monotonically (e.g. FOMC 11 → 21 factions); persistent ideological dispersion. | **Isotropic / Single-Node**<br>Scripted single-member clusters until synchronous 1-round collapse. |
-| **Spectral Dynamics** | **Rapid Contraction & Late Crystallization**<br>Starts contractive ($\lambda_2 = 0.00 \to 0.50, T_{\text{cert}} \le 10$), slowly rising only if a holdout persists. | **Metastable Deadlock & Bifurcations**<br>Immediate severe friction ($\lambda_2 \ge 0.85 - 0.98, T_{\text{cert}} > 100$) until sharp doctrinal collapse. | **Step-Function Collapse**<br>Holds near 0.97 until single-round collapse to consensus template or scripted deadlock. |
-| **Outlier Mechanics** | **Persistent Substantive Holdouts**<br>Cleanly flags the same contrarian persona across 5+ rounds based on argument content. | **The "Moderator Effect"**<br>Flags institutional facilitators (Roberts, Bernanke) due to procedural brevity having low topic overlap. | **Scripted Rule Repetition**<br>Flags explicitly prompted contrarian agents repeating fixed assertions. |
-| **Linguistic Geometry** | **Expository & Explicit Alignment**<br>65%–75% explicit tags (`[AGREE]`/`[DISAGREE]`); cohesive length (CV 0.50–0.87); 0%–17% questions; 0% sparsity. | **Heavy-Tailed & Inquisitive**<br>0% explicit tags; heavy-tailed turns (CV 1.65–2.21); 30%–40% questions; 30%–42% empty round slots. | **Uniform & Round-Robin**<br>Strict 10–12 word sentences (CV < 0.30); 0% questions; 1 turn per agent per round; Gini = 0.00. |
+| **Faction Topologies** | **Micro-Coalition (1–4 Factions)**<br>Collapses into 1–3 consensus blocs with isolated holdout; low $K^*$ (`1.28–3.16`). | **High-Dimensional Dispersion (6–17 Factions)**<br>Sustains $K^* \approx 3.58\text{–}5.85$ across multi-stakeholder institutional panels. | **Isotropic / Single-Node**<br>Scripted single-member clusters until synchronous collapse. |
+| **Spectral Dynamics** | **Gradual Crystallization & Moderate Walk-Forward Fit**<br>Opens contractive on bias-free R2 quotient (`0.04–0.70`), rising to `0.80–0.97` (`conf = 0.38–0.47`). | **Sustained High-Horizon Friction**<br>Opens low on R2 1-step quotient (`0.01–0.89`), climbing to `0.83–0.98` over multi-round cross-examination (`conf = 0.40–0.53`). | **Step-Function Transition**<br>Sharp contraction (`0.79`) once scripted compromise round arrives. |
+| **Outlier Mechanics** | **Persistent Substantive Holdouts**<br>Isolates adversarial or contrarian personas (`Environmental League` `MAD Z=7.47`, `Digital Wallet Specialist` `Z=3.13`, Werewolf wolves). | **Procedural Facilitators + Triad Contrarians**<br>Isolates procedural chairs (`Bonner`, `Chair Powell`, `Roberts`) while Triad Contrarian flags substantive dissenters (`Kocherlakota`, `Plosser`, `Thomas`). | **Scripted Rule Repetition**<br>Flags explicitly prompted contrarian agents (`Head_DevOps` `Z=8.63`). |
+| **Linguistic Geometry** | **Expository & Explicit Alignment**<br>65%–75% explicit tags (`[AGREE]`/`[DISAGREE]`); cohesive length (CV 0.50–0.87); 0%–17% questions. | **Heavy-Tailed & Inquisitive**<br>0% explicit tags; heavy-tailed turns (`CV = 1.07–2.22`); 30%–40% questions; 24%–56% empty round slots (handled via carry-forward). | **Uniform & Round-Robin**<br>Strict uniform sentences (`CV < 0.30`); 0% questions; 1 turn per agent per round. |
 
 ### Detailed Observations
 
 #### 1. Faction Topologies & Clustering Dynamics: Hyper-Fragmentation vs. Micro-Coalition
-* Real LLM swarms display a strong normative pull toward shared vocabulary and framing, collapsing into 1 or 2 factions within 2–3 rounds.
-* Human institutions maintain high-dimensional ideological dispersion: in FOMC 2011, faction counts escalate from 11 to 21 across 5 rounds as members introduce local caveats and statutory conditions.
+* Real LLM swarms display a strong normative pull toward shared vocabulary and framing, compressing $K^*$ to `1.28–2.47` within 2–4 rounds.
+* Verbatim human institutions maintain higher-dimensional ideological dispersion: in FOMC 2011, active factions expand from 10 to 16 (`K* = 4.56 -> 5.85`) as policymakers introduce distinct economic forecasts and statutory caveats.
 
-#### 2. Spectral Contraction: Early Contraction vs. Marginal Deadlock
-* In real LLM traces (`samples/real_llm_debate_*.json`), the system starts highly contractive ($\lambda_2 = 0.0000, T_{\text{cert}} = 1$ in Round 2) before gently drifting to $\sim 0.70 - 0.95$ as positions solidify.
-* In human debates, deliberations operate near marginal stability from Round 2 onwards ($\lambda_2 \ge 0.85 - 0.98, T_{\text{cert}} = 55 - 187$).
+#### 2. Spectral Contraction & Walk-Forward Calibration
+* Because Round 2 ($S = 1$) uses the bias-free 1-step Rayleigh quotient $|\langle \Delta_1, \Delta_0 \rangle| / (\|\Delta_0\|^2 + \rho)$ rather than a rank-1 bias-contaminated matrix, neither random noise nor genuine debates suffer spurious Round-2 deadlock alarms.
+* Across $R = 5\text{–}10$ rounds, both human and LLM natural-language traces exhibit moderate 1-step linear predictability (`koopman_fit_confidence = 0.38–0.53`), underscoring why $T_{\text{cert}}$ should always be read as an empirical contraction timescale conditioned on `koopman_fit_confidence`.
 
 #### 3. Outlier Mechanics: Substantive Holdouts vs. The "Moderator Effect"
 * In real LLM traces, the `PERSISTENT_ROGUE` detector cleanly isolates the genuine holdout (e.g., `Entomologist`, `Cryptocurrency Expert`, `Computer Science Theorist`, `Local Resident`) across 5+ consecutive rounds.
@@ -377,22 +305,24 @@ For $N$ agents across rounds $t \in \{1, \dots, T\}$, each agent $i$ emits state
 - **Disagreement State**: $\Delta_i(t) = z_i(t) - \bar{z}(t)$
 - **Flattened Disagreement Vector**: $\Delta(t) = [\Delta_1(t), \dots, \Delta_N(t)] \in \mathbb{R}^{Nd}$
 
-### 2. Koopman Operator & Random Fourier Features
+### 2. Koopman Operator & Anchored Random Fourier Features
 The Koopman operator $\mathcal{K}$ advances observables linearly: $\mathcal{K} g(\Delta(t)) = g(\Delta(t+1))$.
-To capture non-linear dynamics, states are lifted via Random Fourier Features:
-$$\Psi(\Delta) = \begin{bmatrix} 1 & \Delta & \cos(\Delta W_f + b_f) \end{bmatrix}$$
-where $W_f \sim \mathcal{N}\left(0, \frac{0.7}{\sqrt{Nd}}\right)$ and $b_f \sim \mathcal{U}(0, 2\pi)$.
+To capture non-linear dynamics without constant-bias domination, states are lifted via consensus-anchored Rahimi–Recht Random Fourier Features:
+$$\Psi(\Delta) = \begin{bmatrix} 1 & \Delta & \sqrt{\frac{2}{D}}\!\left(\cos(\Delta W_f + b_f) - \cos(b_f)\right) \end{bmatrix}$$
+where $W_f \sim \mathcal{N}\!\left(0, (\gamma / \sigma_\Delta)^2\right)$ with $\gamma = 0.5$, data-driven RMS scale $\sigma_\Delta = \max\!\left(10^{-6}, \sqrt{\frac{1}{T}\sum_t \|\Delta(t)\|_2^2}\right)$, and $b_f \sim \mathcal{U}(0, 2\pi)$. Anchoring by $-\cos(b_f)$ guarantees $\Psi(0) = [1, \mathbf{0}, \mathbf{0}]$ so the static bias lives purely in column 0.
 
-### 3. Finite-Dimensional Approximation via Ridge Regression
-Given data pairs $\Psi_t = \Psi(\Delta(t))$ and $\Psi_t^+ = \Psi(\Delta(t+1))$:
-$$G = \Psi^T \Psi + \rho I, \quad A = \Psi^T \Psi^+$$
-$$\hat{K} = G^{-1} A$$
+### 3. Finite-Dimensional Approximation via Ridge Regression ($S \ge 2$) & 1-Step Quotient ($S = 1$)
+For $T = 2$ ($S = 1$ transition), a 1-snapshot lifted matrix has rank 1 and cannot separate a constant bias mode from a sub-dominant contraction mode; KLens therefore computes the bias-free 1-step Rayleigh quotient on the centered disagreement state:
+$$|\lambda_2^{(S=1)}| = \frac{|\langle \Delta(1), \Delta(0) \rangle|}{\|\Delta(0)\|_2^2 + \rho}$$
+For $T \ge 3$ ($S \ge 2$ transitions), given snapshot pairs $\Psi_t = \Psi(\Delta(t))$ and $\Psi_t^+ = \Psi(\Delta(t+1))$:
+$$G = \Psi^T \Psi + \rho I, \quad A = \Psi^T \Psi^+, \quad \hat{K} = G^{-1} A$$
+(or its algebraically identical Snapshot Dual form $G_{\text{dual}} = \Psi \Psi^T + \rho I$, $K_{\text{dual}} = G_{\text{dual}}^{-1} (\Psi^+ \Psi^T)$ when $S < P$).
 
-### 4. Sub-Dominant Eigenvalue & Certified Deadline
-From the spectrum of $\hat{K}$, filter trivial modes ($|\mu| < 0.985$) to isolate the sub-dominant eigenvalue $\lambda_2$.
-The decay envelope satisfies $\|\Delta(t)\| \le C |\lambda_2|^t$.
-For convergence tolerance $\epsilon > 0$ (default $\epsilon = 0.05$):
+### 4. Sub-Dominant Eigenvalue & Empirical Contraction Timescale ($T_{\text{cert}}$)
+From the $S$ non-zero eigenvalues of $\hat{K}$, KLens removes at most one trivial bias mode closest to $1 + 0j$ within tolerance $|\mu - 1| \le 1 - \text{unit\_filter}$ (default $0.015$, i.e. `unit_filter = 0.985`) when $S \ge 2$, and extracts the largest-magnitude remaining eigenvalue $\lambda_2$.
+For convergence tolerance $\epsilon > 0$ (default $\epsilon = 0.05$), KLens computes the **empirical Koopman contraction timescale**:
 $$T_{\text{cert}} = \left\lceil \frac{\ln(1/\epsilon)}{-\ln|\lambda_2|} \right\rceil$$
+> **Calibration Caveat**: Under exact linear contraction $\|\Delta(t)\| \le C |\lambda_2|^t$, $T_{\text{cert}}$ tracks the exponential decay horizon. In finite-horizon natural-language debates ($S \ll P$ with non-normal eigenmodes), $T_{\text{cert}}$ is an **empirical contraction timescale conditioned on walk-forward fit confidence** (`koopman_fit_confidence = exp(-mean_rel_err)`), not an unconditional formal upper bound. Always interpret $T_{\text{cert}}$ alongside `koopman_walk_forward_error` and `koopman_fit_confidence`.
 
 ### 5. Multi-Cluster Local Residuals & Orthogonal Agent Detection
 To eliminate the **Phantom Center Problem** where a single global mean $\bar{z}$ mischaracterizes multi-faction debates, KLens evaluates local residuals against emergent cluster centroids $C_k(t)$:
@@ -639,12 +569,13 @@ Entries are appended to `spectral_debate_log.csv` at each round:
 | `faction_count` | Integer | Number of non-rogue agent clusters |
 | `factions_summary` | String | Faction membership groupings |
 | `centroid_top_keywords` | String | Semicolon-delimited top centroid keywords |
+| `effective_channels_k_star` | Float | Participation-ratio effective reasoning channels $K^* \in [1, N]$ |
 
 Example row:
 ```csv
-round,active_agents_count,lambda_2_magnitude,certified_deadline_rounds,rogue_agent_detected,faction_count,factions_summary,centroid_top_keywords
-2,6,0.9312,43,Agent_1,5,F1:(Agent_2) | F2:(Agent_3) | F3:(Agent_4) | F4:(Agent_5) | F5:(Agent_6),judge;models;cost;auditing
-3,6,0.9608,75,Agent_2,5,F1:(Agent_1) | F2:(Agent_3) | F3:(Agent_4) | F5:(Agent_5) | F6:(Agent_6),hybrid;compromise;selective;slm
+round,active_agents_count,lambda_2_magnitude,certified_deadline_rounds,rogue_agent_detected,faction_count,factions_summary,centroid_top_keywords,effective_channels_k_star
+2,6,0.9312,43,Agent_1,5,F1:(Agent_2) | F2:(Agent_3) | F3:(Agent_4) | F4:(Agent_5) | F5:(Agent_6),judge;models;cost;auditing,2.41
+3,6,0.9608,75,Agent_2,5,F1:(Agent_1) | F2:(Agent_3) | F3:(Agent_4) | F5:(Agent_5) | F6:(Agent_6),hybrid;compromise;selective;slm,1.89
 ```
 
 ---
@@ -653,11 +584,11 @@ round,active_agents_count,lambda_2_magnitude,certified_deadline_rounds,rogue_age
 
 `AlertMonitor` detects pathological debate dynamics:
 
-1. **`T_CERT_EXCEEDED`**: $T_{\text{cert}}$ exceeds `t_cert_limit` rounds.
+1. **`T_CERT_EXCEEDED`**: Empirical contraction timescale $T_{\text{cert}}$ exceeds `t_cert_limit` rounds.
 2. **`DIVERGENT_DYNAMICS`**: $|\lambda_2| \ge 1.0$ (non-contractive / divergent trajectory).
 3. **`CRITICAL_SPECTRAL_RADIUS`**: $|\lambda_2| \ge 0.99$ (extreme stagnation).
 4. **`SLOW_CONVERGENCE`**: $|\lambda_2| \ge 0.95$.
-5. **`ORTHOGONAL_PERSISTENCE` / `PERSISTENT_ROGUE`**: Same agent remains persistently orthogonal/divergent for $K$ consecutive rounds.
+5. **`ORTHOGONAL_PERSISTENCE` (legacy alias `PERSISTENT_ROGUE`)**: Same agent remains the primary orthogonal candidate for $K$ consecutive rounds. Messages are annotated with `[MAD Z=..., significant|nominal]`; set `AlertConfig(require_statistical_significance=True)` to emit persistence alerts strictly when `is_statistically_orthogonal` (`MAD Z >= 2.0`) holds.
 
 ---
 
@@ -705,30 +636,29 @@ The theoretical architecture and algorithmic foundations of KLens are grounded i
 ---
 
 ### 1. Primary Algorithmic Source
-* **Paper:** *"Certifying Collective Reasoning in Multi-Agent Systems via Koopman Spectral Analysis"* — Nuzhat Khan and Indrakshi Dey [1, 2].
+* **Paper:** *"Certifying Collective Reasoning in Multi-Agent Systems via Koopman Spectral Analysis"* — Nuzhat Khan and Indrakshi Dey ([arXiv:2608.05956](https://arxiv.org/abs/2608.05956)).
 * **Core Concepts Used in the Code:**
-  * **State Centering:** Subtracting the mean consensus vector (\\(\delta(t) = z(t) - \bar{z}(t)\\)) to remove trivial unit eigenvalues and isolate disagreement dynamics [3, 4].
-  * **Random Fourier Feature (RFF) Lifting:** Lifting nonlinear belief trajectories into an observable feature space \\(\Psi(\delta)\\) [4, 5].
-  * **Extended Dynamic Mode Decomposition (EDMD):** Solving for the finite-dimensional Koopman matrix estimate \\(\hat{\mathbf{K}}\\) via regularized ridge regression [3, 4, 6].
-  * **Sub-dominant Eigenvalue Extraction (\\(\lambda_2\\)):** Filtering out residual near-unit modes (\\(|\lambda| \ge 0.985\\)) and isolating the slowest-decaying disagreement mode [4, 7].
-  * **Certified Convergence Deadline (\\(T_{\text{cert}}\\)):** Calculating \\(T_{\text{cert}} = \left\lceil \frac{\ln(1/\epsilon)}{-\ln |\lambda_2|} \right\rceil\\) to guarantee consensus bounds [7, 8].
-  * **Mode Attribution & Faction Diagnostics:** Using sub-dominant eigenvectors to identify slow-decaying agent partitions and metastable factions [7, 9].
+  * **State Centering:** Subtracting the active mean consensus vector ($\Delta(t) = z(t) - \bar{z}(t)$) to isolate disagreement dynamics.
+  * **Anchored Random Fourier Feature (RFF) Lifting:** Lifting nonlinear belief trajectories via consensus-anchored Rahimi–Recht features $\Psi(\Delta) = [1, \Delta, \sqrt{2/D}(\cos(\Delta W_f + b_f) - \cos(b_f))]$ with RMS-scaled weights.
+  * **Extended Dynamic Mode Decomposition (EDMD):** Solving for the finite-dimensional Koopman matrix estimate $\hat{\mathbf{K}}$ (primal or algebraically identical Snapshot Dual form) via regularized ridge regression for $S \ge 2$, and bias-free 1-step Rayleigh quotient at $S = 1$.
+  * **Sub-dominant Eigenvalue Extraction ($\lambda_2$):** Removing at most one trivial bias mode closest to $1 + 0j$ within $|\mu - 1| \le 1 - \text{unit\_filter}$ (default `0.015`) and isolating the slowest-decaying disagreement mode.
+  * **Empirical Contraction Timescale ($T_{\text{cert}}$):** Calculating $T_{\text{cert}} = \lceil \ln(1/\epsilon) / (-\ln |\lambda_2|) \rceil$, paired with causal walk-forward validation (`koopman_fit_confidence`) to calibrate finite-horizon predictability.
+  * **Sub-Dominant Eigenvector Mode Attribution:** Projecting sub-dominant right eigenvectors (`Psi^T w` in dual mode) back to agent disagreement coordinates via `compute_subdominant_mode_loadings` (`agent_mode_loadings`).
 
 ---
 
 ### 2. Scaling, Diversity, & Faction Coarse-Graining Source
-* **Paper:** *"Understanding Agent Scaling in LLM-Based Multi-Agent Systems via Diversity"* — Yingxuan Yang et al. [10, 11].
+* **Paper:** *"Understanding Agent Scaling in LLM-Based Multi-Agent Systems via Diversity"* — Yingxuan Yang et al. ([arXiv:2602.03794](https://arxiv.org/abs/2602.03794)).
 * **Core Concepts Used in the Code:**
-  * **Effective Channel Count (\\(K^*\\)):** Quantifying non-redundant reasoning paths rather than raw agent count \\(N\\) [12, 13].
-  * **Diminishing Returns of Scale:** Demonstrating why scaling homogeneous agents leads to correlated output redundancy [14, 15].
-  * **Centroid Coarse-Graining & Dimension Reduction:** Exploiting the principle that massive agent populations (\\(N = 10,000+\\)) naturally collapse into a small number of effective reasoning channels (factions), enabling \\(O(N)\\) scaling for thousand-agent traces [12, 16].
+  * **Effective Channel Count ($K^*$):** Quantifying non-redundant reasoning paths rather than raw agent count $N$. *(Note: Yang et al. uses eigenvalue entropy $\exp(H(\gamma))$, i.e. Rényi effective rank of order 1, whereas KLens computes the participation ratio $(\sum \gamma_j)^2 / \sum \gamma_j^2$, Rényi effective rank of order 2; both satisfy $1 \le K^* \le N$ and agree on identical/orthogonal extremes.)*
+  * **Diminishing Returns of Scale & Centroid Coarse-Graining:** Exploiting the collapse of large correlated agent populations into $K$ macro-faction centroids (`coarse_grain_faction_centroids`).
 
 ---
 
-### 3. Disagreement & Selector Bottleneck Source
-* **Paper:** *"When Agents Disagree: The Selection Bottleneck in Multi-Agent LLM Pipelines"* — Artem Maryanskyy et al. [17, 18].
+### 3. Disagreement & Selection Bottleneck Source
+* **Paper:** *"When Agents Disagree: The Selection Bottleneck in Multi-Agent LLM Pipelines"* — Artem Maryanskyy et al. ([arXiv:2603.20324](https://arxiv.org/abs/2603.20324)).
 * **Core Concepts Used in the Code:**
-  * **Divergence & Selection Dynamics:** Analyzing how agent disagreement creates bottlenecks and demonstrating why pruning uncooperative or rogue entities dramatically accelerates consensus pipeline performance [17, 18].
+  * **Judge-Based Selection Bottleneck & Unresolved Dissent:** Motivates KLens's diagnostic separation of consensus coalitions, contrarian opposition, and transverse orthogonal dissenters (`classify_geometric_triad`) to surface unresolved disagreement before judge-based aggregation stalls.
 
 ---
 

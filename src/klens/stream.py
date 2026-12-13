@@ -14,6 +14,8 @@ from klens.models import (
     TranscriptTurn,
 )
 from klens.spectral import (
+    apply_silent_speaker_carry_forward,
+    classify_geometric_triad,
     classify_topological_state,
     cluster_factions,
     coarse_grain_faction_centroids,
@@ -21,6 +23,7 @@ from klens.spectral import (
     compute_koopman_metrics,
     compute_multi_cluster_residuals,
     compute_orthogonal_significance,
+    compute_subdominant_mode_loadings,
     detect_cluster_migrations,
     detect_orthogonal_agent,
     detect_orthogonal_from_states,
@@ -56,6 +59,9 @@ class LiveTranscriptStreamProcessor:
         self.alert_callbacks: List[Callable[[Alert], None]] = []
 
         self.latest_Z: Optional[np.ndarray] = None
+        self.latest_raw_Z: Optional[np.ndarray] = None
+        self.latest_spoken_mask: Optional[np.ndarray] = None
+        self.latest_appeared_mask: Optional[np.ndarray] = None
         self.latest_rounds: List[int] = []
         self.latest_speakers: List[str] = []
         self.latest_feature_names: List[str] = []
@@ -112,13 +118,18 @@ class LiveTranscriptStreamProcessor:
         for r in records:
             text_grid[(r.round_id, r.speaker)] += " " + r.text
 
-        Z, feature_names = self.encoder.encode_grid(text_grid, rounds, speakers)
+        spoken_mask = np.array(
+            [[bool(text_grid[(r, s)].strip()) for s in speakers] for r in rounds],
+            dtype=bool,
+        )
+        Z_raw, feature_names = self.encoder.encode_grid(text_grid, rounds, speakers)
+        Z, appeared_mask = apply_silent_speaker_carry_forward(Z_raw, spoken_mask=spoken_mask)
         d = len(feature_names)
 
-        # 1. Multi-cluster local residuals & cluster migrations
         local_residuals, cluster_assignments, _ = compute_multi_cluster_residuals(
             Z=Z,
             seed=self.hierarchical_config.seed,
+            active_mask=appeared_mask,
         )
         migrations = detect_cluster_migrations(cluster_assignments, speakers)
         agent_cluster_map = {speakers[i]: int(cluster_assignments[-1, i]) for i in range(N)}
@@ -138,7 +149,7 @@ class LiveTranscriptStreamProcessor:
                 seed=self.hierarchical_config.seed,
             )
             orthogonal_speaker, orthogonal_idx, ortho_z, is_stat_ortho = compute_orthogonal_significance(
-                Z, speakers, seed=self.hierarchical_config.seed
+                Z, speakers, seed=self.hierarchical_config.seed, active_mask=appeared_mask
             )
             wf_err, wf_conf = validate_koopman_walk_forward(
                 Z_macro,
@@ -151,15 +162,17 @@ class LiveTranscriptStreamProcessor:
                 Z,
                 solver=self.hierarchical_config.solver,
                 seed=self.hierarchical_config.seed,
+                active_mask=appeared_mask,
             )
 
             orthogonal_speaker, orthogonal_idx, ortho_z, is_stat_ortho = compute_orthogonal_significance(
-                Z, speakers, seed=self.hierarchical_config.seed
+                Z, speakers, seed=self.hierarchical_config.seed, active_mask=appeared_mask
             )
             wf_err, wf_conf = validate_koopman_walk_forward(
                 Z,
                 seed=self.hierarchical_config.seed,
                 solver=self.hierarchical_config.solver,
+                active_mask=appeared_mask,
             )
             final_states = Z[-1]
             factions = cluster_factions(
@@ -181,6 +194,7 @@ class LiveTranscriptStreamProcessor:
             steps_ahead=1,
             seed=self.hierarchical_config.seed,
             solver=self.hierarchical_config.solver,
+            active_mask=appeared_mask,
         )
 
         vectorizer = getattr(self.encoder, "vectorizer", None)
@@ -193,6 +207,7 @@ class LiveTranscriptStreamProcessor:
             factions=factions,
             rogue_speaker=orthogonal_speaker,
             vectorizer=vectorizer,
+            terminal_active_mask=spoken_mask[-1],
         )
 
         max_res = float(np.max(local_residuals[-1])) if len(local_residuals[-1]) > 0 else 0.0
@@ -207,6 +222,19 @@ class LiveTranscriptStreamProcessor:
         )
 
         k_star = compute_effective_channels_k_star(Z[-1])
+        mode_loadings = compute_subdominant_mode_loadings(
+            Z=Z,
+            speakers=speakers,
+            seed=self.hierarchical_config.seed,
+            solver=self.hierarchical_config.solver,
+            active_mask=appeared_mask,
+        )
+        triad_roles, contrarian_speaker = classify_geometric_triad(
+            Z=Z,
+            speakers=speakers,
+            seed=self.hierarchical_config.seed,
+            active_mask=appeared_mask,
+        )
 
         metrics = SpectralMetrics(
             round_id=current_round,
@@ -238,12 +266,18 @@ class LiveTranscriptStreamProcessor:
             is_statistically_orthogonal=is_stat_ortho,
             koopman_walk_forward_error=wf_err,
             koopman_fit_confidence=wf_conf,
+            agent_mode_loadings=mode_loadings,
+            agent_triad_roles=triad_roles,
+            contrarian_agent_detected=contrarian_speaker,
         )
 
         new_alerts = self.alert_monitor.evaluate(metrics)
         metrics.alerts = new_alerts
 
         self.latest_Z = Z
+        self.latest_raw_Z = Z_raw
+        self.latest_spoken_mask = spoken_mask
+        self.latest_appeared_mask = appeared_mask
         self.latest_rounds = rounds
         self.latest_speakers = speakers
         self.latest_feature_names = feature_names

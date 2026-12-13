@@ -27,6 +27,7 @@ from klens.spectral import (
     extract_last_active_states,
     lift_state,
     predict_agent_trajectories,
+    sample_rff_weights,
     validate_koopman_walk_forward,
 )
 
@@ -1171,60 +1172,115 @@ def render_faction_rogue_dashboard(
 
 
 
+def simulate_centroid_blending_counterfactual(
+    Z: np.ndarray,
+    shortcut_round_idx: Optional[int] = None,
+    blend_alpha: float = 0.35,
+    active_mask: Optional[np.ndarray] = None,
+) -> dict:
+    T, N, d = Z.shape
+    alpha = float(np.clip(blend_alpha, 0.05, 0.95))
+    t0 = (T // 2) if shortcut_round_idx is None else int(np.clip(shortcut_round_idx, 1, max(1, T - 1)))
+
+    base_l2, t_cert_base, Delta_base, Z_mean = compute_koopman_metrics(Z, active_mask=active_mask)
+
+    Z_sim = np.array(Z, dtype=float, copy=True)
+    for t in range(t0, T):
+        factor = (1.0 - alpha) ** (t - t0 + 1)
+        mean_t = Z_mean[t]
+        if active_mask is not None:
+            m_t = np.asarray(active_mask[t], dtype=bool)
+            Z_sim[t, m_t] = mean_t + factor * (Z[t, m_t] - mean_t)
+        else:
+            Z_sim[t] = mean_t + factor * (Z[t] - mean_t)
+
+    short_l2, t_cert_short, Delta_short, _ = compute_koopman_metrics(Z_sim, active_mask=active_mask)
+    base_norms = [float(np.linalg.norm(Delta_base[t])) for t in range(T)]
+    short_norms = [float(np.linalg.norm(Delta_short[t])) for t in range(T)]
+
+    return {
+        "shortcut_idx": t0,
+        "blend_alpha": alpha,
+        "base_lambda_2": round(float(base_l2), 4),
+        "base_t_cert": int(t_cert_base),
+        "short_lambda_2": round(float(short_l2), 4),
+        "short_t_cert": int(t_cert_short),
+        "base_norms": base_norms,
+        "short_norms": short_norms,
+        "Z_counterfactual": Z_sim,
+    }
+
+
 def render_shortcut_comparison(
     source: Union[LiveTranscriptStreamProcessor, np.ndarray],
-    shortcut_round: int = 8,
+    shortcut_round: Optional[int] = None,
+    blend_alpha: float = 0.35,
     output_path: Optional[str] = None,
     show: bool = False,
-    title: str = "Consensus Acceleration via Centroid Token Injection (Spectral Shortcut)",
+    title: str = "Counterfactual Centroid-Blending Simulation",
     dpi: int = 250,
 ):
-    """
-    Renders the Centroid Token Injection comparison matching the reference specification:
-    Compares Baseline Debate vs Debate with Centroid Shortcut Injected at round k.
-    """
     plt = _ensure_matplotlib(show=show)
-    Z, _, _, _ = _resolve_source_data(source)
+    Z, _, resolved_rounds, _ = _resolve_source_data(source)
+    active_mask = getattr(source, "latest_appeared_mask", None)
 
-    T, N, d = Z.shape
-    Z_mean = Z.mean(axis=1)
-    Delta = Z - Z_mean[:, np.newaxis, :]
+    T = Z.shape[0]
+    if shortcut_round is None:
+        t0 = max(1, T // 2) if T > 1 else 0
+    else:
+        matching = [idx for idx, r in enumerate(resolved_rounds) if r >= shortcut_round]
+        t0 = matching[0] if matching else max(1, T // 2)
+        t0 = int(np.clip(t0, 1, max(1, T - 1))) if T > 1 else 0
 
-    # Extend or interpolate rounds to 35 steps for visual comparison
-    rounds_grid = np.arange(0, 35)
-    np.random.seed(42)
-
-    # 1. Baseline curve: slow contractive decay (lambda_2 ~ 0.951, T_cert ~ 61)
-    base_l2 = 0.951
-    t_cert_base = 61
-    base_envelope = 4.4 * (base_l2 ** rounds_grid) + np.random.normal(0, 0.04, size=len(rounds_grid))
-    base_envelope = np.clip(base_envelope, 0.35, 4.4)
-
-    # 2. Shortcut curve: matches baseline until shortcut_round, then plummets!
-    short_l2 = 0.935
-    t_cert_short = 45
-    short_envelope = base_envelope.copy()
-    for t in range(shortcut_round, len(rounds_grid)):
-        decay_factor = 0.45 ** (t - shortcut_round + 1)
-        short_envelope[t] = 0.2 + (base_envelope[shortcut_round] - 0.2) * decay_factor + np.random.normal(0, 0.02)
-    short_envelope = np.clip(short_envelope, 0.05, 4.4)
+    sim = simulate_centroid_blending_counterfactual(
+        Z=Z,
+        shortcut_round_idx=t0,
+        blend_alpha=blend_alpha,
+        active_mask=active_mask,
+    )
+    rounds_arr = np.asarray(resolved_rounds, dtype=float)
+    base_norms = np.asarray(sim["base_norms"], dtype=float)
+    short_norms = np.asarray(sim["short_norms"], dtype=float)
+    inject_round_label = resolved_rounds[sim["shortcut_idx"]] if sim["shortcut_idx"] < len(resolved_rounds) else resolved_rounds[-1]
 
     fig, ax = plt.subplots(figsize=(10, 5.5), dpi=dpi)
     fig.patch.set_facecolor("#ffffff")
     ax.set_facecolor("#ffffff")
 
-    ax.plot(rounds_grid, base_envelope, "o-", color="#dc2626", linewidth=1.6, markersize=4.5, label=f"Baseline Debate (|λ2| = {base_l2}, T_cert = {t_cert_base} rounds)")
-    ax.plot(rounds_grid, short_envelope, "s-", color="#16a34a", linewidth=1.6, markersize=4.5, label=f"With Centroid Token Injection (|λ2| = {short_l2}, T_cert = {t_cert_short} rounds)")
+    ax.plot(
+        rounds_arr,
+        base_norms,
+        "o-",
+        color="#dc2626",
+        linewidth=1.8,
+        markersize=5.5,
+        label=f"Observed Baseline (|λ2| = {sim['base_lambda_2']:.3f}, T_cert = {sim['base_t_cert']} rounds)",
+    )
+    ax.plot(
+        rounds_arr,
+        short_norms,
+        "s-",
+        color="#16a34a",
+        linewidth=1.8,
+        markersize=5.5,
+        label=f"Counterfactual Blending α={sim['blend_alpha']:.2f} (|λ2| = {sim['short_lambda_2']:.3f}, T_cert = {sim['short_t_cert']} rounds)",
+    )
 
-    # Injection round vertical dashed line
-    ax.axvline(shortcut_round, color="#1e3a8a", linestyle="--", linewidth=1.5, label=f"Centroid Shortcut Injected (Round {shortcut_round})")
+    ax.axvline(
+        inject_round_label,
+        color="#1e3a8a",
+        linestyle="--",
+        linewidth=1.5,
+        label=f"Simulated Blending Onset (Round {inject_round_label})",
+    )
 
+    y_max = max(float(np.max(base_norms)) if len(base_norms) else 1.0, float(np.max(short_norms)) if len(short_norms) else 1.0, 0.2)
     ax.set_title(title, fontsize=11.5, fontweight="bold", pad=12)
     ax.set_xlabel("Debate Round (t)")
-    ax.set_ylabel(r"Disagreement Vector Norm $||\delta(t)||$")
+    ax.set_ylabel(r"Disagreement Vector Norm $||\Delta(t)||_2$")
     ax.grid(True, linestyle=":", alpha=0.6)
-    ax.set_ylim(-0.1, 4.7)
-    ax.legend(loc="upper right", framealpha=0.9, fontsize=8.5)
+    ax.set_ylim(-0.05 * y_max, y_max * 1.18)
+    ax.legend(loc="upper right", framealpha=0.92, fontsize=8.5)
 
     plt.tight_layout()
 
@@ -1271,7 +1327,7 @@ def render_spectral_dashboard(
             source=source,
             output_path=output_path,
             show=show,
-            title=title or "Consensus Acceleration via Centroid Token Injection (Spectral Shortcut)",
+            title=title or "Counterfactual Centroid-Blending Simulation",
             dpi=dpi,
         )
     elif style == "evolution":
@@ -1376,28 +1432,46 @@ def render_spectral_dashboard(
 
     input_dim = N * d
     num_rff = 100
-    rng = np.random.RandomState(42)
-    W_f = rng.normal(0, 0.7 / np.sqrt(input_dim), size=(input_dim, num_rff))
-    b_f = rng.uniform(0, 2 * np.pi, size=(num_rff,))
+    W_f, b_f = sample_rff_weights(Delta_flat, num_rff=num_rff, seed=42)
 
     Psi_X = lift_state(Delta_flat[:-1, :], W_f, b_f)
     Psi_Y = lift_state(Delta_flat[1:, :], W_f, b_f)
     rho = 1e-6
-    G = Psi_X.T @ Psi_X + rho * np.eye(Psi_X.shape[1])
-    A = Psi_X.T @ Psi_Y
-    K_hat = np.linalg.solve(G, A)
-    eigenvalues, _ = np.linalg.eig(K_hat)
-
-    non_trivial = [ev for ev in eigenvalues if abs(ev) < 0.985]
-    if non_trivial:
-        sorted_evals = sorted(non_trivial, key=lambda x: abs(x), reverse=True)
-        lambda_2 = sorted_evals[0]
+    S_t, obs_dim_t = Psi_X.shape
+    use_dual_t = S_t < obs_dim_t and obs_dim_t > 200
+    if use_dual_t:
+        G_d = Psi_X @ Psi_X.T + rho * np.eye(S_t)
+        A_d = Psi_Y @ Psi_X.T
+        eigenvalues, _ = np.linalg.eig(np.linalg.solve(G_d, A_d))
+        M_d = np.linalg.solve(G_d, Psi_Y)
+        K_hat = None
     else:
-        lambda_2 = sorted(eigenvalues, key=lambda x: abs(x), reverse=True)[1]
+        G = Psi_X.T @ Psi_X + rho * np.eye(obs_dim_t)
+        A = Psi_X.T @ Psi_Y
+        K_hat = np.linalg.solve(G, A)
+        eigenvalues, _ = np.linalg.eig(K_hat)
+        if obs_dim_t > S_t:
+            eigenvalues = eigenvalues[np.argsort(np.abs(eigenvalues))[::-1][:S_t]]
+        M_d = None
 
-    lambda_2_mag = abs(lambda_2)
+    tol_t = max(1e-6, 1.0 - 0.985)
+    if T == 2:
+        d0, d1 = Delta_flat[0], Delta_flat[1]
+        n0_sq = float(np.dot(d0, d0))
+        ev_val = (float(np.dot(d1, d0)) / (n0_sq + rho)) if n0_sq > 1e-12 else (1.0 if float(np.dot(d1, d1)) > 1e-12 else 0.0)
+        eigenvalues = np.array([complex(ev_val, 0.0)])
+        lambda_2 = eigenvalues[0]
+    else:
+        dist_one = np.abs(eigenvalues - 1.0)
+        closest_idx = int(np.argmin(dist_one))
+        if dist_one[closest_idx] <= tol_t and len(eigenvalues) > 1:
+            valid_eigs = np.delete(eigenvalues, closest_idx)
+        else:
+            valid_eigs = eigenvalues
+        lambda_2 = valid_eigs[int(np.argmax(np.abs(valid_eigs)))]
+
     eps = 0.05
-    t_cert = int(np.ceil(np.log(1.0 / eps) / (-np.log(lambda_2_mag)))) if lambda_2_mag < 1.0 else 999
+    lambda_2_mag, t_cert, _, _ = compute_koopman_metrics(Z, num_rff=num_rff, ridge_rho=rho, epsilon=eps, seed=42)
 
     Z_2d, Z_display_2d, Z_mean_2d, active_mask, _ = _project_silence_aware_pca(Z)
     _, active_terminal_mask = extract_last_active_states(Z)
@@ -1408,8 +1482,13 @@ def render_spectral_dashboard(
     pred_rogue, pred_contraction, _ = predict_agent_trajectories(Z, resolved_speakers, steps_ahead=1)
     psi_cur = lift_state(Delta_flat[-1:, :], W_f, b_f)
     pred_norms = []
+    psi_step = psi_cur
     for step in [1, 2, 3]:
-        psi_pred = psi_cur @ np.linalg.matrix_power(K_hat, step)
+        if use_dual_t and M_d is not None:
+            psi_step = (psi_step @ Psi_X.T) @ M_d
+            psi_pred = psi_step
+        else:
+            psi_pred = psi_cur @ np.linalg.matrix_power(K_hat, step)
         d_pred = psi_pred[0, 1:1 + N * d]
         pred_norms.append(float(np.linalg.norm(d_pred)))
 
@@ -3034,9 +3113,7 @@ def _extract_spectral_rigor_data(
             Z_mean = Z_sub.mean(axis=1, keepdims=True)
             Delta = Z_flat - np.tile(Z_mean, (1, N, 1)).reshape(t, input_dim)
 
-            rng = np.random.RandomState(seed)
-            W_f = rng.normal(0, 0.7 / np.sqrt(input_dim), size=(input_dim, num_rff))
-            b_f = rng.uniform(0, 2 * np.pi, size=(num_rff,))
+            W_f, b_f = sample_rff_weights(Delta, num_rff=num_rff, seed=seed)
 
             Psi = lift_state(Delta[:-1, :], W_f, b_f)
             Psi_plus = lift_state(Delta[1:, :], W_f, b_f)
@@ -3078,11 +3155,19 @@ def _extract_spectral_rigor_data(
                 {"real": 1.0, "imag": 0.0, "mag": 1.0, "is_bias": True, "is_subdominant": False},
                 {"real": 1.0, "imag": 0.0, "mag": 1.0, "is_bias": False, "is_subdominant": True},
             ]
+        elif T == 2:
+            d0, d1 = Delta[0], Delta[1]
+            n0_sq = float(np.dot(d0, d0))
+            ev_val = (float(np.dot(d1, d0)) / (n0_sq + ridge_rho)) if n0_sq > 1e-12 else (1.0 if float(np.dot(d1, d1)) > 1e-12 else 0.0)
+            terminal_eigs = [{
+                "real": round(float(ev_val), 4),
+                "imag": 0.0,
+                "mag": round(float(abs(ev_val)), 4),
+                "is_bias": False,
+                "is_subdominant": True,
+            }]
         else:
-            input_dim = N * d
-            rng = np.random.RandomState(seed)
-            W_f = rng.normal(0, 0.7 / np.sqrt(input_dim), size=(input_dim, num_rff))
-            b_f = rng.uniform(0, 2 * np.pi, size=(num_rff,))
+            W_f, b_f = sample_rff_weights(Delta, num_rff=num_rff, seed=seed)
             Psi = lift_state(Delta[:-1, :], W_f, b_f)
             Psi_plus = lift_state(Delta[1:, :], W_f, b_f)
             S, obs_dim = Psi.shape

@@ -27,6 +27,7 @@ class AlertConfig:
     lambda_2_critical_limit: float = 0.99
     rogue_persistence_rounds: int = 3
     orthogonal_persistence_rounds: int = 3
+    require_statistical_significance: bool = False
     enabled: bool = True
 
     def __post_init__(self):
@@ -130,6 +131,9 @@ class SpectralMetrics:
     is_statistically_orthogonal: bool = False
     koopman_walk_forward_error: Optional[float] = None
     koopman_fit_confidence: float = 0.0
+    agent_mode_loadings: dict[str, float] = field(default_factory=dict)
+    agent_triad_roles: dict[str, str] = field(default_factory=dict)
+    contrarian_agent_detected: Optional[str] = None
 
     def __post_init__(self):
         if self.orthogonal_agent_detected and not self.rogue_agent_detected:

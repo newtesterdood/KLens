@@ -262,6 +262,31 @@ def test_narrative_dynamics_behavioral_invariants():
     assert nar_piv["phase_rounds"][2]["is_pivot"] is True
 
 
+def test_shortcut_comparison_depends_on_input_tensor():
+    from klens.vis import render_shortcut_comparison, simulate_centroid_blending_counterfactual
+
+    rng = np.random.RandomState(11)
+    base_a = rng.randn(4, 5)
+    base_a -= base_a.mean(axis=0, keepdims=True)
+    Z_slow = np.array([(0.92 ** t) * base_a for t in range(8)], dtype=float)
+    Z_fast = np.array([(0.55 ** t) * base_a * 2.5 for t in range(8)], dtype=float)
+
+    sim_slow = simulate_centroid_blending_counterfactual(Z_slow, shortcut_round_idx=4, blend_alpha=0.35)
+    sim_fast = simulate_centroid_blending_counterfactual(Z_fast, shortcut_round_idx=4, blend_alpha=0.35)
+
+    assert sim_slow["base_lambda_2"] != sim_fast["base_lambda_2"]
+    assert sim_slow["base_t_cert"] != sim_fast["base_t_cert"]
+    assert sim_slow["short_norms"][-1] < sim_slow["base_norms"][-1]
+    assert sim_slow["short_norms"][:4] == pytest.approx(sim_slow["base_norms"][:4], abs=1e-9)
+
+    fig_a = render_shortcut_comparison(Z_slow, shortcut_round=5, blend_alpha=0.35, show=False)
+    fig_b = render_shortcut_comparison(Z_fast, shortcut_round=5, blend_alpha=0.35, show=False)
+    y_a = fig_a.axes[0].get_lines()[0].get_ydata()
+    y_b = fig_b.axes[0].get_lines()[0].get_ydata()
+    assert not np.allclose(y_a, y_b)
+    assert "Counterfactual" in fig_a.axes[0].get_title()
+
+
 
 
 

@@ -99,21 +99,35 @@ def score_phrases_against_vector(
     top_k: int = 2,
 ) -> List[str]:
     norm_target = float(np.linalg.norm(target_vector))
-    if norm_target < 1e-12 or vectorizer is None:
+    if norm_target < 1e-12 or vectorizer is None or not phrases:
         return []
 
-    scored: List[Tuple[float, str]] = []
-    for phrase, count in phrases.items():
-        try:
-            vec = vectorizer.transform([phrase]).toarray()[0]
-        except Exception:
-            continue
-        norm_v = float(np.linalg.norm(vec))
-        if norm_v > 1e-12:
-            sim = float(np.dot(vec, target_vector)) / (norm_v * norm_target)
-            if sim > 0:
-                score = sim * (1.0 + 0.25 * np.log1p(count))
-                scored.append((score, phrase))
+    phrase_items = list(phrases.items())
+    phrase_texts = [p for p, _ in phrase_items]
+    counts = np.array([c for _, c in phrase_items], dtype=float)
+
+    try:
+        mat = vectorizer.transform(phrase_texts)
+        if hasattr(mat, "multiply"):
+            dots = np.asarray(mat.dot(target_vector)).ravel()
+            norms = np.sqrt(np.asarray(mat.multiply(mat).sum(axis=1)).ravel())
+        else:
+            arr = np.asarray(mat, dtype=float)
+            dots = arr @ target_vector
+            norms = np.linalg.norm(arr, axis=1)
+    except Exception:
+        return []
+
+    valid = norms > 1e-12
+    sims = np.zeros(len(phrase_items), dtype=float)
+    sims[valid] = dots[valid] / (norms[valid] * norm_target)
+    weights = 1.0 + 0.25 * np.log1p(counts)
+
+    scored: List[Tuple[float, str]] = [
+        (float(sims[i] * weights[i]), phrase_texts[i])
+        for i in range(len(phrase_items))
+        if sims[i] > 0.0
+    ]
 
     scored.sort(key=lambda x: x[0], reverse=True)
 
@@ -151,22 +165,28 @@ def find_representative_statement(
     if not candidates:
         candidates = list(sentences)
 
-    for text, speaker, r_id in candidates:
-        if norm_target >= 1e-12 and vectorizer is not None:
-            try:
-                vec = vectorizer.transform([text]).toarray()[0]
-                norm_v = float(np.linalg.norm(vec))
-                if norm_v > 1e-12:
-                    sim = float(np.dot(vec, target_vector)) / (norm_v * norm_target)
-                else:
-                    sim = 0.0
-            except Exception:
-                sim = 0.0
-        else:
-            sim = 0.5
+    if norm_target >= 1e-12 and vectorizer is not None:
+        texts = [c[0] for c in candidates]
+        try:
+            mat = vectorizer.transform(texts)
+            if hasattr(mat, "multiply"):
+                dots = np.asarray(mat.dot(target_vector)).ravel()
+                norms = np.sqrt(np.asarray(mat.multiply(mat).sum(axis=1)).ravel())
+            else:
+                arr = np.asarray(mat, dtype=float)
+                dots = arr @ target_vector
+                norms = np.linalg.norm(arr, axis=1)
+            safe_norms = np.where(norms > 1e-12, norms, 1.0)
+            sims = np.where(norms > 1e-12, dots / (safe_norms * norm_target), 0.0)
+        except Exception:
+            sims = np.zeros(len(candidates), dtype=float)
+    else:
+        sims = np.full(len(candidates), 0.5, dtype=float)
 
-        recency_weight = 1.0 + 0.35 * (r_id / max(1, max_round))
-        score = sim * recency_weight
+    denom = max(1, max_round)
+    for idx, (text, speaker, r_id) in enumerate(candidates):
+        recency_weight = 1.0 + 0.35 * (r_id / denom)
+        score = float(sims[idx]) * recency_weight
 
         if score > best_score:
             best_score = score
@@ -189,6 +209,7 @@ def _compute_channel_dynamics_and_weights(
     speakers: Sequence[str],
     channel_member_lists: List[List[str]],
     is_dissent_flags: List[bool],
+    terminal_active_mask: Optional[np.ndarray] = None,
 ) -> Tuple[List[float], List[str], List[float]]:
     K = len(channel_member_lists)
     if K == 0:
@@ -196,7 +217,10 @@ def _compute_channel_dynamics_and_weights(
 
     speaker_to_idx = {s: i for i, s in enumerate(speakers)}
     terminal_norms = np.linalg.norm(Z[-1], axis=1)
-    active_rows = terminal_norms > 1e-12
+    if terminal_active_mask is not None:
+        active_rows = np.asarray(terminal_active_mask, dtype=bool) & (terminal_norms > 1e-12)
+    else:
+        active_rows = terminal_norms > 1e-12
     z_bar_T_active = (
         Z[-1, active_rows].mean(axis=0) if np.any(active_rows) else Z[-1].mean(axis=0)
     )
@@ -205,9 +229,19 @@ def _compute_channel_dynamics_and_weights(
     active_flags: List[bool] = []
     for k in range(K):
         m_idx = [speaker_to_idx[m] for m in channel_member_lists[k] if m in speaker_to_idx]
-        C_k_T = Z[-1, m_idx, :].mean(axis=0) if m_idx else z_bar_T_active
+        if m_idx:
+            active_m = [idx for idx in m_idx if active_rows[idx]]
+            if active_m:
+                C_k_T = Z[-1, active_m, :].mean(axis=0)
+                is_act = float(np.linalg.norm(C_k_T)) > 1e-12
+            else:
+                C_k_T = np.zeros(Z.shape[2], dtype=float)
+                is_act = False
+        else:
+            C_k_T = z_bar_T_active
+            is_act = float(np.linalg.norm(C_k_T)) > 1e-12
         channel_centroids.append(C_k_T)
-        active_flags.append(float(np.linalg.norm(C_k_T)) > 1e-12)
+        active_flags.append(is_act)
 
     s_scores: List[float] = [0.0] * K
     peer_cos_scores: List[float] = [0.0] * K
@@ -274,6 +308,7 @@ def synthesize_deliberation_topics(
     factions: Sequence[Faction],
     rogue_speaker: Optional[str] = None,
     vectorizer: Optional[Any] = None,
+    terminal_active_mask: Optional[np.ndarray] = None,
 ) -> DeliberationTopicSynthesis:
     T, N, d = Z.shape
     max_round = max(rounds) if rounds else 1
@@ -325,9 +360,9 @@ def synthesize_deliberation_topics(
     pole_b_name = pole_b_phrases[0] if pole_b_phrases else clean_title_casing(" ".join(pole_b_kw))
 
     if not pole_a_name:
-        pole_a_name = "Operational Deployment"
+        pole_a_name = clean_title_casing(" ".join(pole_a_kw[:2])) if pole_a_kw else "Primary Pole"
     if not pole_b_name:
-        pole_b_name = "Safety and Compliance Governance"
+        pole_b_name = clean_title_casing(" ".join(pole_b_kw[:2])) if pole_b_kw else "Counter Pole"
 
     center_of_disagreement = f"{pole_a_name} vs. {pole_b_name}"
     center_of_disagreement_statement = (
@@ -351,6 +386,7 @@ def synthesize_deliberation_topics(
         speakers=speakers,
         channel_member_lists=channel_member_lists,
         is_dissent_flags=is_dissent_flags,
+        terminal_active_mask=terminal_active_mask,
     )
 
     feature_to_idx = {name: idx for idx, name in enumerate(feature_names)}

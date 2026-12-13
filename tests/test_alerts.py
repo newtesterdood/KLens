@@ -71,3 +71,23 @@ def test_alert_orthogonal_persistence():
     assert len(ortho_alerts) == 1
     assert "Agent_Orthogonal" in ortho_alerts[0].message
 
+
+def test_alert_significance_gating():
+    config = AlertConfig(orthogonal_persistence_rounds=3, require_statistical_significance=True)
+    monitor = AlertMonitor(config=config)
+
+    for r in (2, 3, 4):
+        m = create_dummy_metrics(round_id=r, rogue="Nominal_Agent")
+        m.orthogonal_z_score = 1.2
+        m.is_statistically_orthogonal = False
+        alerts = monitor.evaluate(m)
+        assert not any(a.code == "ORTHOGONAL_PERSISTENCE" for a in alerts)
+
+    m5 = create_dummy_metrics(round_id=5, rogue="Nominal_Agent")
+    m5.orthogonal_z_score = 2.8
+    m5.is_statistically_orthogonal = True
+    alerts_r5 = monitor.evaluate(m5)
+    ortho_alerts = [a for a in alerts_r5 if a.code == "ORTHOGONAL_PERSISTENCE"]
+    assert len(ortho_alerts) == 1
+    assert "MAD Z=2.80, significant" in ortho_alerts[0].message
+

@@ -3,18 +3,184 @@ from __future__ import annotations
 import math
 from typing import List, Optional, Sequence, Tuple
 import numpy as np
-from scipy.optimize import nnls
+from scipy.optimize import linear_sum_assignment, nnls
 from sklearn.cluster import KMeans
 from sklearn.metrics.pairwise import cosine_similarity
 
 from klens.models import Faction
 
 
+def sample_rff_weights(
+    delta_matrix: np.ndarray,
+    num_rff: int = 100,
+    seed: int = 42,
+    gamma: float = 0.5,
+) -> Tuple[np.ndarray, np.ndarray]:
+    input_dim = delta_matrix.shape[1]
+    rms_norm = float(np.sqrt(np.mean(np.sum(delta_matrix ** 2, axis=1)))) if delta_matrix.size > 0 else 0.0
+    scale = max(1e-6, rms_norm)
+    rng = np.random.RandomState(seed)
+    W_f = rng.normal(0.0, gamma / scale, size=(input_dim, num_rff))
+    b_f = rng.uniform(0.0, 2.0 * np.pi, size=(num_rff,))
+    return W_f, b_f
+
+
 def lift_state(delta_matrix: np.ndarray, W_f: np.ndarray, b_f: np.ndarray) -> np.ndarray:
     n_samples = delta_matrix.shape[0]
+    num_rff = W_f.shape[1]
     bias = np.ones((n_samples, 1))
-    rff = np.cos(delta_matrix @ W_f + b_f)
+    rff_scale = math.sqrt(2.0 / max(1, num_rff))
+    rff = rff_scale * (np.cos(delta_matrix @ W_f + b_f) - np.cos(b_f))
     return np.hstack([bias, delta_matrix, rff])
+
+
+def apply_silent_speaker_carry_forward(
+    Z: np.ndarray,
+    spoken_mask: Optional[np.ndarray] = None,
+) -> Tuple[np.ndarray, np.ndarray]:
+    T, N, d = Z.shape
+    Z_cf = np.array(Z, dtype=float, copy=True)
+    norms = np.linalg.norm(Z_cf, axis=2) > 1e-12
+    raw_active = (np.asarray(spoken_mask, dtype=bool) & norms) if spoken_mask is not None else norms
+    appeared_mask = np.zeros((T, N), dtype=bool)
+
+    for i in range(N):
+        has_appeared = False
+        last_vec = np.zeros(d, dtype=float)
+        for t in range(T):
+            if raw_active[t, i]:
+                last_vec = Z_cf[t, i].copy()
+                has_appeared = True
+                appeared_mask[t, i] = True
+            elif has_appeared:
+                Z_cf[t, i] = last_vec
+                appeared_mask[t, i] = True
+            else:
+                Z_cf[t, i] = 0.0
+                appeared_mask[t, i] = False
+
+    return Z_cf, appeared_mask
+
+
+def _compute_centered_delta(
+    Z: np.ndarray,
+    active_mask: Optional[np.ndarray] = None,
+) -> Tuple[np.ndarray, np.ndarray]:
+    T, N, d = Z.shape
+    if active_mask is None:
+        Z_mean = Z.mean(axis=1, keepdims=True)
+        Delta = (Z - Z_mean).reshape(T, N * d)
+        return Delta, Z_mean[:, 0, :]
+
+    mask = np.asarray(active_mask, dtype=bool)
+    Z_mean = np.zeros((T, d), dtype=float)
+    Delta_3d = np.zeros((T, N, d), dtype=float)
+    for t in range(T):
+        m_t = mask[t]
+        if np.any(m_t):
+            mean_t = Z[t, m_t].mean(axis=0)
+            Z_mean[t] = mean_t
+            Delta_3d[t, m_t] = Z[t, m_t] - mean_t
+        else:
+            mean_t = Z[t].mean(axis=0)
+            Z_mean[t] = mean_t
+            Delta_3d[t] = Z[t] - mean_t
+    return Delta_3d.reshape(T, N * d), Z_mean
+
+
+def _solve_koopman_spectrum(
+    Delta: np.ndarray,
+    num_rff: int = 100,
+    ridge_rho: float = 1e-6,
+    unit_filter: float = 0.985,
+    seed: int = 42,
+    solver: str = "auto",
+) -> Tuple[float, np.ndarray]:
+    T, input_dim = Delta.shape
+    if T == 2:
+        d0, d1 = Delta[0], Delta[1]
+        n0_sq = float(np.dot(d0, d0))
+        if n0_sq <= 1e-12:
+            abs_l2 = 1.0 if float(np.dot(d1, d1)) > 1e-12 else 0.0
+            return abs_l2, np.abs(d1)
+        abs_l2 = abs(float(np.dot(d1, d0)) / (n0_sq + ridge_rho))
+        return abs_l2, np.abs(d0)
+
+    W_f, b_f = sample_rff_weights(Delta, num_rff=num_rff, seed=seed)
+    Psi = lift_state(Delta[:-1, :], W_f, b_f)
+    Psi_plus = lift_state(Delta[1:, :], W_f, b_f)
+
+    obs_dim = Psi.shape[1]
+    S = Psi.shape[0]
+    use_dual = (solver == "dual") or (solver == "auto" and S < obs_dim and obs_dim > 200)
+
+    if use_dual:
+        G_dual = Psi @ Psi.T + ridge_rho * np.eye(S)
+        A_dual = Psi_plus @ Psi.T
+        K_dual = np.linalg.solve(G_dual, A_dual)
+        eigenvalues, dual_vecs = np.linalg.eig(K_dual)
+        eigenvectors = Psi.T @ dual_vecs
+    else:
+        G = Psi.T @ Psi + ridge_rho * np.eye(obs_dim)
+        A = Psi.T @ Psi_plus
+        K_hat = np.linalg.solve(G, A)
+        eigenvalues, eigenvectors = np.linalg.eig(K_hat)
+        if obs_dim > S:
+            top_idx = np.argsort(np.abs(eigenvalues))[::-1][:S]
+            eigenvalues = eigenvalues[top_idx]
+            eigenvectors = eigenvectors[:, top_idx]
+
+    tol = max(1e-6, 1.0 - unit_filter)
+    dist_to_one = np.abs(eigenvalues - 1.0)
+    closest_idx = int(np.argmin(dist_to_one))
+    if dist_to_one[closest_idx] <= tol and len(eigenvalues) > 1:
+        valid_indices = [k for k in range(len(eigenvalues)) if k != closest_idx]
+    else:
+        valid_indices = list(range(len(eigenvalues)))
+
+    sub_dom_idx = max(valid_indices, key=lambda k: float(np.abs(eigenvalues[k])))
+    abs_l2 = float(np.abs(eigenvalues[sub_dom_idx]))
+    sub_vec_delta = np.abs(eigenvectors[1 : 1 + input_dim, sub_dom_idx])
+    return abs_l2, sub_vec_delta
+
+
+def compute_subdominant_mode_loadings(
+    Z: np.ndarray,
+    speakers: Sequence[str],
+    num_rff: int = 100,
+    ridge_rho: float = 1e-6,
+    unit_filter: float = 0.985,
+    seed: int = 42,
+    solver: str = "auto",
+    active_mask: Optional[np.ndarray] = None,
+) -> dict[str, float]:
+    T, N, d = Z.shape
+    if N == 0:
+        return {}
+    if T < 2 or N < 2 or d == 0:
+        eq = round(1.0 / N, 4)
+        return {spk: eq for spk in speakers}
+
+    Delta, _ = _compute_centered_delta(Z, active_mask=active_mask)
+    if float(np.max(np.linalg.norm(Delta, axis=1))) <= 1e-12:
+        eq = round(1.0 / N, 4)
+        return {spk: eq for spk in speakers}
+
+    _, sub_vec_delta = _solve_koopman_spectrum(
+        Delta,
+        num_rff=num_rff,
+        ridge_rho=ridge_rho,
+        unit_filter=unit_filter,
+        seed=seed,
+        solver=solver,
+    )
+    mode_3d = sub_vec_delta.reshape(N, d)
+    raw_norms = np.linalg.norm(mode_3d, axis=1)
+    total = float(np.sum(raw_norms))
+    if total <= 1e-12:
+        eq = round(1.0 / N, 4)
+        return {spk: eq for spk in speakers}
+    return {speakers[i]: round(float(raw_norms[i] / total), 4) for i in range(N)}
 
 
 def compute_koopman_metrics(
@@ -25,62 +191,29 @@ def compute_koopman_metrics(
     unit_filter: float = 0.985,
     seed: int = 42,
     solver: str = "auto",
+    active_mask: Optional[np.ndarray] = None,
 ) -> Tuple[float, int, np.ndarray, np.ndarray]:
     T, N, d = Z.shape
     if T < 2 or N < 2:
         return 0.99, 999, np.zeros((T, N * d)), np.zeros((T, d))
 
-    Z_flat = Z.reshape(T, N * d)
-
-    Z_mean = Z.mean(axis=1, keepdims=True)
-    Z_mean_tiled = np.tile(Z_mean, (1, N, 1)).reshape(T, N * d)
-    Delta = Z_flat - Z_mean_tiled
+    Delta, Z_mean_2d = _compute_centered_delta(Z, active_mask=active_mask)
 
     max_delta_norm = float(np.max(np.linalg.norm(Delta, axis=1)))
     if max_delta_norm <= 1e-12:
-        return 0.0, 1, Delta, Z_mean[:, 0, :]
+        return 0.0, 1, Delta, Z_mean_2d
     max_step_diff = float(np.max(np.linalg.norm(np.diff(Delta, axis=0), axis=1)))
     if max_step_diff <= 1e-12:
-        return 1.0, 999, Delta, Z_mean[:, 0, :]
+        return 1.0, 999, Delta, Z_mean_2d
 
-    input_dim = N * d
-    rng = np.random.RandomState(seed)
-    W_f = rng.normal(0, 0.7 / np.sqrt(input_dim), size=(input_dim, num_rff))
-    b_f = rng.uniform(0, 2 * np.pi, size=(num_rff,))
-
-    Psi = lift_state(Delta[:-1, :], W_f, b_f)
-    Psi_plus = lift_state(Delta[1:, :], W_f, b_f)
-
-    obs_dim = Psi.shape[1]
-    S = Psi.shape[0]
-
-    use_dual = (solver == "dual") or (solver == "auto" and S < obs_dim and obs_dim > 200)
-
-    if use_dual:
-        G_dual = Psi @ Psi.T + ridge_rho * np.eye(S)
-        A_dual = Psi_plus @ Psi.T
-        K_dual = np.linalg.solve(G_dual, A_dual)
-        eigenvalues, _ = np.linalg.eig(K_dual)
-    else:
-        G = Psi.T @ Psi + ridge_rho * np.eye(obs_dim)
-        A = Psi.T @ Psi_plus
-        K_hat = np.linalg.solve(G, A)
-        eigenvalues, _ = np.linalg.eig(K_hat)
-        if obs_dim > S:
-            top_idx = np.argsort(np.abs(eigenvalues))[::-1][:S]
-            eigenvalues = eigenvalues[top_idx]
-
-    tol = max(1e-6, 1.0 - unit_filter)
-    dist_to_one = np.abs(eigenvalues - 1.0)
-    closest_idx = int(np.argmin(dist_to_one))
-    if dist_to_one[closest_idx] <= tol and len(eigenvalues) > 1:
-        valid_eigs = np.delete(eigenvalues, closest_idx)
-    else:
-        valid_eigs = eigenvalues
-
-    sub_dom_idx = int(np.argmax(np.abs(valid_eigs)))
-    lambda_2 = valid_eigs[sub_dom_idx]
-    abs_l2 = float(np.abs(lambda_2))
+    abs_l2, _ = _solve_koopman_spectrum(
+        Delta,
+        num_rff=num_rff,
+        ridge_rho=ridge_rho,
+        unit_filter=unit_filter,
+        seed=seed,
+        solver=solver,
+    )
 
     if abs_l2 >= 1.0 - 1e-12:
         T_cert = 999
@@ -91,49 +224,48 @@ def compute_koopman_metrics(
         T_pred = math.log(1.0 / epsilon) / (denom + 1e-12)
         T_cert = min(999, int(math.ceil(T_pred)))
 
-    return abs_l2, T_cert, Delta, Z_mean[:, 0, :]
+    return abs_l2, T_cert, Delta, Z_mean_2d
 
 
 def compute_multi_cluster_residuals(
     Z: np.ndarray,
     n_clusters: Optional[int] = None,
     seed: int = 42,
+    active_mask: Optional[np.ndarray] = None,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """
-    Computes multi-cluster local residuals d_i^{local}(t) = min_k ||z_i(t) - C_k(t)||
-    to resolve the Phantom Center problem when factions >= 2.
-
-    Returns:
-        local_residuals: (T, N) array of minimum Euclidean distances to nearest cluster centroid.
-        cluster_assignments: (T, N) integer cluster index per agent per round.
-        centroids: (T, K, d) cluster centroids per round.
-    """
     is_2d = False
     if Z.ndim == 2:
         is_2d = True
         Z = Z[np.newaxis, :, :]
+        if active_mask is not None and active_mask.ndim == 1:
+            active_mask = active_mask[np.newaxis, :]
 
     T, N, d = Z.shape
-    speakers = [f"Agent_{i}" for i in range(N)]
+    mask = np.asarray(active_mask, dtype=bool) if active_mask is not None else np.ones((T, N), dtype=bool)
 
     local_residuals = np.zeros((T, N))
-    cluster_assignments = np.zeros((T, N), dtype=int)
+    cluster_assignments = np.full((T, N), -1, dtype=int)
     centroids_list = []
 
     for t in range(T):
-        states_t = Z[t]
+        active_idx = np.where(mask[t])[0]
+        if len(active_idx) == 0:
+            active_idx = np.arange(N)
+        states_t = Z[t, active_idx]
+        active_speakers = [f"Agent_{i}" for i in active_idx]
+        n_act = len(active_idx)
 
-        # First, check for emergent cohesive multi-member factions via cosine similarity
-        factions = cluster_factions(states_t, speakers, similarity_threshold=0.60)
+        factions = cluster_factions(states_t, active_speakers, similarity_threshold=0.60)
         multi_member = [f for f in factions if len(f.members) >= 2]
 
         if len(multi_member) >= 1:
+            spk_to_local = {s: idx for idx, s in enumerate(active_speakers)}
             viable_centers = np.array([
-                states_t[[speakers.index(s) for s in f.members]].mean(axis=0)
+                states_t[[spk_to_local[s] for s in f.members]].mean(axis=0)
                 for f in multi_member
             ])
         else:
-            k = n_clusters if n_clusters is not None else min(4, max(2, N // 3))
+            k = n_clusters if n_clusters is not None else min(4, max(2, n_act // 3))
             unique_states = len(np.unique(states_t, axis=0))
             cur_k = max(1, min(k, unique_states))
             if cur_k < 2:
@@ -150,8 +282,32 @@ def compute_multi_cluster_residuals(
 
         centroids_list.append(viable_centers)
         dists_to_clusters = np.linalg.norm(states_t[:, np.newaxis, :] - viable_centers[np.newaxis, :, :], axis=2)
-        local_residuals[t] = np.min(dists_to_clusters, axis=1)
-        cluster_assignments[t] = np.argmin(dists_to_clusters, axis=1)
+        local_residuals[t, active_idx] = np.min(dists_to_clusters, axis=1)
+        raw_labels = np.argmin(dists_to_clusters, axis=1)
+
+        if t == 0:
+            aligned_centers = viable_centers.copy()
+            aligned_ids = list(range(viable_centers.shape[0]))
+            next_cluster_id = viable_centers.shape[0]
+            cluster_assignments[t, active_idx] = raw_labels
+        else:
+            prev_centers = aligned_centers
+            prev_ids = aligned_ids
+            cost = np.linalg.norm(
+                prev_centers[:, np.newaxis, :] - viable_centers[np.newaxis, :, :],
+                axis=2,
+            )
+            row_ind, col_ind = linear_sum_assignment(cost)
+            col_to_id: dict[int, int] = {}
+            for r_i, c_i in zip(row_ind, col_ind):
+                col_to_id[int(c_i)] = prev_ids[int(r_i)]
+            for c_i in range(viable_centers.shape[0]):
+                if c_i not in col_to_id:
+                    col_to_id[c_i] = next_cluster_id
+                    next_cluster_id += 1
+            aligned_ids = [col_to_id[c_i] for c_i in range(viable_centers.shape[0])]
+            aligned_centers = viable_centers.copy()
+            cluster_assignments[t, active_idx] = np.array([col_to_id[int(lbl)] for lbl in raw_labels], dtype=int)
 
     max_k_found = max(c.shape[0] for c in centroids_list)
     centroids_arr = np.zeros((T, max_k_found, d))
@@ -166,24 +322,188 @@ def compute_multi_cluster_residuals(
 def detect_cluster_migrations(
     cluster_assignments: np.ndarray,
     speakers: Sequence[str],
+    centroids: Optional[np.ndarray] = None,
 ) -> List[str]:
-    """
-    Tracks when an agent's nearest cluster assignment changes across consecutive rounds.
-    """
     if cluster_assignments.ndim == 1:
         return []
 
     T, N = cluster_assignments.shape
+    aligned = np.array(cluster_assignments, dtype=int, copy=True)
+
+    if centroids is not None and centroids.ndim == 3 and centroids.shape[0] == T:
+        prev_c = centroids[0]
+        prev_valid = [k for k in range(prev_c.shape[0]) if np.linalg.norm(prev_c[k]) > 1e-12]
+        prev_ids = list(prev_valid)
+        next_id = (max(prev_ids) + 1) if prev_ids else 0
+        for t in range(1, T):
+            curr_c = centroids[t]
+            curr_valid = [k for k in range(curr_c.shape[0]) if np.linalg.norm(curr_c[k]) > 1e-12]
+            if prev_valid and curr_valid:
+                cost = np.linalg.norm(
+                    prev_c[prev_valid, np.newaxis, :] - curr_c[np.newaxis, curr_valid, :],
+                    axis=2,
+                )
+                row_ind, col_ind = linear_sum_assignment(cost)
+                remap: dict[int, int] = {}
+                for r_i, c_i in zip(row_ind, col_ind):
+                    remap[curr_valid[int(c_i)]] = prev_ids[int(r_i)]
+                for k_c in curr_valid:
+                    if k_c not in remap:
+                        remap[k_c] = next_id
+                        next_id += 1
+                for i in range(N):
+                    if aligned[t, i] in remap:
+                        aligned[t, i] = remap[aligned[t, i]]
+                prev_c = curr_c
+                prev_valid = curr_valid
+                prev_ids = [remap[k_c] for k_c in curr_valid]
+
     migrations: List[str] = []
     for t in range(1, T):
         for i in range(N):
-            prev_c = cluster_assignments[t - 1, i]
-            curr_c = cluster_assignments[t, i]
-            if prev_c != curr_c:
+            prev_c_id = aligned[t - 1, i]
+            curr_c_id = aligned[t, i]
+            if prev_c_id < 0 or curr_c_id < 0:
+                continue
+            if prev_c_id != curr_c_id:
                 migrations.append(
-                    f"{speakers[i]} (Cluster {prev_c + 1} -> Cluster {curr_c + 1} at Round {t + 1})"
+                    f"{speakers[i]} (Cluster {prev_c_id + 1} -> Cluster {curr_c_id + 1} at Round {t + 1})"
                 )
     return migrations
+
+
+def classify_geometric_triad(
+    Z: np.ndarray,
+    speakers: Sequence[str],
+    seed: int = 42,
+    active_mask: Optional[np.ndarray] = None,
+) -> Tuple[dict[str, str], Optional[str]]:
+    T, N, d = Z.shape
+    if N == 0:
+        return {}, None
+    if N == 1 or d == 0:
+        return {speakers[0]: "Consensus"}, None
+
+    mask = np.asarray(active_mask, dtype=bool) if active_mask is not None else np.ones((T, N), dtype=bool)
+    Delta_flat, Z_mean_2d = _compute_centered_delta(Z, active_mask=active_mask)
+    Delta_3d = Delta_flat.reshape(T, N, d)
+
+    d_global = np.zeros(N, dtype=float)
+    mean_delta = np.zeros((N, d), dtype=float)
+    for i in range(N):
+        act_t = np.where(mask[:, i])[0]
+        if len(act_t) > 0:
+            d_global[i] = float(np.linalg.norm(Delta_3d[act_t, i], axis=1).mean())
+            mean_delta[i] = Delta_3d[act_t, i].mean(axis=0)
+        else:
+            d_global[i] = float(np.linalg.norm(Delta_3d[:, i], axis=1).mean())
+            mean_delta[i] = Delta_3d[:, i].mean(axis=0)
+
+    local_res, _, _ = compute_multi_cluster_residuals(Z, seed=seed, active_mask=active_mask)
+    d_local = np.zeros(N, dtype=float)
+    for i in range(N):
+        act_t = np.where(mask[:, i])[0]
+        d_local[i] = float(local_res[act_t, i].mean()) if len(act_t) > 0 else float(local_res[:, i].mean())
+
+    med_loc = float(np.median(d_local))
+    mad_loc = float(np.median(np.abs(d_local - med_loc)))
+    loc_std = float(np.std(d_local))
+
+    transverse = np.zeros(N, dtype=float)
+    has_drift = False
+    if T >= 2:
+        drift = Z_mean_2d[-1] - Z_mean_2d[0]
+        drift_norm = float(np.linalg.norm(drift))
+        if drift_norm > 1e-6:
+            has_drift = True
+            for i in range(N):
+                act_t = np.where(mask[:, i])[0]
+                t_start = int(act_t[0]) if len(act_t) > 0 else 0
+                t_end = int(act_t[-1]) if len(act_t) > 0 else T - 1
+                vel = Z[t_end, i] - Z[t_start, i]
+                vel_norm = float(np.linalg.norm(vel))
+                if vel_norm > 1e-6:
+                    c = float(np.clip(np.dot(vel, drift) / (vel_norm * drift_norm), -1.0, 1.0))
+                    transverse[i] = 1.0 - abs(c)
+                else:
+                    transverse[i] = 0.5
+
+    ortho_flags = np.zeros(N, dtype=bool)
+    for i in range(N):
+        if mad_loc > 1e-12:
+            loc_z = 0.6745 * (d_local[i] - med_loc) / mad_loc
+        elif loc_std > 1e-12:
+            loc_z = (d_local[i] - med_loc) / loc_std
+        else:
+            loc_z = 0.0
+        is_local_isolated = (d_local[i] > max(1.5 * med_loc, 1e-6)) and (loc_z >= 1.5)
+        if has_drift:
+            ortho_flags[i] = is_local_isolated and (transverse[i] >= 0.45)
+        else:
+            ortho_flags[i] = is_local_isolated
+
+    substantive_idx = np.where(~ortho_flags)[0]
+    term_active = np.where(mask[-1] & (~ortho_flags))[0]
+    if len(term_active) >= 2:
+        svd_mat = Delta_3d[-1, term_active]
+    elif len(substantive_idx) >= 2:
+        svd_mat = mean_delta[substantive_idx]
+    else:
+        svd_mat = mean_delta
+    if float(np.linalg.norm(svd_mat)) <= 1e-12:
+        svd_mat = mean_delta
+
+    if float(np.linalg.norm(svd_mat)) > 1e-12:
+        _, _, Vt = np.linalg.svd(svd_mat, full_matrices=False)
+        v1 = Vt[0]
+        ref_vec = Z[-1, term_active].mean(axis=0) if len(term_active) > 0 else Z_mean_2d[-1]
+        if float(np.linalg.norm(ref_vec)) > 1e-9:
+            if float(np.dot(v1, ref_vec)) < 0.0:
+                v1 = -v1
+        else:
+            projs = mean_delta @ v1
+            if float(np.sum(projs)) < 0.0:
+                v1 = -v1
+    else:
+        v1 = np.zeros(d, dtype=float)
+
+    axis_cos = np.zeros(N, dtype=float)
+    v1_norm = float(np.linalg.norm(v1))
+    if v1_norm > 1e-12:
+        for i in range(N):
+            vec = Delta_3d[-1, i] if mask[-1, i] else mean_delta[i]
+            vn = float(np.linalg.norm(vec))
+            if vn > 1e-12:
+                axis_cos[i] = float(np.clip(np.dot(vec, v1) / (vn * v1_norm), -1.0, 1.0))
+
+    if not has_drift:
+        for i in range(N):
+            if ortho_flags[i] and abs(axis_cos[i]) >= 0.70:
+                ortho_flags[i] = False
+
+    sub_dg = d_global[substantive_idx] if len(substantive_idx) >= 2 else d_global
+    mu_g = float(np.mean(sub_dg))
+    sd_g = float(np.std(sub_dg))
+
+    roles: dict[str, str] = {}
+    contrarian_candidates: List[Tuple[float, str]] = []
+
+    for i, spk in enumerate(speakers):
+        is_contrarian = (axis_cos[i] <= -0.60) and (d_global[i] >= max(mu_g * 0.85, 1e-6))
+        is_outlier = (sd_g > 1e-12) and (d_global[i] > mu_g + 1.5 * sd_g)
+
+        if ortho_flags[i]:
+            roles[spk] = "Orthogonal"
+        elif is_contrarian:
+            roles[spk] = "Contrarian"
+            contrarian_candidates.append((axis_cos[i], spk))
+        elif is_outlier:
+            roles[spk] = "Outlier"
+        else:
+            roles[spk] = "Consensus"
+
+    contrarian_detected = min(contrarian_candidates, key=lambda item: item[0])[1] if contrarian_candidates else None
+    return roles, contrarian_detected
 
 
 def compute_orthogonal_significance(
@@ -191,26 +511,34 @@ def compute_orthogonal_significance(
     speakers: Sequence[str],
     seed: int = 42,
     z_threshold: float = 2.0,
+    active_mask: Optional[np.ndarray] = None,
 ) -> Tuple[str, int, float, bool]:
-    """
-    Detects the primary Orthogonal Agent and evaluates statistical significance via
-    robust Modified Z-Score (0.6745 * (score - median) / MAD).
-    Returns (speaker, idx, modified_z_score, is_statistically_orthogonal).
-    """
     T, N, d = Z.shape
     if N <= 1:
         return speakers[0], 0, 0.0, False
 
-    local_res, _, _ = compute_multi_cluster_residuals(Z, seed=seed)
-    mean_residuals = local_res.mean(axis=0)
+    mask = np.asarray(active_mask, dtype=bool) if active_mask is not None else np.ones((T, N), dtype=bool)
+    local_res, _, _ = compute_multi_cluster_residuals(Z, seed=seed, active_mask=active_mask)
+
+    mean_residuals = np.zeros(N, dtype=float)
+    for i in range(N):
+        act_rounds = np.where(mask[:, i])[0]
+        if len(act_rounds) > 0:
+            mean_residuals[i] = float(local_res[act_rounds, i].mean())
+        else:
+            mean_residuals[i] = float(local_res[:, i].mean())
 
     if T >= 2:
-        drift = Z.mean(axis=1)[-1] - Z.mean(axis=1)[0]
+        _, Z_mean_2d = _compute_centered_delta(Z, active_mask=active_mask)
+        drift = Z_mean_2d[-1] - Z_mean_2d[0]
         drift_norm = float(np.linalg.norm(drift))
         decoupling_factors = np.ones(N)
         if drift_norm > 1e-6:
             for i in range(N):
-                vel = Z[-1, i] - Z[0, i]
+                act_rounds = np.where(mask[:, i])[0]
+                t_start = int(act_rounds[0]) if len(act_rounds) > 0 else 0
+                t_end = int(act_rounds[-1]) if len(act_rounds) > 0 else T - 1
+                vel = Z[t_end, i] - Z[t_start, i]
                 vel_norm = float(np.linalg.norm(vel))
                 if vel_norm > 1e-6:
                     cos_theta = float(np.dot(vel, drift) / (vel_norm * drift_norm))
@@ -293,21 +621,18 @@ def classify_topological_state(
     median_residual: float,
     predicted_contraction: Optional[float] = None,
 ) -> str:
-    """
-    Classifies collective reasoning into one of the 5 canonical Topological States:
-    1. Dissolution: Dispersed or expanding entropy (|lambda_2| >= 1.0).
-    2. Migration: Dynamic cluster reassignment across rounds.
-    3. Factionalization: Distinct multi-cluster basins (K >= 2, slow decay).
-    4. Dissent: Persistent isolation of an orthogonal or contrarian agent.
-    5. Convergence: Collapsing consensus attractor (|lambda_2| < 0.85).
-    """
-    if l2_magnitude >= 1.0:
+    if l2_magnitude >= 1.0 or (
+        predicted_contraction is not None and predicted_contraction >= 1.15 and l2_magnitude >= 0.95
+    ):
         return "Dissolution"
     if migrations:
         return "Migration"
     if max_residual > 1.8 * max(median_residual, 1e-4):
         return "Dissent"
-    if faction_count >= 2 and l2_magnitude >= 0.85:
+    if faction_count >= 2 and (
+        l2_magnitude >= 0.85
+        or (predicted_contraction is not None and predicted_contraction >= 0.90)
+    ):
         return "Factionalization"
     return "Convergence"
 
@@ -399,20 +724,15 @@ def predict_agent_trajectories(
     ridge_rho: float = 1e-6,
     seed: int = 42,
     solver: str = "auto",
+    active_mask: Optional[np.ndarray] = None,
 ) -> Tuple[Optional[str], float, dict[str, float]]:
     T, N, d = Z.shape
     if T < 2 or N < 2:
         return None, 1.0, {}
 
-    Z_flat = Z.reshape(T, N * d)
-    Z_mean = Z.mean(axis=1, keepdims=True)
-    Z_mean_tiled = np.tile(Z_mean, (1, N, 1)).reshape(T, N * d)
-    Delta = Z_flat - Z_mean_tiled
+    Delta, _ = _compute_centered_delta(Z, active_mask=active_mask)
 
-    input_dim = N * d
-    rng = np.random.RandomState(seed)
-    W_f = rng.normal(0, 0.7 / np.sqrt(input_dim), size=(input_dim, num_rff))
-    b_f = rng.uniform(0, 2 * np.pi, size=(num_rff,))
+    W_f, b_f = sample_rff_weights(Delta, num_rff=num_rff, seed=seed)
 
     Psi = lift_state(Delta[:-1, :], W_f, b_f)
     Psi_plus = lift_state(Delta[1:, :], W_f, b_f)
@@ -566,12 +886,8 @@ def validate_koopman_walk_forward(
     ridge_rho: float = 1e-6,
     seed: int = 42,
     solver: str = "auto",
+    active_mask: Optional[np.ndarray] = None,
 ) -> Tuple[Optional[float], float]:
-    """
-    Evaluates out-of-sample 1-step EDMD forecast accuracy via walk-forward splits t = 2..T-1.
-    Returns (mean_relative_error, fit_confidence) where fit_confidence = exp(-mean_relative_error).
-    Returns (None, 0.0) when T < 3 (no held-out transition exists).
-    """
     T, N, d = Z.shape
     if T < 3 or N < 2 or d == 0:
         return None, 0.0
@@ -580,20 +896,16 @@ def validate_koopman_walk_forward(
     errors: List[float] = []
     for t in range(2, T):
         Z_sub = Z[:t]
-        Z_with_target = Z[: t + 1]
-        Delta_true = Z_with_target - Z_with_target.mean(axis=1, keepdims=True)
-        target_vec = Delta_true[-1].reshape(-1)
+        mask_sub = active_mask[:t] if active_mask is not None else None
+        mask_wt = active_mask[: t + 1] if active_mask is not None else None
+        Delta_true, _ = _compute_centered_delta(Z[: t + 1], active_mask=mask_wt)
+        target_vec = Delta_true[-1]
         target_norm = float(np.linalg.norm(target_vec))
         if target_norm <= 1e-12:
             continue
 
-        Z_flat = Z_sub.reshape(t, input_dim)
-        Z_mean = Z_sub.mean(axis=1, keepdims=True)
-        Delta = Z_flat - np.tile(Z_mean, (1, N, 1)).reshape(t, input_dim)
-
-        rng = np.random.RandomState(seed)
-        W_f = rng.normal(0, 0.7 / np.sqrt(input_dim), size=(input_dim, num_rff))
-        b_f = rng.uniform(0, 2 * np.pi, size=(num_rff,))
+        Delta, _ = _compute_centered_delta(Z_sub, active_mask=mask_sub)
+        W_f, b_f = sample_rff_weights(Delta, num_rff=num_rff, seed=seed)
 
         Psi = lift_state(Delta[:-1, :], W_f, b_f)
         Psi_plus = lift_state(Delta[1:, :], W_f, b_f)

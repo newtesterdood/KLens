@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from klens.spectral import (
+    classify_geometric_triad,
     classify_topological_state,
     cluster_factions,
     compute_effective_channels_k_star,
@@ -9,6 +10,7 @@ from klens.spectral import (
     compute_multi_cluster_residuals,
     compute_nnls_subspace_orthogonality,
     compute_orthogonal_significance,
+    compute_subdominant_mode_loadings,
     detect_cluster_migrations,
     detect_orthogonal_agent,
     detect_orthogonal_from_states,
@@ -255,5 +257,65 @@ def test_validate_koopman_walk_forward():
     assert err_lin is not None
     assert err_lin < 0.20
     assert conf_lin > 0.80
+
+
+def test_subdominant_mode_loadings_primal_dual_and_bottleneck():
+    T, N, d = 10, 4, 4
+    speakers = ["SlowA", "SlowB", "FastC", "FastD"]
+    v_slow = np.array([[1.0, 0.0, 0.0, 0.0], [-1.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]])
+    v_fast = np.array([[0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, -1.0, 0.0, 0.0]])
+    Z = np.array([(0.88 ** t) * v_slow + (0.25 ** t) * v_fast for t in range(T)])
+
+    load_p = compute_subdominant_mode_loadings(Z, speakers, num_rff=40, solver="primal")
+    load_d = compute_subdominant_mode_loadings(Z, speakers, num_rff=40, solver="dual")
+    assert sum(load_p.values()) == pytest.approx(1.0, abs=1e-3)
+    for spk in speakers:
+        assert load_p[spk] == pytest.approx(load_d[spk], abs=1e-3)
+    assert load_p["SlowA"] > load_p["FastC"]
+    assert load_p["SlowB"] > load_p["FastD"]
+
+
+def test_classify_geometric_triad_separates_all_four_roles():
+    speakers = ["Cons1", "Cons2", "Cons3", "Cons4", "Contrarian", "Orthogonal", "Outlier"]
+    T, N, d = 4, 7, 3
+    Z = np.zeros((T, N, d), dtype=float)
+    for t in range(T):
+        drift = 0.4 * t
+        Z[t, 0] = [1.0 + drift, 0.0, 0.0]
+        Z[t, 1] = [1.05 + drift, 0.02, 0.0]
+        Z[t, 2] = [0.95 + drift, -0.02, 0.0]
+        Z[t, 3] = [1.0 + drift, 0.01, 0.0]
+        Z[t, 4] = [-2.2 + drift, 0.0, 0.0]
+        Z[t, 5] = [0.5, 4.5 + 0.6 * t, 0.0]
+        Z[t, 6] = [5.5 + drift, 0.0, 0.0]
+
+    roles, contrarian = classify_geometric_triad(Z, speakers)
+    assert roles["Cons1"] == "Consensus"
+    assert roles["Contrarian"] == "Contrarian"
+    assert roles["Orthogonal"] == "Orthogonal"
+    assert roles["Outlier"] == "Outlier"
+    assert contrarian == "Contrarian"
+
+
+def test_hungarian_alignment_eliminates_false_migrations_and_catches_real_one():
+    rng = np.random.RandomState(123)
+    speakers = ["A1", "A2", "A3", "B1", "B2", "B3"]
+    T, N, d = 5, 6, 4
+    Z_static = np.zeros((T, N, d), dtype=float)
+    for t in range(T):
+        Z_static[t, 0:3] = [1.0, 0.0, 0.0, 0.0] + rng.normal(0.0, 0.03, size=(3, d))
+        Z_static[t, 3:6] = [0.0, 1.0, 0.0, 0.0] + rng.normal(0.0, 0.03, size=(3, d))
+
+    _, assign_static, _ = compute_multi_cluster_residuals(Z_static, n_clusters=2, seed=42)
+    migs_static = detect_cluster_migrations(assign_static, speakers)
+    assert migs_static == []
+
+    Z_move = Z_static.copy()
+    for t in range(2, T):
+        Z_move[t, 2] = [0.0, 1.0, 0.0, 0.0]
+    _, assign_move, _ = compute_multi_cluster_residuals(Z_move, n_clusters=2, seed=42)
+    migs_move = detect_cluster_migrations(assign_move, speakers)
+    assert len(migs_move) == 1
+    assert migs_move[0].startswith("A3 ")
 
 

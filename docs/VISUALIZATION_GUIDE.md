@@ -1,6 +1,6 @@
 # KLens Visualization Guide & Fresh Benchmark Walkthroughs
 
-KLens provides **9 static dashboard styles**, a **choreographed 3D MP4 video renderer**, and a **zero-dependency 6-tab HTML5 interactive explorer**. Every visualization reads directly from the exact $d$-dimensional semantic state tensor $Z \in \mathbb{R}^{T \times N \times d}$ and Koopman operator telemetry without altering the underlying spectral solver.
+KLens provides **12 `--style` static dashboard modes** (9 primary analytical dashboards plus the default `telemetry` alias, compact `evolution`, and counterfactual `shortcut` views), a **choreographed 3D MP4 video renderer**, and a **zero-dependency 6-tab HTML5 interactive explorer**. Every visualization reads directly from the exact $d$-dimensional semantic state tensor $Z \in \mathbb{R}^{T \times N \times d}$ and Koopman operator telemetry without altering the underlying spectral solver.
 
 ---
 
@@ -16,7 +16,10 @@ KLens provides **9 static dashboard styles**, a **choreographed 3D MP4 video ren
 | **Alluvial Faction-Flow** | `--style flow` | When do coalitions merge or split across rounds, and which wedge terms divide them? | Multi-round coalition formation, social deduction, committee voting |
 | **Deliberation Narrative** | `--style narrative` | Who acts as a Framing Anchor vs. Co-opted Conceder, and which bridge turns rotate the debate axis? | Power dynamics, persuasion asymmetry, false-consensus detection |
 | **Directed Paths** | `--style paths` | How did each speaker travel from opening stance (`◇`) to final position (`●`), and where were the top inflection points? | Turn-by-turn semantic trajectories and verbatim inflection dossiers |
-| **Diagnostic (Default)** | `--style diagnostic` | What are the live $\lambda_2$, $T_{\text{cert}}$, disagreement norm, cosine similarity matrix, and semantic synthesis? | Quick operational triage and streaming telemetry |
+| **Diagnostic** | `--style diagnostic` | What are the live $\lambda_2$, $T_{\text{cert}}$, disagreement norm, cosine similarity matrix, and semantic synthesis? | Quick operational triage and streaming telemetry |
+| **Telemetry (Default Alias)** | `--style telemetry` | Default CLI alias for the primary multi-panel spectral telemetry dashboard. | Default `klens run --plot` / `klens plot` workflow |
+| **Evolution** | `--style evolution` | Compact multi-round trajectory, centroid drift, and spectral evolution overview. | Lightweight longitudinal snapshots |
+| **Counterfactual Shortcut** | `--style shortcut` | Counterfactual centroid-blending simulation comparing observed disagreement against simulated blending after a trigger round. | Counterfactual what-if sensitivity checks |
 | **3D Concept Fields Video** | `--video <out.mp4>` | How do 2D shadows peel apart into 3D `PC3` strata across rounds from an optimal unoccluded camera angle? | Presentations, qualitative walkthroughs, executive briefings |
 | **Interactive Explorer** | `--html <out.html>` | Let me scrub rounds, click speakers to compare 3D positional shapes, orbit strata, and inspect verbatim claims. | Deep exploratory analysis in any browser (zero external dependencies) |
 
@@ -26,9 +29,9 @@ KLens provides **9 static dashboard styles**, a **choreographed 3D MP4 video ren
 
 Single-word concept labels on a 2D scatter plot fail to convey semantic extent, overlap, or out-of-plane separation. `--style fields` extracts $K$ macro-concept scalar fields directly in $d$-dimensional space and projects them onto the 3D principal subspace `(PC1 × PC2 × PC3)`:
 
-- **In-Plane Retention ($\eta_m$)**: Fraction of each concept field's prototype energy lying in the `PC1 × PC2` floor plane ($\eta_m = \|P_{12} c_m\|^2 / \|c_m\|^2$). Solid contours indicate in-plane fields; dashed contours indicate out-of-plane fields.
+- **In-Plane Fidelity ($\eta_m$)**: Projection norm of each unit concept-field prototype vector $f_m$ onto the `PC1 × PC2` floor plane ($\eta_m = \|P_{12} f_m\|_2$, with squared in-plane energy fraction $\eta_m^2 = \|P_{12} f_m\|_2^2$ satisfying $\eta_m^2 + \text{pc3\_fid}_m^2 + \text{res\_fid}_m^2 = 1$). Solid contours indicate in-plane fields; dashed contours indicate out-of-plane fields.
 - **Planar Distinction (`PC3` Elevation $z_m$)**: Separates concepts that overlap in 2D shadow onto distinct horizontal strata (`+PC3`, `z = 0`, `−PC3`).
-- **Exact $d$-Dim Overlap ($\Omega_{AB}$) & Angle ($\theta^\circ$)**: Computed directly in full $d$-dimensional embedding space (zero PCA distortion) so geometric closeness and orientation are mathematically exact.
+- **Co-Activation Overlap ($\Omega_{AB}$) & Turn-Activation Angle ($\theta^\circ$)**: Because term-cluster prototypes $f_A, f_B$ partition salient vocabulary disjointly ($f_A \cdot f_B = 0$), KLens computes $\Omega_{AB}$ as the cosine similarity of **above-52nd-percentile excess turn activations** across active speaker-round turns, and $\theta^\circ = \arccos\!\left(\text{PearsonCorr}(\text{act}_A, \text{act}_B)\right)$ from centered turn-activation profiles directly in full $d$-dimensional embedding space (zero PCA distortion).
 
 ### Fresh Run: 1992 Bush–Clinton–Perot Presidential Debate
 
@@ -40,10 +43,10 @@ klens run samples/debate_bush_clinton_perot_1992.json \
 ```
 
 **Fresh Telemetry Summary:**
-- **Center of Disagreement**: *Working Families vs. Washington Gridlock*
-- **Effective Reasoning Channels ($K^*$)**: `3.15 -> 3.71` (`7` speakers, `5` macro-concept fields)
-- **Terminal Stability**: $|\lambda_2| = 0.8837$, $T_{\text{cert}} = 25$ rounds, Orthogonal Dissenter: **Ross Perot** (`Lobbyists and Washington`, $\sin\theta = 1.00$)
-- **Planar Separation**: `JOBS / DEBT (z = -0.33)` drops cleanly below the `z = 0` floor plane while `ECONOMIC / PRESIDENT (z = +0.08)` and `AMERICAN / SPENDING (z = +0.04)` float above, separating overlapping 2D projections in Panel B (`PC1 × PC3` side-elevation).
+- **Center of Disagreement**: *Economic Growth vs. Washington Gridlock*
+- **Effective Reasoning Channels ($K^*$)**: `3.15 -> 5.58` (`7` speakers across `5` rounds)
+- **Terminal Stability**: $|\lambda_2| = 1.0258$ ($T_{\text{cert}} = 999$ rounds, walk-forward `conf = 0.41`), Orthogonal Dissenter: **Ross Perot** (`Lobbyists and Washington`, $\sin\theta = 1.00$, `#1` sub-dominant mode loading `0.209`)
+- **Planar Separation**: Distinct macro-concept fields separate onto `PC3` strata (`+PC3`, `z = 0`, `−PC3`) in Panel B (`PC1 × PC3` side-elevation) even when their 2D shadows overlap.
 
 ![3D Concept Fields — 1992 Bush-Clinton-Perot Debate](../assets/vis/bush_1992_fields.png)
 
@@ -57,8 +60,8 @@ klens run samples/scotus_trump_v_us_2024.json \
 
 **Fresh Telemetry Summary:**
 - **Center of Disagreement**: *Particular Case vs. Absolute Immunity*
-- **Effective Reasoning Channels ($K^*$)**: `2.84 -> 2.77` (`11` Justices & Advocates across `10` rounds)
-- **Spectral Arc**: Peaks at $|\lambda_2| = 0.9846$ ($T_{\text{cert}} = 193$ rounds in Round 5) before contracting to $|\lambda_2| = 0.8673$ ($T_{\text{cert}} = 22$ rounds), with persistent orthogonal signal on **Michael R. Dreeben** (`MAD Z = 2.66`, significant).
+- **Effective Reasoning Channels ($K^*$)**: `2.84 -> 3.99` (`11` Justices & Advocates across `10` rounds)
+- **Spectral Arc**: Peaks at $|\lambda_2| = 0.9671$ ($T_{\text{cert}} = 90$ rounds in Round 7) and settles at $|\lambda_2| = 0.9614$ ($T_{\text{cert}} = 77$ rounds, walk-forward `conf = 0.46`), isolating **John G. Roberts, Jr.** (`Unreconciled Dissent`, $\sin\theta = 0.97$) with **Neil Gorsuch** carrying the largest sub-dominant mode loading (`0.144`).
 
 ![3D Concept Fields — SCOTUS Trump v. United States (2024)](../assets/vis/scotus_trump_fields.png)
 
@@ -125,7 +128,7 @@ klens run samples/real_llm_negotiation_targeted_adv.json \
   --plot assets/vis/targeted_adv_ribbons.png
 ```
 
-In the targeted-adversary negotiation (`samples/real_llm_negotiation_targeted_adv.json`), `K*` contracts from `2.58 -> 1.59` as `Tourism`, `SportCo`, `Other cities`, and `Local Labour Union` converge onto the same twin-lobed silhouette (driving mean positional overlap upward), while the adversarial `Environmental League [ORTHO]` collapses into a single-stratum spear on `F1` (`ORTHOGONAL_PERSISTENCE` triggered for 7 consecutive rounds).
+In the targeted-adversary negotiation (`samples/real_llm_negotiation_targeted_adv.json`), `K*` contracts from `2.58 -> 1.91` as `Tourism`, `SportCo`, `Other cities`, and `Local Labour Union` converge onto the same coalition silhouette (driving mean positional overlap upward), while the adversarial `Environmental League [ORTHO]` separates cleanly (`MAD Z = 7.47` significant, `ORTHOGONAL_PERSISTENCE` triggered across Rounds 4–9, `#1` mode loading `0.310`).
 
 ![Stacked-Strata Positional Ribbons — 1992 Bush-Clinton-Perot Debate](../assets/vis/bush_1992_ribbons.png)
 
@@ -162,9 +165,9 @@ klens run samples/real_llm_negotiation_targeted_adv.json \
 ### Alluvial Faction-Flow (`--style flow`) & Deliberation Narrative (`--style narrative`)
 
 Fresh run on the 7-round **GPT-5 vs. Gemini-2.5-Pro Werewolf** game (`samples/real_llm_werewolf_gpt5_vs_gemini.json`):
-- **Effective Reasoning Channels ($K^*$)**: `1.85 -> 1.68`
-- **Center of Disagreement**: *Alice S vs. Flips Wolf*
-- **Spectral Contraction**: $|\lambda_2|$ drops from `0.9582` ($T_{\text{cert}} = 71$ rounds) to `0.2322` ($T_{\text{cert}} = 3$ rounds) in Round 4 as `Eve`, `Grace`, and `Liam` lock onto `Alice`'s inconsistent Seer claim (`60%` conclusion weight).
+- **Effective Reasoning Channels ($K^*$)**: `1.85 -> 2.38`
+- **Center of Disagreement**: *Alice S vs. Vote on Liam*
+- **Spectral Arc**: Opens contractive on the bias-free Round-2 quotient (`|λ2| = 0.0417`, `T_cert = 1`) and climbs to `|λ2| = 0.9664` (`T_cert = 88`, R5) and `0.9614` (`T_cert = 77`, R7, `conf = 0.44`) as villagers lock onto `Alice`'s inconsistent Seer claim while isolating both wolves (`Katia` and `Alice`) as Triad `Contrarian`s.
 
 ```bash
 klens run samples/real_llm_werewolf_gpt5_vs_gemini.json \

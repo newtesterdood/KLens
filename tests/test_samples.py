@@ -207,7 +207,7 @@ def test_sample_kennedy_nixon(capsys):
         [
             "Agents: 6",
             "Round  5",
-            "Orthogonal: Howard K. Smith",
+            "Howard K. Smith",
             "Social Security",
             "Effective Reasoning Channels (K*)",
         ],

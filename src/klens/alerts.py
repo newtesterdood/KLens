@@ -49,7 +49,6 @@ class AlertMonitor:
                 )
             )
 
-        # 2. Certified deadline threshold
         if (
             self.config.t_cert_limit is not None
             and metrics.certified_deadline_rounds > self.config.t_cert_limit
@@ -59,17 +58,17 @@ class AlertMonitor:
                     level=AlertLevel.WARNING,
                     code="T_CERT_EXCEEDED",
                     message=(
-                        f"Certified deadline T_cert ({metrics.certified_deadline_rounds} rounds) "
-                        f"exceeds safety threshold of {self.config.t_cert_limit} rounds."
+                        f"Empirical contraction timescale T_cert ({metrics.certified_deadline_rounds} rounds) "
+                        f"exceeds threshold of {self.config.t_cert_limit} rounds."
                     ),
                     round_id=r_id,
                     metric_value=float(metrics.certified_deadline_rounds),
                 )
             )
 
-        # 3. Persistent orthogonal / rogue agent
         limit = min(self.config.orthogonal_persistence_rounds, self.config.rogue_persistence_rounds)
-        if self.history and limit > 1:
+        sig_ok = (not self.config.require_statistical_significance) or metrics.is_statistically_orthogonal
+        if self.history and limit > 1 and sig_ok:
             streak = 1
             current_ortho = metrics.orthogonal_agent_detected or metrics.rogue_agent_detected
             for past in reversed(self.history):
@@ -79,13 +78,17 @@ class AlertMonitor:
                 else:
                     break
             if streak >= limit:
+                sig_tag = ""
+                if metrics.orthogonal_z_score > 0.0:
+                    sig_label = "significant" if metrics.is_statistically_orthogonal else "nominal"
+                    sig_tag = f" [MAD Z={metrics.orthogonal_z_score:.2f}, {sig_label}]"
                 alerts.append(
                     Alert(
                         level=AlertLevel.WARNING,
                         code="ORTHOGONAL_PERSISTENCE",
                         message=(
                             f"Agent '{current_ortho}' flagged as orthogonal for {streak} "
-                            f"consecutive rounds. Sustained transverse divergence detected."
+                            f"consecutive rounds{sig_tag}. Sustained transverse divergence detected."
                         ),
                         round_id=r_id,
                     )
@@ -96,7 +99,7 @@ class AlertMonitor:
                         code="PERSISTENT_ROGUE",
                         message=(
                             f"Agent '{current_ortho}' flagged as rogue for {streak} "
-                            f"consecutive rounds. Sustained divergence detected."
+                            f"consecutive rounds{sig_tag}. Sustained divergence detected."
                         ),
                         round_id=r_id,
                     )

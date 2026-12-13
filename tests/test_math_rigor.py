@@ -5,12 +5,15 @@ import pytest
 from klens.models import Faction, TranscriptTurn
 from klens.semantic import synthesize_deliberation_topics
 from klens.spectral import (
+    apply_silent_speaker_carry_forward,
     compute_effective_channels_k_star,
     compute_koopman_metrics,
     compute_multi_cluster_residuals,
     compute_nnls_subspace_orthogonality,
     compute_orthogonal_significance,
+    lift_state,
     predict_agent_trajectories,
+    sample_rff_weights,
     validate_koopman_walk_forward,
 )
 from klens.encoders import TfidfTextEncoder
@@ -420,3 +423,72 @@ def test_positional_envelopes_simplex_sharpness_and_overlap_axioms():
     assert ov[0, 1] == pytest.approx(0.0, abs=1e-3)
     assert ov[1, 3] == pytest.approx(1.0, abs=1e-3)
     assert ov[0, 2] == pytest.approx(1.0 / 3.0, abs=1e-2)
+
+
+def test_round2_pure_random_noise_no_deadlock_artifact():
+    l2s = []
+    t_certs = []
+    for trial in range(20):
+        rng = np.random.RandomState(5000 + trial)
+        X = np.abs(rng.randn(2, 6, 30))
+        X /= np.linalg.norm(X, axis=2, keepdims=True)
+        l2, t_cert, _, _ = compute_koopman_metrics(X)
+        l2s.append(l2)
+        t_certs.append(t_cert)
+
+    assert float(np.mean(l2s)) < 0.30
+    assert float(np.max(l2s)) < 0.50
+    assert float(np.median(t_certs)) <= 5.0
+
+
+def test_rff_non_degeneracy_and_rahimi_recht_scaling():
+    rng = np.random.RandomState(77)
+    X = np.abs(rng.randn(6, 7, 30))
+    X /= np.linalg.norm(X, axis=2, keepdims=True)
+    Delta = (X - X.mean(axis=1, keepdims=True)).reshape(6, -1)
+
+    W_f, b_f = sample_rff_weights(Delta, num_rff=100, seed=42)
+    phase_std = float(np.std(Delta @ W_f))
+    lifted = lift_state(Delta, W_f, b_f)
+    rff_block = lifted[:, 1 + Delta.shape[1] :]
+
+    cos_bf = np.cos(b_f)
+    cos_norm = float(np.linalg.norm(cos_bf))
+    cos_sims = [
+        abs(float(np.dot(row, cos_bf)) / (float(np.linalg.norm(row)) * cos_norm + 1e-12))
+        for row in rff_block
+    ]
+
+    assert phase_std > 0.25
+    assert float(np.mean(cos_sims)) < 0.50
+    assert float(np.mean(np.linalg.norm(rff_block, axis=1))) < 2.0
+    zero_lifted = lift_state(np.zeros((1, Delta.shape[1])), W_f, b_f)
+    assert np.allclose(zero_lifted[0, 1:], 0.0, atol=1e-12)
+
+
+def test_silent_speaker_carry_forward_and_pre_entry_masking():
+    Z_raw = np.array([
+        [[1.0, 0.0], [0.0, 1.0], [0.0, 0.0]],
+        [[1.0, 0.0], [0.0, 0.0], [0.0, 1.0]],
+        [[0.0, 0.0], [0.0, 1.0], [0.0, 1.0]],
+    ], dtype=float)
+    spoken_mask = np.array([
+        [True, True, False],
+        [True, False, True],
+        [False, True, True],
+    ], dtype=bool)
+
+    Z_cf, appeared_mask = apply_silent_speaker_carry_forward(Z_raw, spoken_mask=spoken_mask)
+    assert appeared_mask.tolist() == [
+        [True, True, False],
+        [True, True, True],
+        [True, True, True],
+    ]
+    assert np.allclose(Z_cf[1, 1], [0.0, 1.0])
+    assert np.allclose(Z_cf[2, 0], [1.0, 0.0])
+    assert np.allclose(Z_cf[0, 2], [0.0, 0.0])
+
+    l2, _, Delta, Z_mean = compute_koopman_metrics(Z_cf, active_mask=appeared_mask)
+    assert np.allclose(Z_mean[0], [0.5, 0.5])
+    assert np.allclose(Delta[0, 4:6], [0.0, 0.0])
+    assert 0.0 <= l2 <= 1.0
