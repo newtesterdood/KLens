@@ -28,6 +28,10 @@ class AlertConfig:
     rogue_persistence_rounds: int = 3
     orthogonal_persistence_rounds: int = 3
     require_statistical_significance: bool = False
+    conformal_deadline_limit: Optional[int] = None
+    alert_on_conformal_breach: bool = True
+    spurious_kappa_threshold: float = 500.0
+    spurious_lambda_2_threshold: float = 0.98
     enabled: bool = True
 
     def __post_init__(self):
@@ -35,6 +39,16 @@ class AlertConfig:
             self.rogue_persistence_rounds = self.orthogonal_persistence_rounds
         elif self.rogue_persistence_rounds != 3 and self.orthogonal_persistence_rounds == 3:
             self.orthogonal_persistence_rounds = self.rogue_persistence_rounds
+
+
+@dataclass
+class ConformalConfig:
+    enabled: bool = True
+    delta: float = 0.10
+    epsilon: float = 0.05
+    burn_in: int = 1
+    num_rff: int = 100
+    dictionary_sweep: tuple[int, ...] = (10, 25, 50, 100, 150, 200)
 
 
 @dataclass
@@ -134,6 +148,13 @@ class SpectralMetrics:
     agent_mode_loadings: dict[str, float] = field(default_factory=dict)
     agent_triad_roles: dict[str, str] = field(default_factory=dict)
     contrarian_agent_detected: Optional[str] = None
+    conformal_prefactor_q: Optional[float] = None
+    conformal_prefactor_q_exact: Optional[float] = None
+    conformal_deadline_rounds: Optional[int] = None
+    conformal_calibration_mode: str = ""
+    conformal_n_calibration: int = 0
+    eigenvector_condition_number: Optional[float] = None
+    spurious_mode_warning: bool = False
 
     def __post_init__(self):
         if self.orthogonal_agent_detected and not self.rogue_agent_detected:
@@ -145,8 +166,8 @@ class SpectralMetrics:
         elif self.predicted_next_rogue and not self.predicted_next_orthogonal:
             self.predicted_next_orthogonal = self.predicted_next_rogue
 
-    def to_csv_row(self) -> List[object]:
-        return [
+    def to_csv_row(self, include_conformal: bool = False) -> List[object]:
+        row: List[object] = [
             self.round_id,
             self.active_agents_count,
             round(self.lambda_2_magnitude, 4),
@@ -157,6 +178,22 @@ class SpectralMetrics:
             self.centroid_top_keywords,
             round(self.effective_channels_k_star, 4),
         ]
+        if include_conformal:
+            q_val = round(self.conformal_prefactor_q, 4) if self.conformal_prefactor_q is not None else ""
+            t_ck = self.conformal_deadline_rounds if self.conformal_deadline_rounds is not None else ""
+            kw_val = (
+                round(self.eigenvector_condition_number, 4)
+                if self.eigenvector_condition_number is not None
+                else ""
+            )
+            row.extend([
+                q_val,
+                t_ck,
+                self.conformal_calibration_mode,
+                kw_val,
+                self.spurious_mode_warning,
+            ])
+        return row
 
     def __getitem__(self, item: int) -> object:
         return self.to_csv_row()[item]

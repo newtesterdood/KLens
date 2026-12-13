@@ -1468,6 +1468,18 @@ def render_spectral_dashboard(
             title=title or "Multi-Mode Spectral Waterfall & Non-Normal Transient-Growth Seismograph",
             dpi=dpi,
         )
+    elif style == "conformal":
+        from klens.vis_conformal import render_conformal_koopman_dashboard
+
+        return render_conformal_koopman_dashboard(
+            source=source,
+            speakers=speakers,
+            rounds=rounds,
+            output_path=output_path,
+            show=show,
+            title=title or "Conformal Koopman Certification & Spectral Conditioning Audit",
+            dpi=dpi,
+        )
 
     # 'telemetry' style
     plt = _ensure_matplotlib(show=show)

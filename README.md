@@ -15,7 +15,7 @@ Recent foundational research has introduced rigorous mathematical frameworks to 
 
 > 📖 **Research Perspective (Working Draft)**: Read the cross-disciplinary whitepaper on this emerging area of study: [**[DRAFT] Spectral Telemetry and Operator-Theoretic Foundations for Multi-Agent Deliberation**](docs/RESEARCH_PERSPECTIVE.md).
 >
-> 🎨 **Visualization Guide & Fresh Benchmark Walkthroughs**: Explore all 16 `--style` CLI dashboard modes (`triad`, `leverage`, `basins`, `spectrum`, `rigor`, `fields`, `envelopes`, `footprints`, `ribbons`, `flow`, `narrative`, `paths`, `diagnostic`, plus `telemetry`, `evolution`, and counterfactual `shortcut`), the 3D MP4 tour renderer, and the 6-tab HTML5 explorer in [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md).
+> 🎨 **Visualization Guide & Fresh Benchmark Walkthroughs**: Explore all 17 `--style` CLI dashboard modes (`conformal`, `triad`, `leverage`, `basins`, `spectrum`, `rigor`, `fields`, `envelopes`, `footprints`, `ribbons`, `flow`, `narrative`, `paths`, `diagnostic`, plus `telemetry`, `evolution`, and counterfactual `shortcut`), the 3D MP4 tour renderer, and the 6-tab HTML5 explorer in [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md). See [**docs/CONFORMAL_KOOPMAN_UPGRADE_PLAN.md**](docs/CONFORMAL_KOOPMAN_UPGRADE_PLAN.md) for the Split Conformal Koopman roadmap (`arXiv:2610.28285`).
 >
 > 🏛️ **System Architecture Diagram**: Interactive editorial SVG/HTML blueprint in [**docs/klens_architecture.html**](docs/klens_architecture.html) ([SVG](assets/klens_architecture.svg) · [PNG](assets/klens_architecture.png)).
 
@@ -79,7 +79,9 @@ For low-level dynamical systems tracking, KLens plots the Koopman eigenvalues on
 
 ### 4. Triad, Leverage, Dynamical Basins, Multi-Mode Spectra, 3D Concept Fields & Positional Shapes
 
-Beyond basic eigenvalue telemetry, KLens ships **16 `--style` dashboards** spanning dynamical flow, counterfactual leverage, triad geometry, and 3D concept strata (see [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md) for full panel-by-panel walkthroughs and fresh benchmark runs):
+Beyond basic eigenvalue telemetry, KLens ships **17 `--style` dashboards** spanning conformal certification, dynamical flow, counterfactual leverage, triad geometry, and 3D concept strata (see [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md) for full panel-by-panel walkthroughs and fresh benchmark runs):
+
+* **Conformal Koopman Certification & Spectral Conditioning Audit (`--style conformal`)**: Calibrates the spectral envelope prefactor $q_{1-\delta}$ (`arXiv:2610.28285`, Eq. 4–7) against uncalibrated $C=1$ and conservative $\kappa(W)$ bounds, plots Corollary 1 simultaneous deadline curves $\widehat{T}_{\text{CK}}(\varepsilon)$ across $\varepsilon \in [10^{-1}, 10^{-4}]$, distinguishes exchangeable Split CP corpora from single-trace empirical sub-trajectories, and sweeps RFF dictionary width $D$ to guard against $\kappa(W)$-driven spurious near-unit eigenvalues (§IV-4).
 
 * **Geometric Triad Compass & Eigenmode Tug-of-War (`--style triad`)**: Semicircular polar compass plotting every speaker by dispute-axis angle $\theta_i$ and local residual $d_i^{\text{local}}$, paired with the exact primal sub-dominant eigenvector loading tug-of-war (`agent_mode_loadings`) and round-by-round triad role strip (`Consensus` / `Outlier` / `Contrarian` / `Orthogonal`).
 * **Spectral Leverage & Counterfactual Keystone Map (`--style leverage`)**: Exact leave-one-out counterfactual quadrants comparing Friction Leverage $\Delta|\lambda_2|^{(-i)}$ against Diversity Leverage $\Delta K^{*(-i)}$ (separating *Principled Holdouts*, *Consensus Bridges*, *Pure Friction*, and *Redundant Echoes*), paired with a directed Lead-Lag Vocabulary Transfer matrix $L_{ij}$.
@@ -95,6 +97,8 @@ Beyond basic eigenvalue telemetry, KLens ships **16 `--style` dashboards** spann
 ![Koopman Dynamical Phase-Portrait & Basin Streamlines — 1992 Debate](assets/vis/bush_1992_basins.png)
 
 ![Multi-Mode Spectral Waterfall & Transient Growth — SCOTUS Trump v. U.S.](assets/vis/scotus_trump_spectrum.png)
+
+![Conformal Koopman Certification & Conditioning Audit — SCOTUS Trump v. U.S.](assets/vis/scotus_trump_conformal.png)
 
 ![3D Concept Fields — 1992 Bush-Clinton-Perot Debate](assets/vis/bush_1992_fields.png)
 
@@ -428,6 +432,7 @@ klens plot samples/real_llm_werewolf_gpt5_vs_gemini.json --style triad --output 
 klens plot samples/debate_bush_clinton_perot_1992.json --style leverage --output out/bush_perot_leverage.png
 klens plot samples/debate_bush_clinton_perot_1992.json --style basins --output out/bush_perot_basins.png
 klens plot samples/scotus_trump_v_us_2024.json --style spectrum --output out/scotus_trump_spectrum.png
+klens plot samples/scotus_trump_v_us_2024.json --style conformal --output out/scotus_trump_conformal.png
 klens plot samples/debate_bush_clinton_perot_1992.json --video out/bush_perot_3d_fields.mp4
 
 # Or use the standalone Python file loader
@@ -477,6 +482,7 @@ from klens import (
     render_concept_fields_dashboard,
     render_concept_fields_video,
     render_koopman_basins_dashboard,
+    render_conformal_koopman_dashboard,
     render_multimode_spectrum_dashboard,
     render_positional_envelopes_dashboard,
     render_positional_footprints_dashboard,
@@ -486,14 +492,15 @@ from klens import (
     export_interactive_timeline_html,
 )
 
-# --- Option A: One-line transcript visualization (any of the 16 styles) ---
+# --- Option A: One-line transcript visualization (any of the 17 styles) ---
 processor, saved_path = plot_from_transcript_file(
     transcript_path="samples/debate_bush_clinton_perot_1992.json",
     output_path="out/bush_triad.png",
-    style="triad",  # triad | leverage | basins | spectrum | rigor | fields | envelopes | footprints | ribbons | paths | flow | narrative | diagnostic | telemetry | evolution | shortcut
+    style="triad",  # conformal | triad | leverage | basins | spectrum | rigor | fields | envelopes | footprints | ribbons | paths | flow | narrative | diagnostic | telemetry | evolution | shortcut
     show=False,
 )
 # Emit additional views from the same processed stream without re-embedding
+render_conformal_koopman_dashboard(processor, output_path="out/bush_conformal.png", show=False)
 render_spectral_leverage_dashboard(processor, output_path="out/bush_leverage.png", show=False)
 render_koopman_basins_dashboard(processor, output_path="out/bush_basins.png", show=False)
 render_multimode_spectrum_dashboard(processor, output_path="out/bush_spectrum.png", show=False)

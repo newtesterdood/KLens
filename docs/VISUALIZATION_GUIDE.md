@@ -1,6 +1,6 @@
 # KLens Visualization Guide & Fresh Benchmark Walkthroughs
 
-KLens provides **16 `--style` static dashboard modes** (13 primary analytical dashboards plus the default `telemetry` alias, compact `evolution`, and counterfactual `shortcut` views), a **choreographed 3D MP4 video renderer**, a **zero-dependency 6-tab HTML5 interactive explorer**, and an **editorial 4-layer System Architecture Diagram** ([`docs/klens_architecture.html`](klens_architecture.html) · [SVG](../assets/klens_architecture.svg) · [PNG](../assets/klens_architecture.png)). Every visualization reads directly from the exact $d$-dimensional semantic state tensor $Z \in \mathbb{R}^{T \times N \times d}$ and Koopman operator telemetry without altering the underlying spectral solver.
+KLens provides **17 `--style` static dashboard modes** (14 primary analytical dashboards plus the default `telemetry` alias, compact `evolution`, and counterfactual `shortcut` views), a **choreographed 3D MP4 video renderer**, a **zero-dependency 6-tab HTML5 interactive explorer**, and an **editorial 4-layer System Architecture Diagram** ([`docs/klens_architecture.html`](klens_architecture.html) · [SVG](../assets/klens_architecture.svg) · [PNG](../assets/klens_architecture.png)). Every visualization reads directly from the exact $d$-dimensional semantic state tensor $Z \in \mathbb{R}^{T \times N \times d}$ and Koopman operator telemetry without altering the underlying spectral solver.
 
 ![KLens 4-Layer System Architecture](../assets/klens_architecture.png)
 
@@ -14,6 +14,7 @@ KLens provides **16 `--style` static dashboard modes** (13 primary analytical da
 | **Spectral Leverage & Keystones** | `--style leverage` | Who is a Principled Holdout vs. Consensus Bridge vs. Redundant Echo, and who drives vocabulary adoption? | Actionable facilitator triage and leave-one-out counterfactual impact |
 | **Koopman Basin Streamlines** | `--style basins` | Where is the learned Koopman operator pulling the debate next (contractive sink vs. expansive saddle/repeller)? | Visual phase-portrait dynamics with transparent walk-forward confidence |
 | **Multi-Mode Spectral Waterfall** | `--style spectrum` | Is the debate monotonically decaying, stuck in an oscillatory ping-pong cycle, or experiencing non-normal transient growth? | Detecting hidden secondary deadlock modes ($\lambda_3..\lambda_5$) and overshoot |
+| **Conformal Koopman Certification** | `--style conformal` | How tight is the calibrated disagreement envelope $q_{1-\delta}\hat{\rho}^k$ vs. uncalibrated $C=1$ and conservative $\kappa(W)$, and is the RFF dictionary well-conditioned? | Finite-sample Split CP deadline curves $\widehat{T}_{\text{CK}}(\varepsilon)$ (Corollary 1) and §IV-4 spurious-mode audits (`arXiv:2610.28285`) |
 | **Spectral Rigor** | `--style rigor` | Is the Koopman operator predictive out-of-sample, and which pairs converged vs. polarized without PCA distortion? | Quantitative validation, peer review, adversarial negotiation audits |
 | **3D Concept Fields** | `--style fields` | Which macro-concepts exist, how closely do they overlap in $d$-space, and which concepts sit on distinct `PC3` strata? | Discovering semantic structure, non-overlapping planes, and concept relations |
 | **3D Positional Envelopes** | `--style envelopes` | How do focal coalitions and dissenters drape across multiple concept strata simultaneously? | Comparing coalition vs. dissenter multi-layer stances and volumetric overlap |
@@ -261,6 +262,26 @@ klens run samples/debate_bush_clinton_perot_1992_full.json --style spectrum --pl
 
 ![Multi-Mode Spectral Waterfall — 1992 Bush-Clinton-Perot Full Debate](../assets/vis/bush_1992_full_spectrum.png)
 
+### 6E. Conformal Koopman Certification & Spectral Conditioning Audit (`--style conformal`)
+
+Implements the finite-sample conformal Koopman framework of Dey & Marchetti (`arXiv:2610.28285`; full roadmap in [CONFORMAL_KOOPMAN_UPGRADE_PLAN.md](CONFORMAL_KOOPMAN_UPGRADE_PLAN.md)):
+
+- **Panel A (Disagreement Envelope)**: Compares observed normalized disagreement $d_k / d_0$ against the uncalibrated Koopman envelope ($C = 1$), the calibrated Conformal Koopman envelope ($q_{1-\delta}\hat{\rho}^k$), and the eigenvector condition-number bound ($\kappa(W)\hat{\rho}^k$).
+- **Panel B (Simultaneous Deadline Curve $\widehat{T}(\varepsilon)$ — Corollary 1)**: Evaluates $\widehat{T}_{\text{CK}}(\varepsilon) = \lceil \log(\varepsilon / q_{1-\delta}) / \log \hat{\rho} \rceil$ across $\varepsilon \in [10^{-1}, 10^{-4}]$ from a single calibration; when $|\hat{\lambda}_2| \ge 1.0$, explicitly refuses to certify a convergence deadline and displays a non-contractive sensitivity curve instead.
+- **Panel C (Nonconformity Score Distribution — Eq. 4–5)**: Plots trajectory nonconformity scores $s(\zeta) = \max_k d_k / (\hat{\rho}^k d_0)$, LOO agent perturbations, and conformal quantile cut $q_{1-\delta}$ with an explicit regime badge distinguishing *Exact Split CP* (exchangeable multi-trace corpus) from *Single-Trace Empirical* (rolling sub-trajectories, non-exchangeable).
+- **Panel D (Dictionary Conditioning & Spurious-Mode Guard — §IV-4)**: Sweeps RFF dictionary sizes $D \in \{10, 25, 50, 100, 150, 200\}$ to expose eigenvector condition-number spikes $\kappa(W(D))$ that signal spurious near-unit eigenvalues.
+
+```bash
+klens plot samples/scotus_trump_v_us_2024.json --style conformal --output assets/vis/scotus_trump_conformal.png
+klens plot samples/debate_bush_clinton_perot_1992.json --style conformal --output assets/vis/bush_1992_full_conformal.png
+```
+
+On *Trump v. United States* (`|\hat{\lambda}_2| = 0.9614`), uncalibrated $C=1$ (`T_K = 77` rounds) achieves `0%` empirical trace coverage, whereas conformal calibration ($q_{90\%} = 2.00$, `T_CK = 94` rounds) achieves `100%` trace coverage while remaining `1.44×` tighter than the $\kappa(W) = 9.89$ bound (`135` rounds). On the divergent 1992 Bush–Clinton–Perot excerpt (`|\hat{\lambda}_2| = 1.0258`), Panel B transparently flags the uncertified non-contractive regime.
+
+![Conformal Koopman Certification — SCOTUS Trump v. United States (2024)](../assets/vis/scotus_trump_conformal.png)
+
+![Conformal Koopman Certification — 1992 Bush-Clinton-Perot Debate](../assets/vis/bush_1992_full_conformal.png)
+
 ---
 
 ## 7. Choreographed 3D Concept Fields Video (`--video`)
@@ -311,6 +332,7 @@ from klens import (
     plot_from_transcript_file,
     render_concept_fields_dashboard,
     render_concept_fields_video,
+    render_conformal_koopman_dashboard,
     render_koopman_basins_dashboard,
     render_multimode_spectrum_dashboard,
     render_positional_envelopes_dashboard,
@@ -321,7 +343,7 @@ from klens import (
     export_interactive_timeline_html,
 )
 
-# 1. One-line render with any of the 16 styles
+# 1. One-line render with any of the 17 styles
 processor, out_png = plot_from_transcript_file(
     transcript_path="samples/debate_bush_clinton_perot_1992.json",
     output_path="out/bush_triad.png",
@@ -330,6 +352,7 @@ processor, out_png = plot_from_transcript_file(
 )
 
 # 2. Reuse the same processed stream to emit additional views without re-embedding
+render_conformal_koopman_dashboard(processor, output_path="out/bush_conformal.png", show=False)
 render_spectral_leverage_dashboard(processor, output_path="out/bush_leverage.png", show=False)
 render_koopman_basins_dashboard(processor, output_path="out/bush_basins.png", show=False)
 render_multimode_spectrum_dashboard(processor, output_path="out/bush_spectrum.png", show=False)

@@ -7,8 +7,8 @@ import sys
 from typing import List, Optional
 
 from klens import __version__
-from klens.models import AlertConfig, HierarchicalConfig, SpectralMetrics
-from klens.stream import LiveTranscriptStreamProcessor
+from klens.models import AlertConfig, ConformalConfig, HierarchicalConfig, SpectralMetrics
+from klens.stream import LiveTranscriptStreamProcessor, load_calibration_traces_from_dir
 
 SAMPLE_DEBATE_TURNS = [
     # Round 1
@@ -56,16 +56,34 @@ def format_semantic_synthesis_summary(m: SpectralMetrics) -> str:
         else "n/a (<3 rounds)"
     )
     ortho_sig = "significant" if m.is_statistically_orthogonal else "nominal"
+    conformal_line = None
+    if m.conformal_prefactor_q is not None:
+        t_ck_str = (
+            f"{m.conformal_deadline_rounds}r"
+            if m.conformal_deadline_rounds is not None
+            else "Uncertified (|λ2|>=1)"
+        )
+        kw_str = f"{m.eigenvector_condition_number:.2f}" if m.eigenvector_condition_number is not None else "n/a"
+        guard_str = "WARNING" if m.spurious_mode_warning else "STABLE"
+        conformal_line = (
+            f"• Conformal Certification (arXiv:2610.28285): T_CK(0.05)={t_ck_str} "
+            f"(q={m.conformal_prefactor_q:.2f}, mode={m.conformal_calibration_mode}, n={m.conformal_n_calibration}) "
+            f"| κ(W)={kw_str} [{guard_str}]"
+        )
     lines = [
         "\n=== Deliberation Semantic Synthesis ===",
         f"• Effective Reasoning Channels (K*): {synth.initial_k_star:.2f} -> {synth.effective_channels_k_star:.2f} ({synth.total_channels_identified} channels identified)",
         f"• Operator Validation: Walk-Forward {wf_str} | Orthogonal MAD Z={m.orthogonal_z_score:.2f} ({ortho_sig})",
+    ]
+    if conformal_line:
+        lines.append(conformal_line)
+    lines.extend([
         f"• Center of Disagreement: {synth.center_of_disagreement}",
         f"  \"{synth.center_of_disagreement_statement}\"",
         f"• Consensus Centroid Concept: {synth.centroid_concept}",
         f"  \"{synth.centroid_statement}\"",
         "\n--- Faction Topics & Positions ---",
-    ]
+    ])
     for f in synth.factions:
         pct = max(0.0, f.consensus_weight * 100)
         lines.append(
@@ -167,10 +185,22 @@ def run_file(
     plot_style: str = "telemetry",
     html_path: Optional[str] = None,
     video_path: Optional[str] = None,
+    calibration_dir: Optional[str] = None,
+    include_conformal_csv: bool = False,
 ) -> int:
     if not os.path.exists(transcript_file):
         print(f"Error: file not found: {transcript_file}", file=sys.stderr)
         return 1
+
+    calibration_traces = None
+    if calibration_dir:
+        if not os.path.isdir(calibration_dir):
+            print(f"Error: calibration directory not found: {calibration_dir}", file=sys.stderr)
+            return 1
+        calibration_traces = load_calibration_traces_from_dir(
+            calibration_dir,
+            exclude_path=transcript_file,
+        )
 
     alert_cfg = AlertConfig(t_cert_limit=t_cert_limit)
     hier_cfg = HierarchicalConfig(
@@ -182,6 +212,9 @@ def run_file(
         csv_log_path=output_csv,
         alert_config=alert_cfg,
         hierarchical_config=hier_cfg,
+        conformal_config=ConformalConfig(),
+        calibration_traces=calibration_traces,
+        include_conformal_csv=include_conformal_csv,
     )
 
     processor.add_alert_callback(
@@ -370,9 +403,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     run_parser.add_argument(
         "--style",
-        choices=["telemetry", "diagnostic", "evolution", "shortcut", "paths", "flow", "narrative", "rigor", "fields", "envelopes", "footprints", "ribbons", "triad", "leverage", "basins", "spectrum"],
+        choices=["telemetry", "diagnostic", "evolution", "shortcut", "paths", "flow", "narrative", "rigor", "fields", "envelopes", "footprints", "ribbons", "triad", "leverage", "basins", "spectrum", "conformal"],
         default="telemetry",
-        help="Plot style: telemetry, diagnostic, evolution, shortcut, paths, flow, narrative, rigor, fields, envelopes, footprints, ribbons, triad, leverage, basins, or spectrum (default: telemetry)",
+        help="Plot style: telemetry, diagnostic, evolution, shortcut, paths, flow, narrative, rigor, fields, envelopes, footprints, ribbons, triad, leverage, basins, spectrum, or conformal (default: telemetry)",
     )
     run_parser.add_argument(
         "--html",
@@ -387,6 +420,17 @@ def main(argv: Optional[List[str]] = None) -> int:
         const="",
         default=None,
         help="Record 3D Concept Fields & Planar Distinction MP4 tour (default: out/<basename>_3d_fields.mp4)",
+    )
+    run_parser.add_argument(
+        "--calibration-dir",
+        default=None,
+        help="Optional directory of calibration .json/.jsonl transcripts for exact Split CP (arXiv:2610.28285)",
+    )
+    run_parser.add_argument(
+        "--conformal-csv",
+        action="store_true",
+        default=False,
+        help="Append conformal certification columns (q, T_CK, mode, kappa_W, spurious_warning) to CSV log",
     )
     run_parser.add_argument(
         "--show",
@@ -405,9 +449,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     plot_parser.add_argument(
         "--style",
-        choices=["telemetry", "diagnostic", "evolution", "shortcut", "paths", "flow", "narrative", "rigor", "fields", "envelopes", "footprints", "ribbons", "triad", "leverage", "basins", "spectrum"],
+        choices=["telemetry", "diagnostic", "evolution", "shortcut", "paths", "flow", "narrative", "rigor", "fields", "envelopes", "footprints", "ribbons", "triad", "leverage", "basins", "spectrum", "conformal"],
         default="telemetry",
-        help="Plot style: telemetry, diagnostic, evolution, shortcut, paths, flow, narrative, rigor, fields, envelopes, footprints, ribbons, triad, leverage, basins, or spectrum (default: telemetry)",
+        help="Plot style: telemetry, diagnostic, evolution, shortcut, paths, flow, narrative, rigor, fields, envelopes, footprints, ribbons, triad, leverage, basins, spectrum, or conformal (default: telemetry)",
     )
     plot_parser.add_argument(
         "--html",
@@ -453,6 +497,17 @@ def main(argv: Optional[List[str]] = None) -> int:
         help="Max faction centroids when hierarchical mode is enabled (default: 8)",
     )
     plot_parser.add_argument(
+        "--calibration-dir",
+        default=None,
+        help="Optional directory of calibration .json/.jsonl transcripts for exact Split CP (arXiv:2610.28285)",
+    )
+    plot_parser.add_argument(
+        "--conformal-csv",
+        action="store_true",
+        default=False,
+        help="Append conformal certification columns when exporting CSV log",
+    )
+    plot_parser.add_argument(
         "--solver",
         choices=["auto", "primal", "dual"],
         default="auto",
@@ -484,6 +539,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             plot_style=args.style,
             html_path=args.html,
             video_path=args.video,
+            calibration_dir=args.calibration_dir,
+            include_conformal_csv=args.conformal_csv,
         )
     elif args.command == "plot":
         temp_csv = args.csv or os.path.join("out", f"_tmp_{os.path.basename(args.transcript)}.csv")
@@ -516,6 +573,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 suffix = "_basins.png"
             elif args.style == "spectrum":
                 suffix = "_spectrum.png"
+            elif args.style == "conformal":
+                suffix = "_conformal.png"
             else:
                 suffix = "_telemetry.png"
             plot_target = os.path.join("out", f"{base}{suffix}")
@@ -531,6 +590,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             plot_style=args.style,
             html_path=args.html,
             video_path=args.video,
+            calibration_dir=args.calibration_dir,
+            include_conformal_csv=args.conformal_csv,
         )
         if args.csv is None and os.path.exists(temp_csv):
             try:

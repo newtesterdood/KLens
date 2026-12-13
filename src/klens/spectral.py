@@ -933,3 +933,400 @@ def validate_koopman_walk_forward(
     mean_err = float(np.mean(errors))
     confidence = float(math.exp(-mean_err))
     return round(mean_err, 4), round(confidence, 4)
+
+
+def compute_conformal_quantile(scores: Sequence[float], delta: float = 0.10) -> float:
+    if not (0.0 < delta < 1.0):
+        raise ValueError(f"delta must lie in (0, 1), got {delta}")
+    clean = sorted(float(s) for s in scores if math.isfinite(float(s)) and float(s) >= 0.0)
+    n = len(clean)
+    if n == 0:
+        return math.inf
+    rank = int(math.ceil((1.0 - delta) * (n + 1)))
+    if rank > n:
+        return math.inf
+    return float(clean[max(0, rank - 1)])
+
+
+def _solve_deflated_operator_conditioning(
+    Delta: np.ndarray,
+    num_rff: int = 100,
+    ridge_rho: float = 1e-6,
+    unit_filter: float = 0.985,
+    seed: int = 42,
+) -> Tuple[float, float, int]:
+    T = Delta.shape[0]
+    if T < 2:
+        return 0.99, 1.0, 0
+
+    max_delta_norm = float(np.max(np.linalg.norm(Delta, axis=1)))
+    if max_delta_norm <= 1e-12:
+        return 0.0, 1.0, 1
+    max_step_diff = float(np.max(np.linalg.norm(np.diff(Delta, axis=0), axis=1)))
+    if max_step_diff <= 1e-12:
+        return 1.0, 1.0, 1
+
+    if T == 2:
+        d0, d1 = Delta[0], Delta[1]
+        n0_sq = float(np.dot(d0, d0))
+        if n0_sq <= 1e-12:
+            ev_val = 1.0 if float(np.dot(d1, d1)) > 1e-12 else 0.0
+        else:
+            ev_val = abs(float(np.dot(d1, d0)) / (n0_sq + ridge_rho))
+        return float(ev_val), 1.0, 1
+
+    W_f, b_f = sample_rff_weights(Delta, num_rff=num_rff, seed=seed)
+    Psi = lift_state(Delta[:-1, :], W_f, b_f)
+    Psi_plus = lift_state(Delta[1:, :], W_f, b_f)
+
+    U, s, Vt = np.linalg.svd(Psi, full_matrices=False)
+    if s.size == 0 or float(s[0]) <= 1e-12:
+        return 0.0, 1.0, 0
+
+    keep = s > max(1e-12, 1e-12 * float(s[0]))
+    U_k = U[:, keep]
+    s_k = s[keep]
+    V_k = Vt[keep, :].T
+
+    scale = s_k / (s_k ** 2 + ridge_rho)
+    K_ortho = (scale[:, None] * (U_k.T @ Psi_plus)) @ V_k
+
+    eigs, vecs = np.linalg.eig(K_ortho)
+    tol = max(1e-6, 1.0 - unit_filter)
+    dist_one = np.abs(eigs - 1.0)
+    closest_idx = int(np.argmin(dist_one))
+
+    if len(eigs) > 1 and float(dist_one[closest_idx]) <= tol:
+        v_bias = vecs[:, closest_idx]
+        if abs(eigs[closest_idx].imag) <= 1e-10:
+            lead = int(np.argmax(np.abs(v_bias)))
+            if abs(v_bias[lead]) > 1e-12:
+                v_bias = v_bias * np.exp(-1j * np.angle(v_bias[lead]))
+            v_bias = np.real(v_bias)
+        v_norm = float(np.linalg.norm(v_bias))
+        if v_norm > 1e-12:
+            v_bias = v_bias / v_norm
+            U_def, _, _ = np.linalg.svd(v_bias[:, None], full_matrices=True)
+            Q_perp = U_def[:, 1:]
+            K_sub = Q_perp.conj().T @ K_ortho @ Q_perp
+            sub_eigs, sub_vecs = np.linalg.eig(K_sub)
+        else:
+            sub_eigs = np.delete(eigs, closest_idx)
+            sub_vecs = np.delete(vecs, closest_idx, axis=1)
+    else:
+        sub_eigs = eigs
+        sub_vecs = vecs
+
+    if sub_eigs.size == 0:
+        return 0.0, 1.0, 0
+
+    abs_l2 = float(np.max(np.abs(sub_eigs)))
+    eff_rank = int(sub_vecs.shape[1])
+
+    col_norms = np.linalg.norm(sub_vecs, axis=0, keepdims=True)
+    col_norms = np.where(col_norms > 1e-12, col_norms, 1.0)
+    W_norm = sub_vecs / col_norms
+    svals = np.linalg.svd(W_norm, compute_uv=False)
+    if svals.size == 0 or float(svals[0]) <= 1e-12:
+        kappa_w = 1.0
+    else:
+        kappa_w = float(svals[0] / max(float(svals[-1]), 1e-12))
+
+    return abs_l2, kappa_w, eff_rank
+
+
+def _conformal_deadline_for_constant(
+    prefactor: float,
+    rho_hat: float,
+    epsilon: float,
+    burn_in: int = 1,
+    cap: int = 999,
+) -> Optional[int]:
+    if not (0.0 < rho_hat < 1.0 - 1e-6):
+        return None
+    if not math.isfinite(prefactor) or prefactor <= 0.0 or epsilon <= 0.0:
+        return None
+    if prefactor <= epsilon:
+        return int(burn_in)
+    raw = math.log(epsilon / prefactor) / math.log(rho_hat)
+    if not math.isfinite(raw):
+        return None
+    return min(cap, max(int(burn_in), int(math.ceil(raw))))
+
+
+def _trajectory_nonconformity_score(
+    disagreement_norms: np.ndarray,
+    rho_hat: float,
+    burn_in: int = 1,
+) -> Optional[float]:
+    arr = np.asarray(disagreement_norms, dtype=float)
+    if arr.size < 2 or rho_hat <= 1e-12:
+        return None
+    d0 = float(arr[0])
+    if d0 <= 1e-12:
+        return None
+    k0 = min(max(1, int(burn_in)), arr.size - 1)
+    ks = np.arange(k0, arr.size, dtype=float)
+    denom = (rho_hat ** ks) * d0
+    valid = denom > 1e-15
+    if not np.any(valid):
+        return None
+    ratios = arr[k0:][valid] / denom[valid]
+    return float(np.max(ratios))
+
+
+def compute_conformal_koopman_certificate(
+    Z: np.ndarray,
+    calibration_traces: Optional[Sequence[np.ndarray]] = None,
+    delta: float = 0.10,
+    secondary_delta: float = 0.05,
+    epsilons: Sequence[float] = (1e-1, 5e-2, 2e-2, 1e-2, 5e-3, 1e-3, 1e-4),
+    burn_in: int = 1,
+    num_rff: int = 100,
+    ridge_rho: float = 1e-6,
+    unit_filter: float = 0.985,
+    seed: int = 42,
+    dictionary_sweep: Sequence[int] = (10, 25, 50, 100, 150, 200),
+    active_mask: Optional[np.ndarray] = None,
+    rho_override: Optional[float] = None,
+) -> dict[str, object]:
+    Z_arr = np.asarray(Z, dtype=float)
+    if Z_arr.ndim != 3:
+        raise ValueError(f"Expected 3D state array (T, N, d), got shape {Z_arr.shape}")
+    T, N, d = Z_arr.shape
+    if T < 2 or N < 2:
+        raise ValueError(f"Insufficient dimensions for conformal certification: T={T}, N={N}")
+
+    if active_mask is None:
+        Z_cf, appeared_mask = apply_silent_speaker_carry_forward(Z_arr)
+    else:
+        Z_cf = Z_arr
+        appeared_mask = np.asarray(active_mask, dtype=bool)
+
+    Delta, _ = _compute_centered_delta(Z_cf, active_mask=appeared_mask)
+    disagreement_norms = np.linalg.norm(Delta, axis=1)
+
+    nonzero_idx = np.where(disagreement_norms > 1e-12)[0]
+    anchor_idx = int(nonzero_idx[0]) if nonzero_idx.size > 0 else 0
+    d0 = float(disagreement_norms[anchor_idx]) if disagreement_norms.size > 0 else 0.0
+    if d0 > 1e-12:
+        normalized_disagreement = disagreement_norms / d0
+    else:
+        normalized_disagreement = np.zeros_like(disagreement_norms)
+
+    if rho_override is not None:
+        rho_hat = float(rho_override)
+        _, kappa_w, eff_rank = _solve_deflated_operator_conditioning(
+            Delta, num_rff=num_rff, ridge_rho=ridge_rho, unit_filter=unit_filter, seed=seed
+        )
+    else:
+        rho_hat, kappa_w, eff_rank = _solve_deflated_operator_conditioning(
+            Delta, num_rff=num_rff, ridge_rho=ridge_rho, unit_filter=unit_filter, seed=seed
+        )
+
+    is_contractive = bool(0.0 < rho_hat < 1.0 - 1e-6)
+    eval_rho = rho_hat if rho_hat > 1e-12 else 1.0
+
+    sweep_entries: List[dict[str, object]] = []
+    sweep_dims = sorted({int(m) for m in dictionary_sweep if int(m) > 0} | {int(num_rff)})
+    for m_dim in sweep_dims:
+        l2_m, kw_m, rk_m = _solve_deflated_operator_conditioning(
+            Delta, num_rff=m_dim, ridge_rho=ridge_rho, unit_filter=unit_filter, seed=seed
+        )
+        sweep_entries.append({
+            "num_rff": int(m_dim),
+            "lambda_2": float(l2_m),
+            "kappa_w": float(kw_m),
+            "effective_rank": int(rk_m),
+            "spurious_warning": False,
+        })
+
+    baseline_kw = float(sweep_entries[0]["kappa_w"]) if sweep_entries else 1.0
+    baseline_l2 = float(sweep_entries[0]["lambda_2"]) if sweep_entries else rho_hat
+    for entry in sweep_entries:
+        kw_m = float(entry["kappa_w"])
+        l2_m = float(entry["lambda_2"])
+        jump_flag = kw_m > max(500.0, 5.0 * max(1.0, baseline_kw))
+        near_unit_flag = kw_m > 100.0 and l2_m > 0.98 and (l2_m > baseline_l2 + 0.02)
+        entry["spurious_warning"] = bool(jump_flag or near_unit_flag)
+
+    spurious_warning_any = any(bool(e["spurious_warning"]) for e in sweep_entries)
+    nominal_entry = next((e for e in sweep_entries if int(e["num_rff"]) == int(num_rff)), None)
+    spurious_warning_nominal = bool(nominal_entry["spurious_warning"]) if nominal_entry else False
+
+    calibration_scores: List[float] = []
+    calibration_labels: List[str] = []
+    loo_scores: List[float] = []
+
+    if calibration_traces is not None and len(calibration_traces) > 0:
+        calibration_mode = "split_cp"
+        exchangeable = True
+        for idx, tr in enumerate(calibration_traces):
+            tr_arr = np.asarray(tr, dtype=float)
+            if tr_arr.ndim != 3 or tr_arr.shape[0] < 2 or tr_arr.shape[1] < 2:
+                continue
+            tr_cf, tr_mask = apply_silent_speaker_carry_forward(tr_arr)
+            tr_delta, _ = _compute_centered_delta(tr_cf, active_mask=tr_mask)
+            tr_norms = np.linalg.norm(tr_delta, axis=1)
+            nz = np.where(tr_norms > 1e-12)[0]
+            if nz.size == 0:
+                continue
+            sc = _trajectory_nonconformity_score(tr_norms[int(nz[0]):], eval_rho, burn_in=burn_in)
+            if sc is not None and math.isfinite(sc):
+                calibration_scores.append(sc)
+                calibration_labels.append(f"Trace #{idx + 1}")
+    else:
+        calibration_mode = "rolling_empirical"
+        exchangeable = False
+        for t0 in range(anchor_idx, T - 1):
+            sc = _trajectory_nonconformity_score(disagreement_norms[t0:], eval_rho, burn_in=burn_in)
+            if sc is not None and math.isfinite(sc):
+                calibration_scores.append(sc)
+                calibration_labels.append(f"Sub-traj R{t0 + 1}..R{T}")
+        if N >= 3:
+            for drop_i in range(N):
+                keep_idx = [j for j in range(N) if j != drop_i]
+                Z_loo = Z_cf[:, keep_idx, :]
+                m_loo = appeared_mask[:, keep_idx]
+                d_loo, _ = _compute_centered_delta(Z_loo, active_mask=m_loo)
+                norms_loo = np.linalg.norm(d_loo, axis=1)
+                sc_loo = _trajectory_nonconformity_score(norms_loo[anchor_idx:], eval_rho, burn_in=burn_in)
+                if sc_loo is not None and math.isfinite(sc_loo):
+                    loo_scores.append(sc_loo)
+
+    n_cal = len(calibration_scores)
+    q_primary_exact = compute_conformal_quantile(calibration_scores, delta=delta)
+    q_secondary_exact = compute_conformal_quantile(calibration_scores, delta=secondary_delta)
+
+    if math.isfinite(q_primary_exact):
+        q_primary_plot = q_primary_exact
+        q_primary_is_empirical_max = False
+    elif calibration_scores:
+        q_primary_plot = float(max(calibration_scores))
+        q_primary_is_empirical_max = True
+    else:
+        q_primary_plot = 1.0
+        q_primary_is_empirical_max = True
+
+    if math.isfinite(q_secondary_exact):
+        q_secondary_plot = q_secondary_exact
+        q_secondary_is_empirical_max = False
+    elif calibration_scores:
+        q_secondary_plot = float(max(calibration_scores))
+        q_secondary_is_empirical_max = True
+    else:
+        q_secondary_plot = 1.0
+        q_secondary_is_empirical_max = True
+
+    q_median = float(np.median(calibration_scores)) if calibration_scores else 1.0
+
+    steps = np.arange(T - anchor_idx, dtype=float)
+    uncal_envelope = eval_rho ** steps
+    conformal_envelope = q_primary_plot * uncal_envelope
+    median_envelope = q_median * uncal_envelope
+    kappa_envelope = kappa_w * uncal_envelope
+
+    obs_tail = normalized_disagreement[anchor_idx:]
+    k0_eval = min(max(1, int(burn_in)), max(1, obs_tail.size - 1))
+    if obs_tail.size > k0_eval:
+        tail_obs = obs_tail[k0_eval:]
+        cov_uncal = float(np.mean(tail_obs <= uncal_envelope[k0_eval:] + 1e-12))
+        cov_conf = float(np.mean(tail_obs <= conformal_envelope[k0_eval:] + 1e-12))
+        cov_kappa = float(np.mean(tail_obs <= kappa_envelope[k0_eval:] + 1e-12))
+        trace_score = _trajectory_nonconformity_score(disagreement_norms[anchor_idx:], eval_rho, burn_in=burn_in)
+    else:
+        cov_uncal = 1.0
+        cov_conf = 1.0
+        cov_kappa = 1.0
+        trace_score = 1.0
+
+    eps_list = sorted({float(e) for e in epsilons if 0.0 < float(e) < 1.0}, reverse=True)
+    deadline_curves: List[dict[str, object]] = []
+    for eps in eps_list:
+        t_uncal = _conformal_deadline_for_constant(1.0, rho_hat, eps, burn_in=burn_in)
+        t_ck_exact = _conformal_deadline_for_constant(q_primary_exact, rho_hat, eps, burn_in=burn_in)
+        t_ck_plot = _conformal_deadline_for_constant(q_primary_plot, rho_hat, eps, burn_in=burn_in)
+        t_ck_sec = _conformal_deadline_for_constant(q_secondary_plot, rho_hat, eps, burn_in=burn_in)
+        t_kappa = _conformal_deadline_for_constant(kappa_w, rho_hat, eps, burn_in=burn_in)
+        deadline_curves.append({
+            "epsilon": eps,
+            "t_uncalibrated": t_uncal,
+            "t_conformal_exact": t_ck_exact,
+            "t_conformal_plot": t_ck_plot,
+            "t_conformal_secondary": t_ck_sec,
+            "t_kappa_bound": t_kappa,
+        })
+
+    return {
+        "calibration_mode": calibration_mode,
+        "exchangeable": exchangeable,
+        "delta": float(delta),
+        "secondary_delta": float(secondary_delta),
+        "target_coverage": float(1.0 - delta),
+        "burn_in": int(burn_in),
+        "anchor_index": int(anchor_idx),
+        "rho_hat": float(rho_hat),
+        "is_contractive": is_contractive,
+        "kappa_w": float(kappa_w),
+        "effective_rank": int(eff_rank),
+        "num_rff": int(num_rff),
+        "disagreement_norms": [float(v) for v in disagreement_norms],
+        "normalized_disagreement": [float(v) for v in normalized_disagreement],
+        "trace_nonconformity_score": float(trace_score) if trace_score is not None else None,
+        "calibration_scores": [float(v) for v in calibration_scores],
+        "calibration_labels": calibration_labels,
+        "loo_scores": [float(v) for v in loo_scores],
+        "n_calibration": int(n_cal),
+        "q_primary_exact": float(q_primary_exact),
+        "q_secondary_exact": float(q_secondary_exact),
+        "q_primary_plot": float(q_primary_plot),
+        "q_secondary_plot": float(q_secondary_plot),
+        "q_primary_is_empirical_max": bool(q_primary_is_empirical_max),
+        "q_secondary_is_empirical_max": bool(q_secondary_is_empirical_max),
+        "q_median": float(q_median),
+        "envelope_steps": [int(k) for k in steps],
+        "uncalibrated_envelope": [float(v) for v in uncal_envelope],
+        "conformal_envelope": [float(v) for v in conformal_envelope],
+        "median_envelope": [float(v) for v in median_envelope],
+        "kappa_envelope": [float(v) for v in kappa_envelope],
+        "empirical_coverage_uncalibrated": float(cov_uncal),
+        "empirical_coverage_conformal": float(cov_conf),
+        "empirical_coverage_kappa": float(cov_kappa),
+        "deadline_curves": deadline_curves,
+        "dictionary_sweep": sweep_entries,
+        "spurious_warning_nominal": spurious_warning_nominal,
+        "spurious_warning_any": spurious_warning_any,
+    }
+
+
+def compute_conformal_decision_margin(
+    nominal_phi: float,
+    grad_norm: float,
+    calibration_true_phi: Sequence[float],
+    calibration_pred_phi: Sequence[float],
+    calibration_grad_norms: Sequence[float],
+    delta: float = 0.10,
+) -> dict[str, object]:
+    denom_nom = max(float(grad_norm), 1e-12)
+    nominal_margin = abs(float(nominal_phi)) / denom_nom
+
+    scores: List[float] = []
+    for y_true, y_pred, g_n in zip(calibration_true_phi, calibration_pred_phi, calibration_grad_norms):
+        g_safe = max(float(g_n), 1e-12)
+        scores.append(abs(float(y_true) - float(y_pred)) / g_safe)
+
+    q_dec = compute_conformal_quantile(scores, delta=delta)
+    if math.isfinite(q_dec):
+        certified_margin = max(nominal_margin - q_dec, 0.0)
+    else:
+        certified_margin = 0.0
+
+    return {
+        "nominal_margin": float(nominal_margin),
+        "q_decision": float(q_dec),
+        "certified_margin": float(certified_margin),
+        "delta": float(delta),
+        "n_calibration": len(scores),
+        "scores": scores,
+    }
+

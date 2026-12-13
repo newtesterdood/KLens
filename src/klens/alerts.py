@@ -66,6 +66,57 @@ class AlertMonitor:
                 )
             )
 
+        ck_limit = (
+            self.config.conformal_deadline_limit
+            if self.config.conformal_deadline_limit is not None
+            else self.config.t_cert_limit
+        )
+        if (
+            self.config.alert_on_conformal_breach
+            and ck_limit is not None
+            and metrics.conformal_deadline_rounds is not None
+            and metrics.conformal_deadline_rounds > ck_limit
+        ):
+            mode_tag = metrics.conformal_calibration_mode or "empirical"
+            q_tag = f"q={metrics.conformal_prefactor_q:.2f}, " if metrics.conformal_prefactor_q is not None else ""
+            uncal_note = (
+                f" (uncalibrated T_cert={metrics.certified_deadline_rounds}r was within limit)"
+                if metrics.certified_deadline_rounds <= ck_limit
+                else ""
+            )
+            alerts.append(
+                Alert(
+                    level=AlertLevel.WARNING,
+                    code="CONFORMAL_DEADLINE_BREACH",
+                    message=(
+                        f"Conformal Koopman deadline T_CK ({metrics.conformal_deadline_rounds} rounds; "
+                        f"{q_tag}mode={mode_tag}) exceeds threshold of {ck_limit} rounds{uncal_note}."
+                    ),
+                    round_id=r_id,
+                    metric_value=float(metrics.conformal_deadline_rounds),
+                )
+            )
+
+        kw = metrics.eigenvector_condition_number
+        if metrics.spurious_mode_warning or (
+            kw is not None
+            and kw >= self.config.spurious_kappa_threshold
+            and metrics.lambda_2_magnitude >= self.config.spurious_lambda_2_threshold
+        ):
+            kw_str = f"{kw:.1f}" if kw is not None else "n/a"
+            alerts.append(
+                Alert(
+                    level=AlertLevel.WARNING,
+                    code="SPURIOUS_EIGENVALUE_WARNING",
+                    message=(
+                        f"Ill-conditioned Koopman eigenbasis (kappa(W)={kw_str}, |lambda_2|={metrics.lambda_2_magnitude:.4f}). "
+                        f"Potential dictionary-induced spurious near-unit eigenvalue (arXiv:2610.28285 §IV-4)."
+                    ),
+                    round_id=r_id,
+                    metric_value=float(kw) if kw is not None else metrics.lambda_2_magnitude,
+                )
+            )
+
         limit = min(self.config.orthogonal_persistence_rounds, self.config.rogue_persistence_rounds)
         sig_ok = (not self.config.require_statistical_significance) or metrics.is_statistically_orthogonal
         if self.history and limit > 1 and sig_ok:

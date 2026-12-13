@@ -1,0 +1,7 @@
+arXiv API Terms of Use & Paper License Notice
+Recorded: 2026-12-12T23:35:00-05:00
+
+User notified to check the arXiv API Terms of Use at:
+https://info.arxiv.org/help/api/index.html
+
+Always check the individual license of each paper retrieved via literature-search-arxiv for any reuse or redistribution restrictions.

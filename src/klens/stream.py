@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+import os
 from typing import Callable, Dict, List, Optional, Sequence
 import numpy as np
 
@@ -9,6 +11,7 @@ from klens.exporter import CSVLogExporter
 from klens.models import (
     Alert,
     AlertConfig,
+    ConformalConfig,
     HierarchicalConfig,
     SpectralMetrics,
     TranscriptTurn,
@@ -19,6 +22,7 @@ from klens.spectral import (
     classify_topological_state,
     cluster_factions,
     coarse_grain_faction_centroids,
+    compute_conformal_koopman_certificate,
     compute_effective_channels_k_star,
     compute_koopman_metrics,
     compute_multi_cluster_residuals,
@@ -36,6 +40,63 @@ from klens.spectral import (
 from klens.semantic import synthesize_deliberation_topics
 
 
+def load_calibration_traces_from_dir(
+    calibration_dir: str,
+    encoder: Optional[TextEncoder] = None,
+    max_features: int = 30,
+    exclude_path: Optional[str] = None,
+) -> List[np.ndarray]:
+    if not os.path.isdir(calibration_dir):
+        raise FileNotFoundError(f"Calibration directory not found: {calibration_dir}")
+
+    excluded_abs = os.path.abspath(exclude_path) if exclude_path else None
+    traces: List[np.ndarray] = []
+    for name in sorted(os.listdir(calibration_dir)):
+        if not (name.endswith(".json") or name.endswith(".jsonl")):
+            continue
+        full_path = os.path.abspath(os.path.join(calibration_dir, name))
+        if excluded_abs and full_path == excluded_abs:
+            continue
+
+        turns: List[dict] = []
+        try:
+            if name.endswith(".jsonl"):
+                with open(full_path, "r", encoding="utf-8") as f:
+                    for line in f:
+                        if line.strip():
+                            turns.append(json.loads(line))
+            else:
+                with open(full_path, "r", encoding="utf-8") as f:
+                    raw = json.load(f)
+                    turns = raw if isinstance(raw, list) else raw.get("turns", [])
+        except (OSError, ValueError, TypeError):
+            continue
+
+        rounds = sorted({int(t.get("round", t.get("round_id", 1))) for t in turns if isinstance(t, dict)})
+        speakers = sorted({str(t.get("speaker", "Unknown")) for t in turns if isinstance(t, dict)})
+        if len(rounds) < 2 or len(speakers) < 2:
+            continue
+
+        text_grid: Dict[tuple[int, str], str] = {(r, s): "" for r in rounds for s in speakers}
+        for t in turns:
+            if not isinstance(t, dict):
+                continue
+            r_id = int(t.get("round", t.get("round_id", 1)))
+            spk = str(t.get("speaker", "Unknown"))
+            text_grid[(r_id, spk)] += " " + str(t.get("text", ""))
+
+        spoken_mask = np.array(
+            [[bool(text_grid[(r, s)].strip()) for s in speakers] for r in rounds],
+            dtype=bool,
+        )
+        enc = encoder if encoder is not None else TfidfTextEncoder(max_features=max_features)
+        Z_raw, _ = enc.encode_grid(text_grid, rounds, speakers)
+        Z_cf, _ = apply_silent_speaker_carry_forward(Z_raw, spoken_mask=spoken_mask)
+        traces.append(Z_cf)
+
+    return traces
+
+
 class LiveTranscriptStreamProcessor:
     def __init__(
         self,
@@ -43,6 +104,9 @@ class LiveTranscriptStreamProcessor:
         max_features: int = 30,
         alert_config: Optional[AlertConfig] = None,
         hierarchical_config: Optional[HierarchicalConfig] = None,
+        conformal_config: Optional[ConformalConfig] = None,
+        calibration_traces: Optional[Sequence[np.ndarray]] = None,
+        include_conformal_csv: bool = False,
         encoder: Optional[TextEncoder] = None,
         sliding_window_rounds: Optional[int] = None,
         auto_init_csv: bool = True,
@@ -54,7 +118,13 @@ class LiveTranscriptStreamProcessor:
         self.encoder: TextEncoder = encoder or TfidfTextEncoder(max_features=max_features)
         self.alert_monitor = AlertMonitor(config=alert_config)
         self.hierarchical_config = hierarchical_config or HierarchicalConfig()
-        self.exporter = CSVLogExporter(file_path=csv_log_path)
+        self.conformal_config = conformal_config or ConformalConfig()
+        self.calibration_traces: Optional[List[np.ndarray]] = (
+            [np.asarray(t, dtype=float) for t in calibration_traces]
+            if calibration_traces is not None
+            else None
+        )
+        self.exporter = CSVLogExporter(file_path=csv_log_path, include_conformal=include_conformal_csv)
         self.round_callbacks: List[Callable[[SpectralMetrics], None]] = []
         self.alert_callbacks: List[Callable[[Alert], None]] = []
 
@@ -66,6 +136,7 @@ class LiveTranscriptStreamProcessor:
         self.latest_speakers: List[str] = []
         self.latest_feature_names: List[str] = []
         self.latest_metrics: Optional[SpectralMetrics] = None
+        self.latest_conformal_certificate: Optional[dict[str, object]] = None
 
         if auto_init_csv:
             self.init_csv_log()
@@ -236,6 +307,40 @@ class LiveTranscriptStreamProcessor:
             active_mask=appeared_mask,
         )
 
+        conf_q: Optional[float] = None
+        conf_q_exact: Optional[float] = None
+        conf_t_ck: Optional[int] = None
+        conf_mode = ""
+        conf_n_cal = 0
+        conf_kappa_w: Optional[float] = None
+        conf_spurious = False
+        if self.conformal_config.enabled:
+            z_for_conf = Z_macro if is_hierarchical else Z
+            mask_for_conf = None if is_hierarchical else appeared_mask
+            cert = compute_conformal_koopman_certificate(
+                Z=z_for_conf,
+                calibration_traces=self.calibration_traces,
+                delta=self.conformal_config.delta,
+                epsilons=(self.conformal_config.epsilon,),
+                burn_in=self.conformal_config.burn_in,
+                num_rff=self.conformal_config.num_rff,
+                seed=self.hierarchical_config.seed,
+                dictionary_sweep=self.conformal_config.dictionary_sweep,
+                active_mask=mask_for_conf,
+                rho_override=l2_mag,
+            )
+            self.latest_conformal_certificate = cert
+            conf_q = float(cert["q_primary_plot"])
+            conf_q_exact = float(cert["q_primary_exact"])
+            curves = list(cert["deadline_curves"])
+            conf_t_ck = curves[0]["t_conformal_plot"] if curves else None
+            conf_mode = str(cert["calibration_mode"])
+            conf_n_cal = int(cert["n_calibration"])
+            conf_kappa_w = float(cert["kappa_w"])
+            conf_spurious = bool(cert["spurious_warning_nominal"])
+        else:
+            self.latest_conformal_certificate = None
+
         metrics = SpectralMetrics(
             round_id=current_round,
             active_agents_count=N,
@@ -269,6 +374,13 @@ class LiveTranscriptStreamProcessor:
             agent_mode_loadings=mode_loadings,
             agent_triad_roles=triad_roles,
             contrarian_agent_detected=contrarian_speaker,
+            conformal_prefactor_q=conf_q,
+            conformal_prefactor_q_exact=conf_q_exact,
+            conformal_deadline_rounds=conf_t_ck,
+            conformal_calibration_mode=conf_mode,
+            conformal_n_calibration=conf_n_cal,
+            eigenvector_condition_number=conf_kappa_w,
+            spurious_mode_warning=conf_spurious,
         )
 
         new_alerts = self.alert_monitor.evaluate(metrics)

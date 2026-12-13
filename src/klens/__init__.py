@@ -2,11 +2,12 @@ from __future__ import annotations
 
 from klens.alerts import AlertMonitor
 from klens.encoders import TextEncoder, TfidfTextEncoder
-from klens.exporter import CSVLogExporter, DEFAULT_COLUMNS
+from klens.exporter import CONFORMAL_COLUMNS, CSVLogExporter, DEFAULT_COLUMNS
 from klens.models import (
     Alert,
     AlertConfig,
     AlertLevel,
+    ConformalConfig,
     DeliberationTopicSynthesis,
     Faction,
     FactionStance,
@@ -20,6 +21,9 @@ from klens.spectral import (
     classify_geometric_triad,
     cluster_factions,
     coarse_grain_faction_centroids,
+    compute_conformal_decision_margin,
+    compute_conformal_koopman_certificate,
+    compute_conformal_quantile,
     compute_effective_channels_k_star,
     compute_koopman_metrics,
     compute_nnls_subspace_orthogonality,
@@ -35,7 +39,7 @@ from klens.spectral import (
     validate_koopman_walk_forward,
 )
 
-from klens.stream import LiveTranscriptStreamProcessor
+from klens.stream import LiveTranscriptStreamProcessor, load_calibration_traces_from_dir
 from klens.vis import (
     export_interactive_timeline_html,
     plot_from_transcript_file,
@@ -51,6 +55,7 @@ from klens.vis import (
     render_trajectory_paths_dashboard,
 )
 from klens.vis_basins import extract_koopman_basins_data, render_koopman_basins_dashboard
+from klens.vis_conformal import extract_conformal_koopman_data, render_conformal_koopman_dashboard
 from klens.vis_leverage import extract_spectral_leverage_data, render_spectral_leverage_dashboard
 from klens.vis_spectrum import extract_multimode_spectrum_data, render_multimode_spectrum_dashboard
 from klens.vis_triad import extract_triad_compass_data, render_triad_compass_dashboard
@@ -62,7 +67,9 @@ __all__ = [
     "AlertConfig",
     "AlertLevel",
     "AlertMonitor",
+    "CONFORMAL_COLUMNS",
     "CSVLogExporter",
+    "ConformalConfig",
     "DEFAULT_COLUMNS",
     "DeliberationTopicSynthesis",
     "Faction",
@@ -77,6 +84,9 @@ __all__ = [
     "classify_geometric_triad",
     "cluster_factions",
     "coarse_grain_faction_centroids",
+    "compute_conformal_decision_margin",
+    "compute_conformal_koopman_certificate",
+    "compute_conformal_quantile",
     "compute_effective_channels_k_star",
     "compute_koopman_metrics",
     "compute_nnls_subspace_orthogonality",
@@ -85,6 +95,7 @@ __all__ = [
     "detect_rogue_agent",
     "detect_rogue_from_states",
     "extract_centroid_keywords",
+    "extract_conformal_koopman_data",
     "extract_koopman_basins_data",
     "extract_last_active_states",
     "extract_multimode_spectrum_data",
@@ -92,12 +103,14 @@ __all__ = [
     "extract_triad_compass_data",
     "export_interactive_timeline_html",
     "lift_state",
+    "load_calibration_traces_from_dir",
     "plot_from_transcript_file",
     "predict_agent_trajectories",
     "sample_rff_weights",
     "render_concept_fields_dashboard",
     "render_concept_fields_video",
     "render_concept_flow_dashboard",
+    "render_conformal_koopman_dashboard",
     "render_koopman_basins_dashboard",
     "render_multimode_spectrum_dashboard",
     "render_narrative_dashboard",

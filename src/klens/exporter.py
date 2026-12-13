@@ -18,11 +18,24 @@ DEFAULT_COLUMNS: List[str] = [
     "effective_channels_k_star",
 ]
 
+CONFORMAL_COLUMNS: List[str] = DEFAULT_COLUMNS + [
+    "conformal_prefactor_q",
+    "conformal_deadline_rounds",
+    "conformal_calibration_mode",
+    "eigenvector_condition_number",
+    "spurious_mode_warning",
+]
+
 
 class CSVLogExporter:
-    def __init__(self, file_path: str = "spectral_debate_log.csv"):
+    def __init__(self, file_path: str = "spectral_debate_log.csv", include_conformal: bool = False):
         self.file_path = file_path
+        self.include_conformal = include_conformal
         self._initialized = False
+
+    @property
+    def columns(self) -> List[str]:
+        return CONFORMAL_COLUMNS if self.include_conformal else DEFAULT_COLUMNS
 
     def init_file(self) -> None:
         target_dir = os.path.dirname(self.file_path)
@@ -30,7 +43,7 @@ class CSVLogExporter:
             os.makedirs(target_dir, exist_ok=True)
         with open(self.file_path, mode="w", newline="", encoding="utf-8") as f:
             writer = csv.writer(f)
-            writer.writerow(DEFAULT_COLUMNS)
+            writer.writerow(self.columns)
         self._initialized = True
 
     def append_row(self, row: Sequence[object]) -> None:
@@ -48,6 +61,6 @@ class CSVLogExporter:
             writer.writerow(row)
 
     def log_metrics(self, metrics: SpectralMetrics) -> List[object]:
-        row = metrics.to_csv_row()
+        row = metrics.to_csv_row(include_conformal=self.include_conformal)
         self.append_row(row)
         return row
