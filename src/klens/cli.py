@@ -7,8 +7,23 @@ import sys
 from typing import List, Optional
 
 from klens import __version__
+from klens.encoders import (
+    HybridSemanticStanceEncoder,
+    OnnxDenseTextEncoder,
+    TfidfTextEncoder,
+)
 from klens.models import AlertConfig, ConformalConfig, HierarchicalConfig, SpectralMetrics
 from klens.stream import LiveTranscriptStreamProcessor, load_calibration_traces_from_dir
+
+
+def _build_encoder(encoder_mode: str, proposition: Optional[str] = None):
+    if encoder_mode == "tfidf-300":
+        return TfidfTextEncoder(max_features=300)
+    if encoder_mode == "dense":
+        return OnnxDenseTextEncoder()
+    if encoder_mode == "hybrid":
+        return HybridSemanticStanceEncoder(proposition=proposition)
+    return TfidfTextEncoder(max_features=30)
 
 SAMPLE_DEBATE_TURNS = [
     # Round 1
@@ -194,10 +209,14 @@ def run_file(
     video_path: Optional[str] = None,
     calibration_dir: Optional[str] = None,
     include_conformal_csv: bool = False,
+    encoder_mode: str = "tfidf",
+    proposition: Optional[str] = None,
 ) -> int:
     if not os.path.exists(transcript_file):
         print(f"Error: file not found: {transcript_file}", file=sys.stderr)
         return 1
+
+    encoder = _build_encoder(encoder_mode, proposition=proposition)
 
     calibration_traces = None
     if calibration_dir:
@@ -206,6 +225,8 @@ def run_file(
             return 1
         calibration_traces = load_calibration_traces_from_dir(
             calibration_dir,
+            encoder=encoder if encoder_mode in {"dense", "hybrid"} else None,
+            max_features=300 if encoder_mode == "tfidf-300" else 30,
             exclude_path=transcript_file,
         )
 
@@ -222,6 +243,7 @@ def run_file(
         conformal_config=ConformalConfig(),
         calibration_traces=calibration_traces,
         include_conformal_csv=include_conformal_csv,
+        encoder=encoder,
     )
 
     processor.add_alert_callback(
@@ -440,6 +462,17 @@ def main(argv: Optional[List[str]] = None) -> int:
         help="Append conformal certification columns (q, T_CK, mode, kappa_W, spurious_warning) to CSV log",
     )
     run_parser.add_argument(
+        "--encoder",
+        choices=["tfidf", "tfidf-300", "dense", "hybrid"],
+        default="tfidf",
+        help="Text encoder backend: tfidf (30-dim default), tfidf-300, dense (ONNX MiniLM), or hybrid (ONNX MiniLM + DeBERTa NLI stance)",
+    )
+    run_parser.add_argument(
+        "--proposition",
+        default=None,
+        help="Optional debate proposition / claim hypothesis for NLI stance scoring (--encoder hybrid)",
+    )
+    run_parser.add_argument(
         "--show",
         action="store_true",
         default=False,
@@ -515,6 +548,17 @@ def main(argv: Optional[List[str]] = None) -> int:
         help="Append conformal certification columns when exporting CSV log",
     )
     plot_parser.add_argument(
+        "--encoder",
+        choices=["tfidf", "tfidf-300", "dense", "hybrid"],
+        default="tfidf",
+        help="Text encoder backend: tfidf (30-dim default), tfidf-300, dense (ONNX MiniLM), or hybrid (ONNX MiniLM + DeBERTa NLI stance)",
+    )
+    plot_parser.add_argument(
+        "--proposition",
+        default=None,
+        help="Optional debate proposition / claim hypothesis for NLI stance scoring (--encoder hybrid)",
+    )
+    plot_parser.add_argument(
         "--solver",
         choices=["auto", "primal", "dual"],
         default="auto",
@@ -548,6 +592,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             video_path=args.video,
             calibration_dir=args.calibration_dir,
             include_conformal_csv=args.conformal_csv,
+            encoder_mode=args.encoder,
+            proposition=args.proposition,
         )
     elif args.command == "plot":
         temp_csv = args.csv or os.path.join("out", f"_tmp_{os.path.basename(args.transcript)}.csv")
@@ -601,6 +647,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             video_path=args.video,
             calibration_dir=args.calibration_dir,
             include_conformal_csv=args.conformal_csv,
+            encoder_mode=args.encoder,
+            proposition=args.proposition,
         )
         if args.csv is None and os.path.exists(temp_csv):
             try:

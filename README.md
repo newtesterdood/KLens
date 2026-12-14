@@ -406,6 +406,9 @@ cd KLens
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
+
+# Optional pure-CPU ONNX Dense + NLI stance encoder (MiniLM + DeBERTa-v3-xsmall)
+pip install -e ".[semantic]"
 ```
 
 ---
@@ -435,6 +438,15 @@ klens plot samples/debate_bush_clinton_perot_1992.json --style basins --output o
 klens plot samples/scotus_trump_v_us_2024.json --style spectrum --output out/scotus_trump_spectrum.png
 klens plot samples/scotus_trump_v_us_2024.json --style conformal --output out/scotus_trump_conformal.png
 klens plot samples/scotus_trump_v_us_2024.json --style integrity --output out/scotus_trump_integrity.png
+
+# Pure-CPU ONNX Hybrid encoder (MiniLM dense + DeBERTa NLI polarity) + Split CP calibration
+klens run samples/scotus_trump_v_us_2024.json \
+  --encoder hybrid \
+  --proposition "A former president enjoys absolute criminal immunity for official acts." \
+  --calibration-dir samples/ \
+  --conformal-csv \
+  --style integrity \
+  --plot out/scotus_hybrid_integrity.png
 klens plot samples/debate_bush_clinton_perot_1992.json --video out/bush_perot_3d_fields.mp4
 
 # Or use the standalone Python file loader

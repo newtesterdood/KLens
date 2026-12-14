@@ -60,10 +60,13 @@ def extract_deliberation_integrity_data(
     Z: np.ndarray,
     speakers: Sequence[str],
     rounds: Sequence[int],
-    novelty_threshold: float = 0.78,
+    novelty_threshold: Optional[float] = None,
     patience: int = 2,
     move_threshold: float = 0.08,
     delta: float = 0.10,
+    stance_matrix: Optional[np.ndarray] = None,
+    calibration_traces: Optional[Sequence[np.ndarray]] = None,
+    calibration_stance_matrices: Optional[Sequence[Optional[np.ndarray]]] = None,
 ) -> Dict[str, object]:
     return analyze_deliberation_integrity(
         Z=Z,
@@ -73,6 +76,9 @@ def extract_deliberation_integrity_data(
         patience=patience,
         move_threshold=move_threshold,
         delta=delta,
+        stance_matrix=stance_matrix,
+        calibration_traces=calibration_traces,
+        calibration_stance_matrices=calibration_stance_matrices,
     )
 
 
@@ -94,7 +100,7 @@ def render_deliberation_integrity_dashboard(
     show: bool = False,
     title: str = "Evidence Saturation, Conformity Audit & Belief Engine Integrity",
     dpi: int = 200,
-    novelty_threshold: float = 0.78,
+    novelty_threshold: Optional[float] = None,
     patience: int = 2,
     delta: float = 0.10,
 ):
@@ -110,7 +116,11 @@ def render_deliberation_integrity_dashboard(
         novelty_threshold=novelty_threshold,
         patience=patience,
         delta=delta,
+        stance_matrix=getattr(source, "latest_stance_matrix", None),
+        calibration_traces=getattr(source, "calibration_traces", None),
+        calibration_stance_matrices=getattr(source, "calibration_stance_matrices", None),
     )
+    resolved_tau = float(data["novelty_threshold"])
 
     r_list: List[int] = list(data["rounds"])
     nov_rates = [float(v) * 100.0 for v in data["round_novelty_rates"]]
@@ -195,7 +205,7 @@ def render_deliberation_integrity_dashboard(
         markeredgecolor="white",
         markeredgewidth=0.85,
         zorder=4,
-        label=f"Novel Evidence Rate (%) [τ={novelty_threshold:.2f}]",
+        label=f"Novel Evidence Rate (%) [τ={resolved_tau:.2f}]",
     )
     ax_a.plot(
         r_list,

@@ -1,7 +1,13 @@
 from __future__ import annotations
 
 from klens.alerts import AlertMonitor
-from klens.encoders import TextEncoder, TfidfTextEncoder
+from klens.encoders import (
+    HybridSemanticStanceEncoder,
+    OnnxDenseTextEncoder,
+    OnnxNliStanceScorer,
+    TextEncoder,
+    TfidfTextEncoder,
+)
 from klens.evidence import analyze_deliberation_integrity
 from klens.exporter import CONFORMAL_COLUMNS, CSVLogExporter, DEFAULT_COLUMNS
 from klens.models import (
@@ -77,7 +83,10 @@ __all__ = [
     "Faction",
     "FactionStance",
     "HierarchicalConfig",
+    "HybridSemanticStanceEncoder",
     "LiveTranscriptStreamProcessor",
+    "OnnxDenseTextEncoder",
+    "OnnxNliStanceScorer",
     "SpectralMetrics",
     "TextEncoder",
     "TfidfTextEncoder",

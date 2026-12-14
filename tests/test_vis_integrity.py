@@ -132,3 +132,92 @@ def test_real_corpora_integrity_contrast_and_cli_rendering():
         Z_raw = np.random.RandomState(7).rand(4, 3, 5)
         fig_r = render_deliberation_integrity_dashboard(Z_raw, output_path=out_direct, dpi=110)
         assert fig_r is not None and os.path.getsize(out_direct) > 10000
+
+
+def test_adaptive_novelty_threshold_and_cross_session_thm2_and_nli_stance():
+    rng = np.random.RandomState(11)
+    # High-dimensional sparse matrix mimicking d=300 TF-IDF: adaptive threshold should drop below 0.78
+    Z_sparse = np.zeros((4, 5, 300), dtype=float)
+    for t in range(4):
+        for i in range(5):
+            active_cols = rng.choice(300, size=10, replace=False)
+            Z_sparse[t, i, active_cols] = rng.uniform(0.2, 1.0, size=10)
+    res_adapt = analyze_deliberation_integrity(Z_sparse, novelty_threshold=None)
+    assert res_adapt["novelty_threshold_mode"] == "adaptive"
+    assert 0.50 <= res_adapt["novelty_threshold"] < 0.75
+
+    # Explicit NLI stance matrix with neutral-turn confidence filter + cross-session Theorem 2 calibration
+    Z_dense = rng.randn(4, 3, 8)
+    stance_mat = np.array([
+        [0.9, 0.85, -0.8],
+        [0.0, 0.85, -0.2],  # Agent 0 speaks neutral chat turn (conf=0.05) -> should retain ~0.86, not drop to 0.0
+        [0.88, 0.82, 0.5],
+        [0.9, 0.85, 0.8],
+    ], dtype=float)
+    stance_conf = np.array([
+        [0.95, 0.90, 0.90],
+        [0.05, 0.90, 0.85],
+        [0.90, 0.90, 0.90],
+        [0.90, 0.90, 0.90],
+    ], dtype=float)
+
+    cal_traces = [rng.randn(4, 3, 8) for _ in range(15)]
+    cal_stances = [
+        np.full((4, 3), 0.75, dtype=float) + rng.normal(0.0, 0.04, size=(4, 3))
+        for _ in range(15)
+    ]
+    res_nli = analyze_deliberation_integrity(
+        Z_dense,
+        stance_matrix=stance_mat,
+        stance_confidence=stance_conf,
+        calibration_traces=cal_traces,
+        calibration_stance_matrices=cal_stances,
+        delta=0.10,
+    )
+    assert res_nli["stance_source"] == "nli_polarity"
+    assert res_nli["obs_stances"][1][0] > 0.75
+    dm = res_nli["decision_margin"]
+    assert dm["calibration_mode"] == "split_cp_sessions"
+    assert dm["n_calibration"] == 15
+    assert dm["certified_margin"] > 0.0
+
+
+def test_hybrid_encoder_with_mocked_backends_and_cli_builder():
+    from klens.cli import _build_encoder
+    from klens.encoders import HybridSemanticStanceEncoder, TfidfTextEncoder
+
+    assert isinstance(_build_encoder("tfidf"), TfidfTextEncoder)
+    assert _build_encoder("tfidf-300").max_features == 300
+
+    class _StubDense:
+        def encode_grid(self, text_grid, rounds, speakers):
+            T, N = len(rounds), len(speakers)
+            rng = np.random.RandomState(0)
+            Z = rng.randn(T, N, 6)
+            return Z, [f"emb_{i}" for i in range(6)]
+
+    class _StubNli:
+        def score_stance_with_confidence(self, texts, hypothesis):
+            st = np.array([-0.9 if "not" in t.lower() else 0.9 for t in texts], dtype=float)
+            cf = np.full(len(texts), 0.95, dtype=float)
+            return st, cf
+
+    enc = HybridSemanticStanceEncoder(
+        proposition="Cut taxes.",
+        dense_encoder=_StubDense(),
+        nli_scorer=_StubNli(),
+    )
+    proc = LiveTranscriptStreamProcessor(auto_init_csv=False, encoder=enc)
+    proc.ingest_turn(1, "Pro", "We should cut taxes now.")
+    proc.ingest_turn(1, "Con", "We should not cut taxes.")
+    proc.ingest_turn(2, "Pro", "Cutting taxes boosts growth.")
+    proc.ingest_turn(2, "Con", "We must not cut taxes.")
+    m = proc.process_round_event(2)
+    assert m is not None
+    assert proc.latest_Z.shape == (2, 2, 7)
+    assert proc.latest_feature_names[-1] == "__stance_polarity__"
+    assert proc.latest_integrity_audit["stance_source"] == "nli_polarity"
+    profs = {p["speaker"]: p for p in proc.latest_integrity_audit["agent_profiles"]}
+    assert profs["Pro"]["initial_stance"] > 0.8
+    assert profs["Con"]["initial_stance"] < -0.8
+

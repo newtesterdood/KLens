@@ -107,6 +107,7 @@ class LiveTranscriptStreamProcessor:
         hierarchical_config: Optional[HierarchicalConfig] = None,
         conformal_config: Optional[ConformalConfig] = None,
         calibration_traces: Optional[Sequence[np.ndarray]] = None,
+        calibration_stance_matrices: Optional[Sequence[Optional[np.ndarray]]] = None,
         include_conformal_csv: bool = False,
         encoder: Optional[TextEncoder] = None,
         sliding_window_rounds: Optional[int] = None,
@@ -125,12 +126,18 @@ class LiveTranscriptStreamProcessor:
             if calibration_traces is not None
             else None
         )
+        self.calibration_stance_matrices: Optional[List[Optional[np.ndarray]]] = (
+            [np.asarray(s, dtype=float) if s is not None else None for s in calibration_stance_matrices]
+            if calibration_stance_matrices is not None
+            else None
+        )
         self.exporter = CSVLogExporter(file_path=csv_log_path, include_conformal=include_conformal_csv)
         self.round_callbacks: List[Callable[[SpectralMetrics], None]] = []
         self.alert_callbacks: List[Callable[[Alert], None]] = []
 
         self.latest_Z: Optional[np.ndarray] = None
         self.latest_raw_Z: Optional[np.ndarray] = None
+        self.latest_stance_matrix: Optional[np.ndarray] = None
         self.latest_spoken_mask: Optional[np.ndarray] = None
         self.latest_appeared_mask: Optional[np.ndarray] = None
         self.latest_rounds: List[int] = []
@@ -343,14 +350,31 @@ class LiveTranscriptStreamProcessor:
         else:
             self.latest_conformal_certificate = None
 
+        raw_stance = getattr(self.encoder, "latest_stance_matrix", None)
+        stance_mat = (
+            np.asarray(raw_stance, dtype=float)
+            if raw_stance is not None and np.asarray(raw_stance).shape == (T, N)
+            else None
+        )
+        raw_conf = getattr(self.encoder, "latest_stance_confidence", None)
+        stance_conf = (
+            np.asarray(raw_conf, dtype=float)
+            if raw_conf is not None and np.asarray(raw_conf).shape == (T, N)
+            else None
+        )
         integrity = analyze_deliberation_integrity(
             Z=Z,
             speakers=speakers,
             rounds=rounds,
             delta=self.conformal_config.delta,
             active_mask=appeared_mask,
+            stance_matrix=stance_mat,
+            stance_confidence=stance_conf,
+            calibration_traces=self.calibration_traces,
+            calibration_stance_matrices=self.calibration_stance_matrices,
         )
         self.latest_integrity_audit = integrity
+        self.latest_stance_matrix = stance_mat
 
         metrics = SpectralMetrics(
             round_id=current_round,

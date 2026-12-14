@@ -26,6 +26,11 @@ dev = [
 vis = [
     "matplotlib>=3.5.0",
 ]
+semantic = [
+    "onnxruntime>=1.16.0",
+    "tokenizers>=0.19.0",
+    "huggingface-hub>=0.23.0",
+]
 
 [project.scripts]
 klens = "klens.cli:main"

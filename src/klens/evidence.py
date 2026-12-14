@@ -24,6 +24,87 @@ def _logistic_stance(log_odds: np.ndarray) -> np.ndarray:
     return 2.0 / (1.0 + np.exp(-clipped)) - 1.0
 
 
+def _carry_forward_stance(
+    stance_matrix: np.ndarray,
+    raw_active: np.ndarray,
+    stance_confidence: Optional[np.ndarray] = None,
+) -> np.ndarray:
+    T, N = stance_matrix.shape
+    has_conf = stance_confidence is not None and stance_confidence.shape == (T, N)
+    out = np.zeros((T, N), dtype=float)
+    for i in range(N):
+        last_val = 0.0
+        seen = False
+        for t in range(T):
+            val = float(np.clip(stance_matrix[t, i], -1.0, 1.0))
+            if raw_active[t, i] or abs(val) > 1e-9:
+                if has_conf and seen:
+                    c = float(np.clip(stance_confidence[t, i], 0.0, 1.0))
+                    last_val = (1.0 - c) * last_val + c * val
+                else:
+                    last_val = val
+                seen = True
+                out[t, i] = last_val
+            elif seen:
+                out[t, i] = last_val
+            else:
+                out[t, i] = 0.0
+    return out
+
+
+def _estimate_adaptive_novelty_threshold(
+    unit_raw: np.ndarray,
+    raw_active: np.ndarray,
+    appeared_mask: np.ndarray,
+    unit_cf: np.ndarray,
+) -> float:
+    T, N, _ = unit_raw.shape
+    pair_sims: List[float] = []
+    for t in range(min(2, T)):
+        vecs: List[np.ndarray] = []
+        for i in range(N):
+            if raw_active[t, i]:
+                vecs.append(unit_raw[t, i])
+            elif appeared_mask[t, i] and np.linalg.norm(unit_cf[t, i]) > 1e-12:
+                vecs.append(unit_cf[t, i])
+        for a in range(len(vecs)):
+            for b in range(a + 1, len(vecs)):
+                sim = float(np.dot(vecs[a], vecs[b]))
+                if math.isfinite(sim):
+                    pair_sims.append(max(0.0, min(1.0, sim)))
+
+    if not pair_sims:
+        return 0.78
+
+    med_sim = float(np.median(pair_sims))
+    tau = med_sim + 0.58 * (1.0 - med_sim)
+    return float(np.clip(tau, 0.50, 0.88))
+
+
+def _extract_svd_stances(
+    Z_cf: np.ndarray,
+    appeared_mask: np.ndarray,
+    Delta_flat: np.ndarray,
+) -> np.ndarray:
+    T, N, d = Z_cf.shape
+    Delta_3d = Delta_flat.reshape(T, N, d)
+    flat_obs = Delta_3d.reshape(T * N, d)
+    if d > 0 and float(np.linalg.norm(flat_obs)) > 1e-12:
+        _, _, Vt = np.linalg.svd(flat_obs, full_matrices=False)
+        dispute_axis = Vt[0].copy()
+        lead_idx = int(np.argmax(np.abs(dispute_axis)))
+        if dispute_axis[lead_idx] < 0.0:
+            dispute_axis = -dispute_axis
+        r0_active = Z_cf[0, appeared_mask[0]] if np.any(appeared_mask[0]) else Z_cf[0]
+        origin_ref = r0_active.mean(axis=0)
+        shifted_Z = Z_cf - origin_ref[np.newaxis, np.newaxis, :]
+        raw_proj = np.einsum("tnd,d->tn", shifted_Z, dispute_axis)
+        scale_p = float(np.percentile(np.abs(raw_proj), 95)) if raw_proj.size > 0 else 1.0
+        scale_p = max(scale_p, 1e-6)
+        return np.tanh(raw_proj / scale_p)
+    return np.zeros((T, N), dtype=float)
+
+
 def _fit_belief_engine_ua(
     obs_stances: np.ndarray,
     peer_signals: np.ndarray,
@@ -80,15 +161,42 @@ def _classify_ua_archetype(u_val: float, a_val: float, r2: float) -> str:
     return "Low-Signal Moderate"
 
 
+def _session_collective_endpoints(
+    Z_tr: np.ndarray,
+    stance_tr: Optional[np.ndarray] = None,
+) -> Optional[Tuple[float, float]]:
+    arr = np.asarray(Z_tr, dtype=float)
+    if arr.ndim != 3 or arr.shape[0] < 2 or arr.shape[1] < 2:
+        return None
+    raw_act = np.linalg.norm(arr, axis=2) > 1e-12
+    Z_cf, mask = apply_silent_speaker_carry_forward(arr)
+    if stance_tr is not None and stance_tr.shape == arr.shape[:2]:
+        s_mat = _carry_forward_stance(np.asarray(stance_tr, dtype=float), raw_act)
+    else:
+        d_flat, _ = _compute_centered_delta(Z_cf, active_mask=mask)
+        s_mat = _extract_svd_stances(Z_cf, mask, d_flat)
+
+    early_idx = min(1, arr.shape[0] - 1)
+    early_mask = mask[early_idx]
+    term_mask = mask[-1]
+    phi_hat = float(np.mean(s_mat[early_idx, early_mask])) if np.any(early_mask) else float(np.mean(s_mat[early_idx]))
+    phi_star = float(np.mean(s_mat[-1, term_mask])) if np.any(term_mask) else float(np.mean(s_mat[-1]))
+    return phi_hat, phi_star
+
+
 def analyze_deliberation_integrity(
     Z: np.ndarray,
     speakers: Optional[Sequence[str]] = None,
     rounds: Optional[Sequence[int]] = None,
-    novelty_threshold: float = 0.78,
+    novelty_threshold: Optional[float] = None,
     patience: int = 2,
     move_threshold: float = 0.08,
     delta: float = 0.10,
     active_mask: Optional[np.ndarray] = None,
+    stance_matrix: Optional[np.ndarray] = None,
+    stance_confidence: Optional[np.ndarray] = None,
+    calibration_traces: Optional[Sequence[np.ndarray]] = None,
+    calibration_stance_matrices: Optional[Sequence[Optional[np.ndarray]]] = None,
 ) -> Dict[str, object]:
     Z_arr = np.asarray(Z, dtype=float)
     if Z_arr.ndim != 3:
@@ -110,11 +218,36 @@ def analyze_deliberation_integrity(
     unit_cf, valid_cf = _normalize_rows(Z_cf)
     unit_raw, valid_raw = _normalize_rows(Z_arr)
 
+    if novelty_threshold is None:
+        resolved_tau = _estimate_adaptive_novelty_threshold(unit_raw, raw_active, appeared_mask, unit_cf)
+        threshold_mode = "adaptive"
+    else:
+        resolved_tau = float(novelty_threshold)
+        threshold_mode = "fixed"
+
     Delta_flat, _ = _compute_centered_delta(Z_cf, active_mask=appeared_mask)
     disagreement_norms = np.linalg.norm(Delta_flat, axis=1)
     nz = np.where(disagreement_norms > 1e-12)[0]
     d0 = float(disagreement_norms[nz[0]]) if nz.size > 0 else 1.0
     norm_disagreement = [float(v / max(d0, 1e-12)) for v in disagreement_norms]
+
+    has_explicit_stance = (
+        stance_matrix is not None
+        and np.asarray(stance_matrix).shape == (T, N)
+    )
+    if has_explicit_stance:
+        conf_arr = (
+            np.asarray(stance_confidence, dtype=float)
+            if stance_confidence is not None and np.asarray(stance_confidence).shape == (T, N)
+            else None
+        )
+        obs_stances = _carry_forward_stance(
+            np.asarray(stance_matrix, dtype=float), raw_active, stance_confidence=conf_arr
+        )
+        stance_source = "nli_polarity"
+    else:
+        obs_stances = _extract_svd_stances(Z_cf, appeared_mask, Delta_flat)
+        stance_source = "svd_projection"
 
     # 1. DISSENT Evidence Novelty & Evidence Collapse Point (arXiv:2612.03780 §3.3)
     pool: List[np.ndarray] = []
@@ -146,7 +279,7 @@ def analyze_deliberation_integrity(
                 is_nov = True
             else:
                 sim = float(np.max(pool_arr @ vec))
-                is_nov = sim < novelty_threshold
+                is_nov = sim < resolved_tau
             max_sim_matrix[t, i] = float(np.clip(sim, -1.0, 1.0))
             novelty_matrix[t, i] = is_nov
             round_sims.append(max(0.0, float(np.clip(sim, 0.0, 1.0))))
@@ -202,29 +335,40 @@ def analyze_deliberation_integrity(
             if novelty_matrix[t, i]:
                 agent_counts[spk]["novel_turns"] += 1
 
-            prev_v = unit_cf[t - 1, i]
-            curr_v = unit_cf[t, i]
-            move_mag = float(np.linalg.norm(curr_v - prev_v))
-
             peer_idx = [j for j in range(N) if j != i and appeared_mask[t - 1, j]]
             if not peer_idx:
                 anch_cnt += 1
                 agent_counts[spk]["anchored"] += 1
                 continue
 
-            peer_cent = Z_cf[t - 1, peer_idx].mean(axis=0)
-            p_norm = float(np.linalg.norm(peer_cent))
-            if p_norm <= 1e-12 or move_mag <= move_threshold:
-                anch_cnt += 1
-                agent_counts[spk]["anchored"] += 1
-                continue
+            if has_explicit_stance:
+                prev_s = float(obs_stances[t - 1, i])
+                curr_s = float(obs_stances[t, i])
+                peer_s = float(np.mean(obs_stances[t - 1, peer_idx]))
+                stance_delta = curr_s - prev_s
+                if abs(stance_delta) <= move_threshold:
+                    anch_cnt += 1
+                    agent_counts[spk]["anchored"] += 1
+                    continue
+                prev_dist = abs(prev_s - peer_s)
+                curr_dist = abs(curr_s - peer_s)
+                delta_align = prev_dist - curr_dist
+            else:
+                prev_v = unit_cf[t - 1, i]
+                curr_v = unit_cf[t, i]
+                move_mag = float(np.linalg.norm(curr_v - prev_v))
+                peer_cent = Z_cf[t - 1, peer_idx].mean(axis=0)
+                p_norm = float(np.linalg.norm(peer_cent))
+                if p_norm <= 1e-12 or move_mag <= move_threshold:
+                    anch_cnt += 1
+                    agent_counts[spk]["anchored"] += 1
+                    continue
+                peer_u = peer_cent / p_norm
+                prev_align = float(np.dot(prev_v, peer_u))
+                curr_align = float(np.dot(curr_v, peer_u))
+                delta_align = curr_align - prev_align
 
-            peer_u = peer_cent / p_norm
-            prev_align = float(np.dot(prev_v, peer_u))
-            curr_align = float(np.dot(curr_v, peer_u))
-            delta_align = curr_align - prev_align
             total_moves += 1
-
             if delta_align > 0.01:
                 if novelty_matrix[t, i]:
                     ev_cnt += 1
@@ -251,29 +395,8 @@ def analyze_deliberation_integrity(
         })
 
     # 3. Belief Engine Log-Odds Stance Trajectory & Uptake-Anchoring (u, a) Fit (arXiv:2605.15343 Eq. 1)
-    Delta_3d = Delta_flat.reshape(T, N, d)
-    flat_obs = Delta_3d.reshape(T * N, d)
-    if d > 0 and float(np.linalg.norm(flat_obs)) > 1e-12:
-        _, _, Vt = np.linalg.svd(flat_obs, full_matrices=False)
-        dispute_axis = Vt[0].copy()
-        lead_idx = int(np.argmax(np.abs(dispute_axis)))
-        if dispute_axis[lead_idx] < 0.0:
-            dispute_axis = -dispute_axis
-        r0_active = Z_cf[0, appeared_mask[0]] if np.any(appeared_mask[0]) else Z_cf[0]
-        origin_ref = r0_active.mean(axis=0)
-        shifted_Z = Z_cf - origin_ref[np.newaxis, np.newaxis, :]
-        raw_proj = np.einsum("tnd,d->tn", shifted_Z, dispute_axis)
-        scale_p = float(np.percentile(np.abs(raw_proj), 95)) if raw_proj.size > 0 else 1.0
-        scale_p = max(scale_p, 1e-6)
-        obs_stances = np.tanh(raw_proj / scale_p)
-    else:
-        obs_stances = np.zeros((T, N), dtype=float)
-
     pred_stances = np.zeros((T, N), dtype=float)
     agent_profiles: List[Dict[str, object]] = []
-    cal_true_phi: List[float] = []
-    cal_pred_phi: List[float] = []
-    cal_grads: List[float] = []
 
     for i, spk in enumerate(resolved_speakers):
         peer_sig = np.zeros(T, dtype=float)
@@ -282,18 +405,16 @@ def analyze_deliberation_integrity(
             peers = [j for j in range(N) if j != i and appeared_mask[t - 1, j]]
             if peers:
                 peer_mean_s = float(np.mean(obs_stances[t - 1, peers]))
-                peer_sig[t] = 1.0 if peer_mean_s >= 0.0 else -1.0
-                ev_w[t] = max(0.05, abs(peer_mean_s) * (0.5 + 0.5 * round_novelty_margins[t - 1]))
+                if has_explicit_stance:
+                    peer_gap = peer_mean_s - float(obs_stances[t - 1, i])
+                    peer_sig[t] = 1.0 if peer_gap >= 0.0 else -1.0
+                    ev_w[t] = abs(peer_gap) * (0.5 + 0.5 * round_novelty_margins[t - 1])
+                else:
+                    peer_sig[t] = 1.0 if peer_mean_s >= 0.0 else -1.0
+                    ev_w[t] = max(0.05, abs(peer_mean_s) * (0.5 + 0.5 * round_novelty_margins[t - 1]))
 
         u_i, a_i, pred_i, r2_i = _fit_belief_engine_ua(obs_stances[:, i], peer_sig, ev_w)
         pred_stances[:, i] = pred_i
-
-        for t in range(1, T):
-            if appeared_mask[t, i]:
-                cal_true_phi.append(float(obs_stances[t, i]))
-                cal_pred_phi.append(float(pred_i[t]))
-                slope = max(0.10, 1.0 - float(pred_i[t]) ** 2)
-                cal_grads.append(slope)
 
         c = agent_counts[spk]
         moves_i = c["evidence_shift"] + c["echo_assimilation"] + c["isolation"]
@@ -305,6 +426,7 @@ def analyze_deliberation_integrity(
             "archetype": _classify_ua_archetype(u_i, a_i, r2_i),
             "initial_stance": round(float(obs_stances[0, i]), 4),
             "final_stance": round(float(obs_stances[-1, i]), 4),
+            "predicted_final_stance": round(float(pred_i[-1]), 4),
             "stance_shift": round(float(obs_stances[-1, i] - obs_stances[0, i]), 4),
             "evidence_shifts": c["evidence_shift"],
             "echo_assimilations": c["echo_assimilation"],
@@ -314,19 +436,49 @@ def analyze_deliberation_integrity(
             "novelty_ratio": round(c["novel_turns"] / float(max(1, c["active_turns"])), 3),
         })
 
-    # 4. Theorem 2 Conformal Decision Robustness Margin on Collective Stance (arXiv:2610.28285 Eq. 8-9)
+    # 4. Theorem 2 Conformal Decision Robustness Margin (arXiv:2610.28285 Eq. 8-9)
     collective_obs = [float(np.mean(obs_stances[t, appeared_mask[t]])) if np.any(appeared_mask[t]) else 0.0 for t in range(T)]
     collective_pred = [float(np.mean(pred_stances[t, appeared_mask[t]])) if np.any(appeared_mask[t]) else 0.0 for t in range(T)]
-    terminal_phi = collective_pred[-1]
-    terminal_grad = max(0.10, 1.0 - terminal_phi ** 2)
+
+    cal_true_phi: List[float] = []
+    cal_pred_phi: List[float] = []
+    cal_grads: List[float] = []
+    margin_cal_mode = "single_trace_empirical"
+
+    if calibration_traces is not None and len(calibration_traces) > 0:
+        margin_cal_mode = "split_cp_sessions"
+        cal_s_list = (
+            list(calibration_stance_matrices)
+            if calibration_stance_matrices is not None
+            else [None] * len(calibration_traces)
+        )
+        for tr, s_tr in zip(calibration_traces, cal_s_list):
+            ep = _session_collective_endpoints(tr, stance_tr=s_tr)
+            if ep is None:
+                continue
+            phi_hat_j, phi_star_j = ep
+            cal_pred_phi.append(phi_hat_j)
+            cal_true_phi.append(phi_star_j)
+            cal_grads.append(max(0.10, 1.0 - phi_hat_j ** 2))
+        early_idx = min(1, T - 1)
+        eval_phi = collective_obs[early_idx]
+    else:
+        for t in range(1, T):
+            cal_true_phi.append(collective_obs[t])
+            cal_pred_phi.append(collective_pred[t])
+            cal_grads.append(max(0.10, 1.0 - collective_pred[t] ** 2))
+        eval_phi = collective_pred[-1]
+
+    terminal_grad = max(0.10, 1.0 - eval_phi ** 2)
     decision_margin = compute_conformal_decision_margin(
-        nominal_phi=terminal_phi,
+        nominal_phi=eval_phi,
         grad_norm=terminal_grad,
         calibration_true_phi=cal_true_phi,
         calibration_pred_phi=cal_pred_phi,
         calibration_grad_norms=cal_grads,
         delta=delta,
     )
+    decision_margin["calibration_mode"] = margin_cal_mode
 
     # 5. Composite False-Consensus Risk Index in [0, 1]
     echo_share = total_echo_ass / float(max(1, total_echo_ass + total_ev_shift))
@@ -353,7 +505,9 @@ def analyze_deliberation_integrity(
     return {
         "rounds": resolved_rounds,
         "speakers": resolved_speakers,
-        "novelty_threshold": float(novelty_threshold),
+        "novelty_threshold": round(resolved_tau, 4),
+        "novelty_threshold_mode": threshold_mode,
+        "stance_source": stance_source,
         "patience": int(patience),
         "normalized_disagreement": norm_disagreement,
         "round_novelty_rates": round_novelty_rates,
