@@ -99,6 +99,14 @@ def format_semantic_synthesis_summary(m: SpectralMetrics) -> str:
             f"• Deliberation Integrity (DISSENT + Belief Engine): {m.integrity_verdict} "
             f"| False-Consensus Risk={m.false_consensus_risk:.2f} | {ecp_s} | Thm 2 ρ_CP={rho_cp_s}"
         )
+    if m.polytope_topology:
+        fac_str = ", ".join(m.procedural_facilitators) if m.procedural_facilitators else "None"
+        ref_str = m.reframer_detected or "None"
+        br_str = m.convex_bridge_detected or "None"
+        lines.append(
+            f"• Geometric Relationships: Polytope={m.polytope_topology} | Max Frame Rotation={m.max_frame_rotation_deg:.1f}° "
+            f"| Vortex={m.vortex_circulation_index:.2f} | Reframer={ref_str} | Bridge={br_str} | Facilitators=[{fac_str}]"
+        )
     lines.extend([
         f"• Center of Disagreement: {synth.center_of_disagreement}",
         f"  \"{synth.center_of_disagreement_statement}\"",
@@ -432,9 +440,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     run_parser.add_argument(
         "--style",
-        choices=["telemetry", "diagnostic", "evolution", "shortcut", "paths", "flow", "narrative", "rigor", "fields", "envelopes", "footprints", "ribbons", "triad", "leverage", "basins", "spectrum", "conformal", "integrity"],
+        choices=["telemetry", "diagnostic", "evolution", "shortcut", "paths", "flow", "narrative", "rigor", "fields", "envelopes", "footprints", "ribbons", "triad", "leverage", "basins", "spectrum", "conformal", "integrity", "geometry"],
         default="telemetry",
-        help="Plot style: telemetry, diagnostic, evolution, shortcut, paths, flow, narrative, rigor, fields, envelopes, footprints, ribbons, triad, leverage, basins, spectrum, conformal, or integrity (default: telemetry)",
+        help="Plot style: telemetry, diagnostic, evolution, shortcut, paths, flow, narrative, rigor, fields, envelopes, footprints, ribbons, triad, leverage, basins, spectrum, conformal, integrity, or geometry (default: telemetry)",
     )
     run_parser.add_argument(
         "--html",
@@ -489,9 +497,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     plot_parser.add_argument(
         "--style",
-        choices=["telemetry", "diagnostic", "evolution", "shortcut", "paths", "flow", "narrative", "rigor", "fields", "envelopes", "footprints", "ribbons", "triad", "leverage", "basins", "spectrum", "conformal", "integrity"],
+        choices=["telemetry", "diagnostic", "evolution", "shortcut", "paths", "flow", "narrative", "rigor", "fields", "envelopes", "footprints", "ribbons", "triad", "leverage", "basins", "spectrum", "conformal", "integrity", "geometry"],
         default="telemetry",
-        help="Plot style: telemetry, diagnostic, evolution, shortcut, paths, flow, narrative, rigor, fields, envelopes, footprints, ribbons, triad, leverage, basins, spectrum, conformal, or integrity (default: telemetry)",
+        help="Plot style: telemetry, diagnostic, evolution, shortcut, paths, flow, narrative, rigor, fields, envelopes, footprints, ribbons, triad, leverage, basins, spectrum, conformal, integrity, or geometry (default: telemetry)",
     )
     plot_parser.add_argument(
         "--html",
@@ -630,6 +638,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 suffix = "_conformal.png"
             elif args.style == "integrity":
                 suffix = "_integrity.png"
+            elif args.style == "geometry":
+                suffix = "_geometry.png"
             else:
                 suffix = "_telemetry.png"
             plot_target = os.path.join("out", f"{base}{suffix}")

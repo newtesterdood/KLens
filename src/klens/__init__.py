@@ -10,6 +10,7 @@ from klens.encoders import (
 )
 from klens.evidence import analyze_deliberation_integrity
 from klens.exporter import CONFORMAL_COLUMNS, CSVLogExporter, DEFAULT_COLUMNS
+from klens.geometry import analyze_geometric_relationships
 from klens.models import (
     Alert,
     AlertConfig,
@@ -63,6 +64,7 @@ from klens.vis import (
 )
 from klens.vis_basins import extract_koopman_basins_data, render_koopman_basins_dashboard
 from klens.vis_conformal import extract_conformal_koopman_data, render_conformal_koopman_dashboard
+from klens.vis_geometry import extract_geometric_relationships_data, render_geometric_relationships_dashboard
 from klens.vis_integrity import extract_deliberation_integrity_data, render_deliberation_integrity_dashboard
 from klens.vis_leverage import extract_spectral_leverage_data, render_spectral_leverage_dashboard
 from klens.vis_spectrum import extract_multimode_spectrum_data, render_multimode_spectrum_dashboard
@@ -92,6 +94,7 @@ __all__ = [
     "TfidfTextEncoder",
     "TranscriptTurn",
     "analyze_deliberation_integrity",
+    "analyze_geometric_relationships",
     "apply_silent_speaker_carry_forward",
     "classify_geometric_triad",
     "cluster_factions",
@@ -109,6 +112,7 @@ __all__ = [
     "extract_centroid_keywords",
     "extract_conformal_koopman_data",
     "extract_deliberation_integrity_data",
+    "extract_geometric_relationships_data",
     "extract_koopman_basins_data",
     "extract_last_active_states",
     "extract_multimode_spectrum_data",
@@ -125,6 +129,7 @@ __all__ = [
     "render_concept_flow_dashboard",
     "render_conformal_koopman_dashboard",
     "render_deliberation_integrity_dashboard",
+    "render_geometric_relationships_dashboard",
     "render_koopman_basins_dashboard",
     "render_multimode_spectrum_dashboard",
     "render_narrative_dashboard",

@@ -1,6 +1,6 @@
 # KLens Visualization Guide & Fresh Benchmark Walkthroughs
 
-KLens provides **18 `--style` static dashboard modes** (15 primary analytical dashboards plus the default `telemetry` alias, compact `evolution`, and counterfactual `shortcut` views), a **choreographed 3D MP4 video renderer**, a **zero-dependency 6-tab HTML5 interactive explorer**, and an **editorial 4-layer System Architecture Diagram** ([`docs/klens_architecture.html`](klens_architecture.html) · [SVG](../assets/klens_architecture.svg) · [PNG](../assets/klens_architecture.png)). Every visualization reads directly from the exact $d$-dimensional semantic state tensor $Z \in \mathbb{R}^{T \times N \times d}$ and Koopman operator telemetry without altering the underlying spectral solver.
+KLens provides **19 `--style` static dashboard modes** (16 primary analytical dashboards plus the default `telemetry` alias, compact `evolution`, and counterfactual `shortcut` views), a **choreographed 3D MP4 video renderer**, a **zero-dependency 6-tab HTML5 interactive explorer**, and an **editorial 4-layer System Architecture Diagram** ([`docs/klens_architecture.html`](klens_architecture.html) · [SVG](../assets/klens_architecture.svg) · [PNG](../assets/klens_architecture.png)). Every visualization reads directly from the exact $d$-dimensional semantic state tensor $Z \in \mathbb{R}^{T \times N \times d}$ and Koopman operator telemetry without altering the underlying spectral solver.
 
 ![KLens 4-Layer System Architecture](../assets/klens_architecture.png)
 
@@ -16,6 +16,7 @@ KLens provides **18 `--style` static dashboard modes** (15 primary analytical da
 | **Multi-Mode Spectral Waterfall** | `--style spectrum` | Is the debate monotonically decaying, stuck in an oscillatory ping-pong cycle, or experiencing non-normal transient growth? | Detecting hidden secondary deadlock modes ($\lambda_3..\lambda_5$) and overshoot |
 | **Conformal Koopman Certification** | `--style conformal` | How tight is the calibrated disagreement envelope $q_{1-\delta}\hat{\rho}^k$ vs. uncalibrated $C=1$ and conservative $\kappa(W)$, and is the RFF dictionary well-conditioned? | Finite-sample Split CP deadline curves $\widehat{T}_{\text{CK}}(\varepsilon)$ (Corollary 1) and §IV-4 spurious-mode audits (`arXiv:2610.28285`) |
 | **Deliberation Integrity & Conformity** | `--style integrity` | Is convergence evidence-grounded or echo-driven false consensus, what is each agent's Belief Engine `(u, a)` profile, and how robust is the collective decision? | Detecting premature false consensus (DISSENT `2612.03780`), uptake–anchoring profiles (Belief Engine `2605.15343`), and Theorem 2 robustness margins |
+| **Extended Geometric Relationships** | `--style geometry` | Who is a Convex Bridge, Wedge Splitter, Agenda Reframer, Overton Shadow, Pendulum, Moving Goalposts, Broken Record vs. Umbrella, or Procedural Facilitator? | Mapping all 10 extended dynamic & subspace geometric primitives plus group Polytope Topology and Vortex circulation ([GEOMETRIC_RELATIONSHIPS.md](GEOMETRIC_RELATIONSHIPS.md)) |
 | **Spectral Rigor** | `--style rigor` | Is the Koopman operator predictive out-of-sample, and which pairs converged vs. polarized without PCA distortion? | Quantitative validation, peer review, adversarial negotiation audits |
 | **3D Concept Fields** | `--style fields` | Which macro-concepts exist, how closely do they overlap in $d$-space, and which concepts sit on distinct `PC3` strata? | Discovering semantic structure, non-overlapping planes, and concept relations |
 | **3D Positional Envelopes** | `--style envelopes` | How do focal coalitions and dissenters drape across multiple concept strata simultaneously? | Comparing coalition vs. dissenter multi-layer stances and volumetric overlap |
@@ -301,6 +302,24 @@ klens plot samples/real_llm_negotiation_gpt4_coop.json --style integrity --outpu
 
 ![Deliberation Integrity — GPT-4 Cooperative Multi-Agent Negotiation](../assets/vis/gpt4_coop_integrity.png)
 
+### 6G. Extended Geometric Relationships & Deliberation Dynamics Atlas (`--style geometry`)
+
+Extends the core `180° Contrarian` / `90° Orthogonal` triad with **10 dynamic and subspace geometric primitives** (full mathematical specification in [GEOMETRIC_RELATIONSHIPS.md](GEOMETRIC_RELATIONSHIPS.md)):
+
+- **Panel A (Relationship Matrix)**: Per-speaker continuous `[0, 1]` scores across *Convex Bridge*, *Wedge Splitter*, *Agenda Reframer*, *Moving Goalposts*, *Overton Shadow*, *Pendulum*, *Vortex*, and *Procedural Facilitator* (separating floor managers from substantive orthogonal dissenters).
+- **Panel B (Velocity Geometry)**: Velocity Parallelism $\cos(v_i, v_{\text{group}})$ vs. Velocity Persistence $\cos(v_i(t), v_i(t-1))$ exposing Overton Shadows, true return-reversal Pendulums, and group Vortex angular momentum.
+- **Panel C (Grassmannian Frame Rotation & Wedge Splits)**: Round-by-round subspace principal angle $\Theta(V_{t-1}, V_t)$ paired with $\Delta K^*(t)$ attributing Agenda Reframers and Wedge Bifurcations.
+- **Panel D (Dimensionality Spectrum & Polytope Topology)**: Speaker internal effective rank $\text{PR}_i$ (*Broken Record* $\leftrightarrow$ *Umbrella Synthesizer*), Convex Bridge markers, and global polytope classification (*Collapsed Consensus* / *Bipolar Dipole* / *Simplex Standoff* / *Diffuse Multi-Pole*).
+
+```bash
+klens plot samples/debate_bush_clinton_perot_1992.json --style geometry --output assets/vis/bush_1992_geometry.png
+klens plot samples/scotus_trump_v_us_2024.json --style geometry --output assets/vis/scotus_trump_geometry.png
+```
+
+![Extended Geometric Relationships — 1992 Bush-Clinton-Perot Debate](../assets/vis/bush_1992_geometry.png)
+
+![Extended Geometric Relationships — SCOTUS Trump v. United States (2024)](../assets/vis/scotus_trump_geometry.png)
+
 ---
 
 ## 7. Choreographed 3D Concept Fields Video (`--video`)
@@ -353,6 +372,7 @@ from klens import (
     render_concept_fields_video,
     render_conformal_koopman_dashboard,
     render_deliberation_integrity_dashboard,
+    render_geometric_relationships_dashboard,
     render_koopman_basins_dashboard,
     render_multimode_spectrum_dashboard,
     render_positional_envelopes_dashboard,
@@ -363,7 +383,7 @@ from klens import (
     export_interactive_timeline_html,
 )
 
-# 1. One-line render with any of the 18 styles
+# 1. One-line render with any of the 19 styles
 processor, out_png = plot_from_transcript_file(
     transcript_path="samples/debate_bush_clinton_perot_1992.json",
     output_path="out/bush_triad.png",

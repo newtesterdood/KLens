@@ -9,6 +9,7 @@ from klens.alerts import AlertMonitor
 from klens.encoders import TextEncoder, TfidfTextEncoder
 from klens.evidence import analyze_deliberation_integrity
 from klens.exporter import CSVLogExporter
+from klens.geometry import analyze_geometric_relationships
 from klens.models import (
     Alert,
     AlertConfig,
@@ -146,6 +147,7 @@ class LiveTranscriptStreamProcessor:
         self.latest_metrics: Optional[SpectralMetrics] = None
         self.latest_conformal_certificate: Optional[dict[str, object]] = None
         self.latest_integrity_audit: Optional[dict[str, object]] = None
+        self.latest_geometry_audit: Optional[dict[str, object]] = None
 
         if auto_init_csv:
             self.init_csv_log()
@@ -376,6 +378,17 @@ class LiveTranscriptStreamProcessor:
         self.latest_integrity_audit = integrity
         self.latest_stance_matrix = stance_mat
 
+        geometry_audit = analyze_geometric_relationships(
+            Z=Z,
+            speakers=speakers,
+            rounds=rounds,
+            records=records,
+            active_mask=appeared_mask,
+            spoken_mask=spoken_mask,
+            seed=self.hierarchical_config.seed,
+        )
+        self.latest_geometry_audit = geometry_audit
+
         metrics = SpectralMetrics(
             round_id=current_round,
             active_agents_count=N,
@@ -420,6 +433,13 @@ class LiveTranscriptStreamProcessor:
             evidence_collapse_round=integrity["ecp_round"],
             integrity_verdict=str(integrity["integrity_verdict"]),
             decision_robustness_margin=float(integrity["decision_margin"]["certified_margin"]),
+            geometric_roles=dict(geometry_audit["extended_roles"]),
+            polytope_topology=str(geometry_audit["polytope_topology"]["label"]),
+            vortex_circulation_index=float(geometry_audit["vortex_circulation_index"]),
+            max_frame_rotation_deg=float(geometry_audit["max_frame_rotation_deg"]),
+            procedural_facilitators=list(geometry_audit["procedural_facilitators"]),
+            reframer_detected=geometry_audit["reframer_detected"],
+            convex_bridge_detected=geometry_audit["convex_bridge_detected"],
         )
 
         new_alerts = self.alert_monitor.evaluate(metrics)

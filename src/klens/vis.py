@@ -1492,6 +1492,18 @@ def render_spectral_dashboard(
             title=title or "Evidence Saturation, Conformity Audit & Belief Engine Integrity",
             dpi=dpi,
         )
+    elif style == "geometry":
+        from klens.vis_geometry import render_geometric_relationships_dashboard
+
+        return render_geometric_relationships_dashboard(
+            source=source,
+            speakers=speakers,
+            rounds=rounds,
+            output_path=output_path,
+            show=show,
+            title=title or "Extended Geometric Relationships & Deliberation Dynamics Atlas",
+            dpi=dpi,
+        )
 
     # 'telemetry' style
     plt = _ensure_matplotlib(show=show)

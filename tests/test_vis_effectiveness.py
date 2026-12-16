@@ -242,6 +242,7 @@ def test_all_eight_styles_render_legible_nonblank_figures():
         "spectrum": 3,
         "conformal": 5,
         "integrity": 5,
+        "geometry": 5,
     }
     with tempfile.TemporaryDirectory() as tmpdir:
         for style, min_axes in expected_min_axes.items():

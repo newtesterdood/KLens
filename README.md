@@ -15,7 +15,7 @@ Recent foundational research has introduced rigorous mathematical frameworks to 
 
 > 📖 **Research Perspective (Working Draft)**: Read the cross-disciplinary whitepaper on this emerging area of study: [**[DRAFT] Spectral Telemetry and Operator-Theoretic Foundations for Multi-Agent Deliberation**](docs/RESEARCH_PERSPECTIVE.md).
 >
-> 🎨 **Visualization Guide & Fresh Benchmark Walkthroughs**: Explore all 18 `--style` CLI dashboard modes (`conformal`, `integrity`, `triad`, `leverage`, `basins`, `spectrum`, `rigor`, `fields`, `envelopes`, `footprints`, `ribbons`, `flow`, `narrative`, `paths`, `diagnostic`, plus `telemetry`, `evolution`, and counterfactual `shortcut`), the 3D MP4 tour renderer, and the 6-tab HTML5 explorer in [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md). See [**docs/CONFORMAL_KOOPMAN_UPGRADE_PLAN.md**](docs/CONFORMAL_KOOPMAN_UPGRADE_PLAN.md) for the full 3-phase Conformal Koopman + Integrity roadmap (`arXiv:2610.28285`, `2612.03780`, `2605.15343`).
+> 🎨 **Visualization Guide & Fresh Benchmark Walkthroughs**: Explore all 19 `--style` CLI dashboard modes (`geometry`, `conformal`, `integrity`, `triad`, `leverage`, `basins`, `spectrum`, `rigor`, `fields`, `envelopes`, `footprints`, `ribbons`, `flow`, `narrative`, `paths`, `diagnostic`, plus `telemetry`, `evolution`, and counterfactual `shortcut`), the 3D MP4 tour renderer, and the 6-tab HTML5 explorer in [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md). See [**docs/GEOMETRIC_RELATIONSHIPS.md**](docs/GEOMETRIC_RELATIONSHIPS.md) for all 12 geometric primitives, [**docs/CONFORMAL_KOOPMAN_UPGRADE_PLAN.md**](docs/CONFORMAL_KOOPMAN_UPGRADE_PLAN.md) for the 3-phase research roadmap, and [**docs/REPLICATION_BENCHMARK_REPORT.md**](docs/REPLICATION_BENCHMARK_REPORT.md) for real-corpus replication benchmarks.
 >
 > 🏛️ **System Architecture Diagram**: Interactive editorial SVG/HTML blueprint in [**docs/klens_architecture.html**](docs/klens_architecture.html) ([SVG](assets/klens_architecture.svg) · [PNG](assets/klens_architecture.png)).
 
@@ -79,7 +79,9 @@ For low-level dynamical systems tracking, KLens plots the Koopman eigenvalues on
 
 ### 4. Triad, Leverage, Dynamical Basins, Multi-Mode Spectra, 3D Concept Fields & Positional Shapes
 
-Beyond basic eigenvalue telemetry, KLens ships **18 `--style` dashboards** spanning conformal certification, evidence integrity, dynamical flow, counterfactual leverage, triad geometry, and 3D concept strata (see [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md) for full panel-by-panel walkthroughs and fresh benchmark runs):
+Beyond basic eigenvalue telemetry, KLens ships **19 `--style` dashboards** spanning geometric relationships, conformal certification, evidence integrity, dynamical flow, counterfactual leverage, triad geometry, and 3D concept strata (see [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md) for full panel-by-panel walkthroughs and fresh benchmark runs):
+
+* **Extended Geometric Relationships Atlas (`--style geometry`)**: Expands the core `180° Contrarian` / `90° Orthogonal` triad with 10 dynamic & subspace geometric primitives—**Convex Bridge**, **Wedge Splitter**, **Agenda Reframer** (Grassmannian principal angle $\Theta(V_{t-1}, V_t)$), **Moving Goalposts**, **Overton Shadow**, **Vortex** (2D angular momentum), **Pendulum**, **Broken Record vs. Umbrella** (internal effective rank $\text{PR}_i$), **Procedural Facilitator**, and global **Polytope Topology** ([docs/GEOMETRIC_RELATIONSHIPS.md](docs/GEOMETRIC_RELATIONSHIPS.md)).
 
 * **Conformal Koopman Certification & Spectral Conditioning Audit (`--style conformal`)**: Calibrates the spectral envelope prefactor $q_{1-\delta}$ (`arXiv:2610.28285`, Eq. 4–7) against uncalibrated $C=1$ and conservative $\kappa(W)$ bounds, plots Corollary 1 simultaneous deadline curves $\widehat{T}_{\text{CK}}(\varepsilon)$ across $\varepsilon \in [10^{-1}, 10^{-4}]$, distinguishes exchangeable Split CP corpora (`--calibration-dir`) from single-trace empirical sub-trajectories, and sweeps RFF dictionary width $D$ to guard against $\kappa(W)$-driven spurious near-unit eigenvalues (§IV-4).
 * **Evidence Saturation, Conformity Audit & Belief Engine Integrity (`--style integrity`)**: Tracks DISSENT evidence novelty decay & Evidence Collapse Point (`arXiv:2612.03780`), decomposes agent transitions into Evidence-Grounded Shifts vs. Echo Assimilation vs. Isolation (`arXiv:2606.00820`), maps Belief Engine log-odds Uptake–Anchoring `(u, a)` profiles (`arXiv:2605.15343`), and certifies collective stance robustness via Theorem 2 (`arXiv:2610.28285`).
@@ -438,6 +440,7 @@ klens plot samples/debate_bush_clinton_perot_1992.json --style basins --output o
 klens plot samples/scotus_trump_v_us_2024.json --style spectrum --output out/scotus_trump_spectrum.png
 klens plot samples/scotus_trump_v_us_2024.json --style conformal --output out/scotus_trump_conformal.png
 klens plot samples/scotus_trump_v_us_2024.json --style integrity --output out/scotus_trump_integrity.png
+klens plot samples/scotus_trump_v_us_2024.json --style geometry --output out/scotus_trump_geometry.png
 
 # Pure-CPU ONNX Hybrid encoder (MiniLM dense + DeBERTa NLI polarity) + Split CP calibration
 klens run samples/scotus_trump_v_us_2024.json \
@@ -498,6 +501,7 @@ from klens import (
     render_koopman_basins_dashboard,
     render_conformal_koopman_dashboard,
     render_deliberation_integrity_dashboard,
+    render_geometric_relationships_dashboard,
     render_multimode_spectrum_dashboard,
     render_positional_envelopes_dashboard,
     render_positional_footprints_dashboard,
@@ -507,11 +511,11 @@ from klens import (
     export_interactive_timeline_html,
 )
 
-# --- Option A: One-line transcript visualization (any of the 18 styles) ---
+# --- Option A: One-line transcript visualization (any of the 19 styles) ---
 processor, saved_path = plot_from_transcript_file(
     transcript_path="samples/debate_bush_clinton_perot_1992.json",
     output_path="out/bush_triad.png",
-    style="triad",  # conformal | integrity | triad | leverage | basins | spectrum | rigor | fields | envelopes | footprints | ribbons | paths | flow | narrative | diagnostic | telemetry | evolution | shortcut
+    style="triad",  # geometry | conformal | integrity | triad | leverage | basins | spectrum | rigor | fields | envelopes | footprints | ribbons | paths | flow | narrative | diagnostic | telemetry | evolution | shortcut
     show=False,
 )
 # Emit additional views from the same processed stream without re-embedding

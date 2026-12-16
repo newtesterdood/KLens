@@ -160,6 +160,13 @@ class SpectralMetrics:
     evidence_collapse_round: Optional[int] = None
     integrity_verdict: str = ""
     decision_robustness_margin: Optional[float] = None
+    geometric_roles: dict[str, str] = field(default_factory=dict)
+    polytope_topology: str = ""
+    vortex_circulation_index: float = 0.0
+    max_frame_rotation_deg: float = 0.0
+    procedural_facilitators: List[str] = field(default_factory=list)
+    reframer_detected: Optional[str] = None
+    convex_bridge_detected: Optional[str] = None
 
     def __post_init__(self):
         if self.orthogonal_agent_detected and not self.rogue_agent_detected:
