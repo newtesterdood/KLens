@@ -17,14 +17,14 @@ if TYPE_CHECKING:
 
 QUADRANT_COLORS: Dict[str, str] = {
     "Principled Holdout": "#ea580c",
-    "Consensus Bridge": "#059669",
+    "Keystone Stabilizer": "#059669",
     "Pure Friction": "#dc2626",
     "Redundant Echo": "#64748b",
 }
 
 QUADRANT_BADGES: Dict[str, str] = {
     "Principled Holdout": "Holdout",
-    "Consensus Bridge": "Bridge",
+    "Keystone Stabilizer": "Stabilizer",
     "Pure Friction": "Friction",
     "Redundant Echo": "Echo",
 }
@@ -148,10 +148,10 @@ def _classify_leverage_quadrant(
     if abs(delta_l2) <= eps_l2 and abs(delta_k) <= eps_k:
         return "Redundant Echo"
     if delta_l2 < 0.0:
-        return "Consensus Bridge"
+        return "Keystone Stabilizer"
     if delta_l2 > 0.0:
         return "Principled Holdout" if delta_k > 0.0 else "Pure Friction"
-    return "Consensus Bridge" if delta_k > 0.0 else "Redundant Echo"
+    return "Keystone Stabilizer" if delta_k > 0.0 else "Redundant Echo"
 
 
 def _has_real_feature_names(feature_names: Sequence[str], d: int) -> bool:
@@ -288,7 +288,7 @@ def extract_spectral_leverage_data(
     speaker_leverage: List[Dict[str, Any]] = []
     quadrant_counts: Dict[str, int] = {
         "Principled Holdout": 0,
-        "Consensus Bridge": 0,
+        "Keystone Stabilizer": 0,
         "Pure Friction": 0,
         "Redundant Echo": 0,
     }
@@ -569,7 +569,7 @@ def _draw_quadrant_panel(ax, data: Dict[str, Any]) -> None:
     ax.text(
         0.02,
         0.97,
-        "Consensus Bridge\n(Δ|λ₂| < 0 • Stabilizer)",
+        "Keystone Stabilizer\n(Δ|λ₂| < 0 • Stabilizer)",
         transform=ax.transAxes,
         ha="left",
         va="top",
@@ -801,7 +801,7 @@ def _draw_impact_strip_panel(ax, data: Dict[str, Any], max_ranked: int = 8) -> N
         edgecolor="white",
         linewidth=0.7,
         alpha=0.92,
-        label="Friction Shift Δ|λ₂|⁽⁻ⁱ⁾ (Orange = Holdout Friction, Green = Bridge Stabilizer)",
+        label="Friction Shift Δ|λ₂|⁽⁻ⁱ⁾ (Orange = Holdout Friction, Green = Keystone Stabilizer)",
         zorder=3,
     )
 
@@ -864,14 +864,14 @@ def _draw_impact_strip_panel(ax, data: Dict[str, Any], max_ranked: int = 8) -> N
     for tick_lbl, item in zip(ax.get_yticklabels(), ranked):
         tick_lbl.set_color(QUADRANT_COLORS.get(item["quadrant"], "#0f172a"))
 
-    ax.set_xlabel("Friction Leverage Δ|λ₂|⁽⁻ⁱ⁾  (Orange = Holdout Friction, Green = Bridge Stabilizer)", fontsize=8.8, color="#9a3412", fontweight="bold")
+    ax.set_xlabel("Friction Leverage Δ|λ₂|⁽⁻ⁱ⁾  (Orange = Holdout Friction, Green = Keystone Stabilizer)", fontsize=8.8, color="#9a3412", fontweight="bold")
     ax_top.set_xlabel("Diversity Leverage ΔK*⁽⁻ⁱ⁾  (Blue = Independent Channel, Slate = Redundant)", fontsize=8.8, color="#1d4ed8", fontweight="bold", labelpad=5)
     ax.tick_params(axis="x", colors="#9a3412", labelsize=8.2)
     ax_top.tick_params(axis="x", colors="#1d4ed8", labelsize=8.2)
     ax.grid(True, axis="x", linestyle=":", alpha=0.40, zorder=0)
 
     ax.set_title(
-        "C. Ranked Counterfactual Impact Strip (Top Keystones & Consensus Bridges)",
+        "C. Ranked Counterfactual Impact Strip (Top Holdouts & Keystone Stabilizers)",
         loc="left",
         fontsize=11.0,
         fontweight="bold",

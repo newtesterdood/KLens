@@ -121,23 +121,28 @@ def render_geometric_relationships_dashboard(
 
     profiles: List[Dict[str, object]] = list(data["speaker_profiles"])
     poly = dict(data["polytope_topology"])
+    shear = dict(data["shear"])
+    limit_cycle = dict(data["limit_cycle"])
     rotations: List[Dict[str, object]] = list(data["round_rotations"])
     vortex_idx = float(data["vortex_circulation_index"])
     max_rot = float(data["max_frame_rotation_deg"])
     reframer = data["reframer_detected"]
     bridge = data["convex_bridge_detected"]
+    bridge_applicable = bool(data.get("bridge_applicable", True))
+    anchor = data.get("anchor_detected")
+    satellite = data.get("satellite_detected")
     facilitators = list(data["procedural_facilitators"])
 
-    fig = plt.figure(figsize=(17.2, 11.6), facecolor="white")
+    fig = plt.figure(figsize=(18.2, 12.0), facecolor="white")
     gs = fig.add_gridspec(
         2,
         2,
-        height_ratios=[1.08, 1.0],
-        width_ratios=[1.12, 1.0],
+        height_ratios=[1.10, 1.0],
+        width_ratios=[1.26, 1.0],
         hspace=0.40,
-        wspace=0.29,
-        left=0.145,
-        right=0.935,
+        wspace=0.28,
+        left=0.165,
+        right=0.940,
         top=0.855,
         bottom=0.075,
     )
@@ -149,16 +154,18 @@ def render_geometric_relationships_dashboard(
     for ax in (ax_b, ax_c, ax_d):
         _style_axis(ax)
 
-    fig.text(0.055, 0.955, title, fontsize=15.4, fontweight="bold", color="#0f172a", ha="left", va="top")
+    fig.text(0.045, 0.956, title, fontsize=15.4, fontweight="bold", color="#0f172a", ha="left", va="top")
     ref_s = short_map[reframer] if reframer in short_map else "None"
-    br_s = short_map[bridge] if bridge in short_map else "None"
+    br_s = short_map[bridge] if bridge in short_map else ("n/a (<2 multi-member)" if not bridge_applicable else "None")
+    anc_s = short_map[anchor] if anchor in short_map else "None"
+    sat_s = short_map[satellite] if satellite in short_map else "None"
     fac_s = ", ".join(short_map.get(f, f) for f in facilitators[:3]) if facilitators else "None"
     fig.text(
-        0.055,
+        0.045,
         0.922,
         f"Polytope: {poly['label']} (K*={poly['terminal_k_star']:.2f}, θ̄={poly['mean_pairwise_angle_deg']:.0f}°)  |  "
-        f"Max Rotation={max_rot:.1f}° (Reframer: {ref_s})  |  Bridge: {br_s}  |  Facilitators: {fac_s}",
-        fontsize=9.9,
+        f"Max Rot={max_rot:.1f}° ({ref_s})  |  Anchor: {anc_s}  |  Bridge: {br_s}  |  Satellite: {sat_s}  |  Fac: {fac_s}",
+        fontsize=9.3,
         color="#475569",
         ha="left",
         va="top",
@@ -171,11 +178,13 @@ def render_geometric_relationships_dashboard(
         "Diffuse Multi-Pole": ("#eff6ff", "#2563eb", "#1e3a8a"),
     }
     p_fc, p_ec, p_tc = poly_colors.get(str(poly["label"]), ("#f8fafc", "#64748b", "#334155"))
+    shear_badge = "SHEAR" if shear.get("detected") else f"MIGS={shear.get('migration_count', 0)}"
+    cyc_badge = f"CYCLE {limit_cycle['period_rounds']:.1f}r" if limit_cycle.get("detected") and limit_cycle.get("period_rounds") else f"VORTEX {vortex_idx:.2f}"
     fig.text(
-        0.935,
-        0.946,
-        f"{str(poly['label']).upper()}  |  VORTEX {vortex_idx:.2f}",
-        fontsize=9.0,
+        0.940,
+        0.948,
+        f"{str(poly['label']).upper()}  |  {shear_badge}  |  {cyc_badge}",
+        fontsize=8.7,
         fontweight="bold",
         color=p_tc,
         ha="right",
@@ -183,8 +192,10 @@ def render_geometric_relationships_dashboard(
         bbox=dict(boxstyle="round,pad=0.38", facecolor=p_fc, edgecolor=p_ec, linewidth=1.1),
     )
 
-    # Panel A: Speaker x Geometric Relationship Signature Heatmap
     cols = [
+        ("anchor_score", "Anchor"),
+        ("orbiter_score", "Orbiter"),
+        ("satellite_score", "Satellite"),
         ("bridge_score", "Bridge"),
         ("wedge_score", "Wedge"),
         ("reframer_score", "Reframer"),
@@ -203,45 +214,61 @@ def render_geometric_relationships_dashboard(
     mat = np.array([[float(p[k]) for k, _ in cols] for p in sorted_profs], dtype=float)
     ax_a.imshow(mat, cmap="YlGnBu", vmin=0.0, vmax=1.0, aspect="auto", zorder=2)
     ax_a.set_xticks(np.arange(len(cols)))
-    ax_a.set_xticklabels([lbl for _, lbl in cols], fontsize=8.4, fontweight="bold", rotation=22, ha="right")
+    ax_a.set_xticklabels([lbl for _, lbl in cols], fontsize=8.0, fontweight="bold", rotation=28, ha="right")
     ax_a.set_yticks(np.arange(len(sorted_profs)))
 
     short_role_tag = {
-        "Procedural Facilitator": "Facilitator",
-        "Moving Goalposts": "Goalposts",
+        "Procedural Facilitator": "Fac",
+        "Moving Goalposts": "Goalpost",
         "Pendulum": "Pendulum",
         "Agenda Reframer": "Reframer",
         "Wedge Splitter": "Wedge",
         "Overton Shadow": "Shadow",
         "Convex Bridge": "Bridge",
-        "Substantive Orthogonal": "Orthogonal",
-        "Contrarian (180°)": "Contrarian",
+        "Anchor": "Anchor",
+        "Orbiter": "Orbiter",
+        "Converger": "Conv",
+        "Diverger": "Div",
+        "Spiral In": "SpIn",
+        "Spiral Out": "SpOut",
+        "Satellite": "Sat",
+        "Substantive Orthogonal": "Ortho",
+        "Contrarian (180°)": "Contra",
         "Radial Outlier": "Outlier",
-        "Consensus Core": "Consensus",
+        "Consensus Core": "Core",
     }
-    row_labels = [
-        f"{short_map[str(p['speaker'])]} [{short_role_tag.get(str(p['extended_role']), str(p['extended_role']))}]"
-        for p in sorted_profs
-    ]
-    ax_a.set_yticklabels(row_labels, fontsize=8.1, color="#1e293b")
+
+    row_labels: List[str] = []
+    for p in sorted_profs:
+        tags = [short_role_tag.get(str(t), str(t)) for t in p.get("layer2_tags", [])]
+        if tags:
+            badge = "+".join(tags[:2])
+        else:
+            badge = short_role_tag.get(str(p["extended_role"]), str(p["extended_role"]))
+        rv = float(p.get("radial_velocity", 0.0))
+        rv_arrow = " ↓" if rv <= -0.08 else (" ↑" if rv >= 0.08 else "")
+        row_labels.append(f"{short_map[str(p['speaker'])]} [{badge}]{rv_arrow}")
+
+    ax_a.set_yticklabels(row_labels, fontsize=7.9, color="#1e293b")
     for r_i in range(mat.shape[0]):
         for c_i in range(mat.shape[1]):
             val = float(mat[r_i, c_i])
             txt_col = "white" if val >= 0.56 else "#1e293b"
-            ax_a.text(c_i, r_i, f"{val:.2f}", ha="center", va="center", fontsize=7.6, color=txt_col, fontweight="bold" if val >= 0.45 else "normal")
+            ax_a.text(c_i, r_i, f"{val:.2f}", ha="center", va="center", fontsize=7.2, color=txt_col, fontweight="bold" if val >= 0.45 else "normal")
     for spine in ax_a.spines.values():
         spine.set_color("#cbd5e1")
-    ax_a.set_title("A. Speaker Geometric Relationship Matrix (All 10 Primitives)", fontsize=11.3, fontweight="bold", color="#0f172a", pad=9)
+    ax_a.set_title("A. Speaker Layer 2 Motion & Relational Signature Matrix (Multi-Label)", fontsize=11.1, fontweight="bold", color="#0f172a", pad=9)
 
-    # Panel B: Velocity Geometry (Overton Shadow vs. Pendulum vs. Goalposts & Vortex)
     role_palette = {
         "Procedural Facilitator": "#64748b",
         "Moving Goalposts": "#dc2626",
         "Pendulum": "#ea580c",
+        "Anchor": "#0f766e",
         "Agenda Reframer": "#2563eb",
         "Wedge Splitter": "#9333ea",
         "Overton Shadow": "#0d9488",
         "Convex Bridge": "#059669",
+        "Satellite": "#db2777",
         "Substantive Orthogonal": "#ca8a04",
         "Contrarian (180°)": "#b91c1c",
         "Radial Outlier": "#7c3aed",
@@ -400,8 +427,8 @@ def render_geometric_relationships_dashboard(
 
     ax_d.set_yticks(ys_d)
     ax_d.set_yticklabels([short_map[str(p["speaker"])] for p in rank_profs], fontsize=8.3)
-    ax_d.set_xlim(0.0, max(prs + [2.0]) * 1.42)
-    ax_d.set_ylim(-0.7, len(rank_profs) + 0.9)
+    ax_d.set_xlim(0.0, max(prs + [2.0]) * 1.48)
+    ax_d.set_ylim(-0.7, len(rank_profs) + 1.85)
     ax_d.set_xlabel("Internal Effective Rank PRᵢ  (Broken Record ← → Umbrella Synthesizer)", fontsize=9.6, fontweight="bold", color="#1e293b")
     ax_d.set_title("D. Speaker Dimensionality Spectrum & Polytope Topology", fontsize=11.3, fontweight="bold", color="#0f172a", pad=9)
 
@@ -412,12 +439,14 @@ def render_geometric_relationships_dashboard(
         Patch(facecolor="#10b981", label="Umbrella Synthesizer"),
     ]
     ax_d.legend(handles=legend_handles, loc="lower right", fontsize=7.8, frameon=True, facecolor="white", edgecolor="#e2e8f0", framealpha=0.94)
+    cyc_info = f"Cycle T={limit_cycle['period_rounds']:.1f}r" if limit_cycle.get("detected") and limit_cycle.get("period_rounds") else "Cycle: None"
+    sh_info = f"Shear: {'YES' if shear.get('detected') else 'NO'} (migs={shear.get('migration_count', 0)})"
     ax_d.text(
         0.985,
         0.96,
-        f"Polytope: {poly['label']}\nFactions={poly['faction_count']} | K*={poly['terminal_k_star']:.2f} | θ̄={poly['mean_pairwise_angle_deg']:.0f}°",
+        f"Polytope: {poly['label']}\nFactions={poly['faction_count']} | K*={poly['terminal_k_star']:.2f} | θ̄={poly['mean_pairwise_angle_deg']:.0f}°\n{sh_info} | {cyc_info}",
         transform=ax_d.transAxes,
-        fontsize=8.0,
+        fontsize=7.7,
         fontweight="bold",
         color=p_tc,
         ha="right",

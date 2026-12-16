@@ -159,3 +159,161 @@ def test_geometry_dashboard_cli_and_api_rendering():
         fig = render_geometric_relationships_dashboard(Z_raw, output_path=out_raw, dpi=110)
         assert fig is not None and len(fig.axes) >= 5
         assert os.path.getsize(out_raw) > 10000
+
+
+def test_planted_converger_diverger_anchor_orbiter_and_spirals():
+    T = 6
+    # 1. Pure Converger vs. Pure Diverger around static centroid at origin
+    Z_rad = np.zeros((T, 4, 3), dtype=float)
+    for t in range(T):
+        r_conv = 2.0 - 0.30 * t
+        r_div = 0.4 + 0.30 * t
+        Z_rad[t, 0] = [r_conv, 0.0, 0.0]
+        Z_rad[t, 1] = [-r_conv, 0.0, 0.0]
+        Z_rad[t, 2] = [0.0, r_div, 0.0]
+        Z_rad[t, 3] = [0.0, -r_div, 0.0]
+    res_rad = analyze_geometric_relationships(Z_rad, speakers=["ConvA", "ConvB", "DivA", "DivB"])
+    profs_rad = {p["speaker"]: p for p in res_rad["speaker_profiles"]}
+    assert profs_rad["ConvA"]["radial_velocity"] < -0.15
+    assert "Converger" in profs_rad["ConvA"]["layer2_tags"]
+    assert profs_rad["DivA"]["radial_velocity"] > 0.15
+    assert "Diverger" in profs_rad["DivA"]["layer2_tags"]
+    assert len(profs_rad["ConvA"]["per_round"]["radial_velocity"]) == T
+
+    # 2. Path-Length Anchor in a drifting room vs. Orbiter at constant radius
+    Z_ao = np.zeros((T, 4, 3), dtype=float)
+    for t in range(T):
+        drift = 0.6 * t
+        Z_ao[t, 0] = [0.0, 0.0, 1.0]
+        Z_ao[t, 1] = [drift + 1.0, 0.2, 0.0]
+        Z_ao[t, 2] = [drift + 1.0, -0.2, 0.0]
+        Z_ao[t, 3] = [drift + 1.2, 0.0, 0.1]
+    res_ao = analyze_geometric_relationships(Z_ao, speakers=["Anchor", "Drift1", "Drift2", "Drift3"])
+    profs_ao = {p["speaker"]: p for p in res_ao["speaker_profiles"]}
+    assert profs_ao["Anchor"]["anchor_score"] >= 0.70
+    assert profs_ao["Anchor"]["anchor_score"] > profs_ao["Drift1"]["anchor_score"] + 0.50
+    assert "Anchor" in profs_ao["Anchor"]["layer2_tags"]
+    assert res_ao["anchor_detected"] == "Anchor"
+
+    # Constant-radius orbiter must read as Orbiter, NOT Anchor
+    Z_orb = np.zeros((8, 4, 3), dtype=float)
+    for t in range(8):
+        th = t * (math.pi / 4.0)
+        Z_orb[t, 0] = [math.cos(th), math.sin(th), 0.0]
+        Z_orb[t, 1] = [0.1 * t, 0.0, 0.2]
+        Z_orb[t, 2] = [0.1 * t, 0.0, -0.2]
+        Z_orb[t, 3] = [0.1 * t, 0.0, 0.0]
+    res_orb = analyze_geometric_relationships(Z_orb, speakers=["Orbiter", "C1", "C2", "C3"])
+    profs_orb = {p["speaker"]: p for p in res_orb["speaker_profiles"]}
+    assert profs_orb["Orbiter"]["orbiter_score"] >= 0.80
+    assert "Orbiter" in profs_orb["Orbiter"]["layer2_tags"]
+    assert profs_orb["Orbiter"]["anchor_score"] < 0.25
+    assert "Anchor" not in profs_orb["Orbiter"]["layer2_tags"]
+
+    # 3. Spiral In vs. Spiral Out
+    Z_sp = np.zeros((8, 4, 3), dtype=float)
+    for t in range(8):
+        th = t * (math.pi / 3.5)
+        r_in = 2.0 * (0.82 ** t)
+        r_out = 0.4 * (1.22 ** t)
+        Z_sp[t, 0] = [r_in * math.cos(th), r_in * math.sin(th), 0.0]
+        Z_sp[t, 1] = [-r_in * math.cos(th), -r_in * math.sin(th), 0.0]
+        Z_sp[t, 2] = [r_out * math.cos(th), r_out * math.sin(th), 0.5]
+        Z_sp[t, 3] = [-r_out * math.cos(th), -r_out * math.sin(th), -0.5]
+    res_sp = analyze_geometric_relationships(Z_sp, speakers=["SpIn1", "SpIn2", "SpOut1", "SpOut2"])
+    profs_sp = {p["speaker"]: p for p in res_sp["speaker_profiles"]}
+    assert profs_sp["SpIn1"]["spiral_score"] < -0.06
+    assert "Spiral In" in profs_sp["SpIn1"]["layer2_tags"]
+    assert profs_sp["SpOut1"]["spiral_score"] > 0.06
+    assert "Spiral Out" in profs_sp["SpOut1"]["layer2_tags"]
+
+
+def test_planted_satellite_shear_limit_cycle_and_multilabel_bridge():
+    # 1. Satellite inside persistent faction + Room-Level Shear (0 migrations)
+    T = 6
+    Z_sat = np.zeros((T, 6, 3), dtype=float)
+    for t in range(T):
+        Z_sat[t, 0] = [1.0, 0.02, 0.0]
+        Z_sat[t, 1] = [0.99, -0.02, 0.0]
+        Z_sat[t, 2] = [0.98, 0.02 + 0.09 * t, 0.04 * t]
+        Z_sat[t, 3] = [0.0, 1.0, 0.0]
+        Z_sat[t, 4] = [0.02, 0.99, 0.0]
+        Z_sat[t, 5] = [-0.02, 0.98, 0.0]
+    res_sat = analyze_geometric_relationships(
+        Z_sat,
+        speakers=["A1", "A2", "SatA", "B1", "B2", "B3"],
+    )
+    profs_sat = {p["speaker"]: p for p in res_sat["speaker_profiles"]}
+    assert profs_sat["SatA"]["faction_persistence"] >= 0.70
+    assert profs_sat["SatA"]["satellite_slope"] > 0.05
+    assert profs_sat["SatA"]["satellite_score"] >= 0.45
+    assert "Satellite" in profs_sat["SatA"]["layer2_tags"]
+    assert res_sat["satellite_detected"] == "SatA"
+    assert res_sat["shear"]["detected"] is True
+    assert res_sat["shear"]["migration_count"] == 0
+
+    # 2. Bridge not_applicable when < 2 multi-member factions (3 singleton speakers)
+    Z_3spk = np.array([
+        [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.5, 0.5, 0.0]],
+        [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.5, 0.5, 0.0]],
+        [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.5, 0.5, 0.0]],
+    ], dtype=float)
+    res_3 = analyze_geometric_relationships(Z_3spk, speakers=["P1", "P2", "Mid"])
+    assert res_3["bridge_applicable"] is False
+    assert res_3["bridge_status"] == "not_applicable"
+    assert res_3["convex_bridge_detected"] is None
+
+    # 3. Multi-label co-occurrence: Anchor + Convex Bridge simultaneously
+    # Room drifts in z from 1.0 -> 0.0 toward SteadyBridge waiting at [0.5, 0.5, 0.0]
+    Z_ml = np.zeros((5, 5, 3), dtype=float)
+    for t in range(5):
+        s = 0.25 * (4 - t)
+        Z_ml[t, 0] = [1.0, 0.0, s]
+        Z_ml[t, 1] = [0.98, 0.02, s]
+        Z_ml[t, 2] = [0.0, 1.0, s]
+        Z_ml[t, 3] = [0.02, 0.98, s]
+        Z_ml[t, 4] = [0.5, 0.5, 0.0]
+    res_ml = analyze_geometric_relationships(Z_ml, speakers=["A1", "A2", "B1", "B2", "SteadyBridge"])
+    profs_ml = {p["speaker"]: p for p in res_ml["speaker_profiles"]}
+    assert "Anchor" in profs_ml["SteadyBridge"]["layer2_tags"]
+    assert "Convex Bridge" in profs_ml["SteadyBridge"]["layer2_tags"]
+
+    # 4. Planted Limit Cycle with known period T = 4.0 rounds
+    T_cyc = 12
+    Z_cyc = np.zeros((T_cyc, 3, 2), dtype=float)
+    for t in range(T_cyc):
+        th = t * (2.0 * math.pi / 4.0)
+        for i in range(3):
+            ph = th + i * (2.0 * math.pi / 3.0)
+            Z_cyc[t, i] = [math.cos(ph), math.sin(ph)]
+    res_cyc = analyze_geometric_relationships(Z_cyc, speakers=["C1", "C2", "C3"])
+    assert res_cyc["limit_cycle"]["detected"] is True
+    assert 3.4 <= float(res_cyc["limit_cycle"]["period_rounds"]) <= 4.6
+
+
+def test_silent_carry_forward_speaker_not_anchor():
+    Z = np.zeros((5, 4, 3), dtype=float)
+    spoken = np.ones((5, 4), dtype=bool)
+    spoken[1:, 0] = False
+    for t in range(5):
+        drift = 0.6 * t
+        Z[t, 0] = [0.0, 0.0, 1.0] if t == 0 else [0.0, 0.0, 0.0]
+        Z[t, 1] = [drift + 1.0, 0.2, 0.0]
+        Z[t, 2] = [drift + 1.0, -0.2, 0.0]
+        Z[t, 3] = [drift + 1.2, 0.0, 0.1]
+    res = analyze_geometric_relationships(Z, speakers=["SilentOne", "D1", "D2", "D3"], spoken_mask=spoken)
+    profs = {p["speaker"]: p for p in res["speaker_profiles"]}
+    assert profs["SilentOne"]["anchor_score"] == 0.0
+    assert "Anchor" not in profs["SilentOne"]["layer2_tags"]
+
+
+def test_layer1_triad_invariance():
+    from klens.spectral import classify_geometric_triad
+
+    rng = np.random.RandomState(11)
+    Z = rng.randn(5, 6, 8)
+    speakers = [f"S{i}" for i in range(6)]
+    triad_direct, contra_direct = classify_geometric_triad(Z, speakers=speakers, seed=42)
+    res = analyze_geometric_relationships(Z, speakers=speakers, seed=42)
+    assert res["triad_roles"] == triad_direct
+    assert res["contrarian_detected"] == contra_direct

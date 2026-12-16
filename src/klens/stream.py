@@ -434,12 +434,18 @@ class LiveTranscriptStreamProcessor:
             integrity_verdict=str(integrity["integrity_verdict"]),
             decision_robustness_margin=float(integrity["decision_margin"]["certified_margin"]),
             geometric_roles=dict(geometry_audit["extended_roles"]),
+            layer2_tags=dict(geometry_audit["layer2_tags"]),
             polytope_topology=str(geometry_audit["polytope_topology"]["label"]),
             vortex_circulation_index=float(geometry_audit["vortex_circulation_index"]),
             max_frame_rotation_deg=float(geometry_audit["max_frame_rotation_deg"]),
             procedural_facilitators=list(geometry_audit["procedural_facilitators"]),
             reframer_detected=geometry_audit["reframer_detected"],
             convex_bridge_detected=geometry_audit["convex_bridge_detected"],
+            anchor_detected=geometry_audit["anchor_detected"],
+            satellite_detected=geometry_audit["satellite_detected"],
+            shear_detected=bool(geometry_audit["shear"]["detected"]),
+            limit_cycle_detected=bool(geometry_audit["limit_cycle"]["detected"]),
+            limit_cycle_period=geometry_audit["limit_cycle"]["period_rounds"],
         )
 
         new_alerts = self.alert_monitor.evaluate(metrics)

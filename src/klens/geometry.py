@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections import Counter
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -14,7 +15,10 @@ from klens.spectral import (
     classify_geometric_triad,
     cluster_factions,
     compute_effective_channels_k_star,
+    compute_multi_cluster_residuals,
+    detect_cluster_migrations,
 )
+from klens.vis_spectrum import _solve_prefix_operator
 
 _PROCEDURAL_PATTERNS = re.compile(
     r"\b("
@@ -32,6 +36,20 @@ def _unit_vec(v: np.ndarray) -> Tuple[np.ndarray, float]:
     if n <= 1e-12:
         return np.zeros_like(v, dtype=float), 0.0
     return v / n, n
+
+
+def _smooth_series(values: Sequence[float], window: int = 3) -> List[float]:
+    arr = np.asarray(values, dtype=float)
+    n = arr.size
+    if n == 0 or window <= 1:
+        return [float(v) for v in arr]
+    half = window // 2
+    out: List[float] = []
+    for idx in range(n):
+        lo = max(0, idx - half)
+        hi = min(n, idx + half + 1)
+        out.append(float(np.mean(arr[lo:hi])))
+    return out
 
 
 def _effective_rank_from_rows(X: np.ndarray) -> float:
@@ -64,7 +82,10 @@ def _subspace_basis(X: np.ndarray, rank: int = 2) -> Optional[np.ndarray]:
     return Vt[:k].T
 
 
-def _grassmann_principal_angle_deg(Q1: Optional[np.ndarray], Q2: Optional[np.ndarray]) -> Tuple[float, Optional[np.ndarray]]:
+def _grassmann_principal_angle_deg(
+    Q1: Optional[np.ndarray],
+    Q2: Optional[np.ndarray],
+) -> Tuple[float, Optional[np.ndarray]]:
     if Q1 is None or Q2 is None:
         return 0.0, None
     M = Q1.T @ Q2
@@ -74,7 +95,6 @@ def _grassmann_principal_angle_deg(Q1: Optional[np.ndarray], Q2: Optional[np.nda
     min_sv = float(np.clip(svals[-1], 0.0, 1.0))
     angle_deg = float(math.degrees(math.acos(min_sv)))
 
-    # Extract the novel direction in Q2 orthogonal to Q1
     perp = Q2 - Q1 @ (Q1.T @ Q2)
     perp_norms = np.linalg.norm(perp, axis=0)
     if perp_norms.size == 0 or float(np.max(perp_norms)) <= 1e-9:
@@ -94,7 +114,6 @@ def _compute_procedural_scores(
     T, N, d = Z_cf.shape
     scores: Dict[str, float] = {}
 
-    # Geometric component: low projection onto the top-k substantive subspace across all active turns
     active_vecs = Z_cf[spoken_mask] if np.any(spoken_mask) else Z_cf[appeared_mask]
     Q_sub = _subspace_basis(active_vecs, rank=min(3, max(1, N - 1), d)) if active_vecs.size > 0 else None
 
@@ -118,7 +137,6 @@ def _compute_procedural_scores(
 
     med_energy = float(np.median(sub_energy)) if N > 0 else 0.5
 
-    # Optional text telemetry (short utterances, question/procedural cues, broad round presence)
     text_by_spk: Dict[str, List[str]] = {s: [] for s in speakers}
     if records:
         spk_set = set(speakers)
@@ -148,6 +166,66 @@ def _compute_procedural_scores(
         scores[spk] = round(float(np.clip(raw, 0.0, 1.0)), 4)
 
     return scores
+
+
+def _detect_limit_cycle_from_delta(
+    Delta_flat: np.ndarray,
+    num_rff: int = 100,
+    seed: int = 42,
+) -> Dict[str, object]:
+    T = Delta_flat.shape[0]
+    if T < 3:
+        return {
+            "detected": False,
+            "dominant_magnitude": 0.0,
+            "period_rounds": None,
+            "angle_deg": None,
+            "complex_mode_count": 0,
+        }
+
+    _, sub_eigs, _ = _solve_prefix_operator(Delta_flat, num_rff=num_rff, seed=seed)
+    osc_modes: List[Tuple[float, float, float]] = []
+    for ev in sub_eigs:
+        im = float(ev.imag)
+        if im > 1e-4:
+            mag = float(abs(ev))
+            arg = abs(float(math.atan2(im, float(ev.real))))
+            if arg > 1e-6:
+                period = float(2.0 * math.pi / arg)
+                osc_modes.append((mag, period, float(math.degrees(arg))))
+
+    if not osc_modes:
+        return {
+            "detected": False,
+            "dominant_magnitude": 0.0,
+            "period_rounds": None,
+            "angle_deg": None,
+            "complex_mode_count": 0,
+        }
+
+    osc_modes.sort(key=lambda item: -item[0])
+    top_mag, top_period, top_ang = osc_modes[0]
+    detected = bool(0.85 <= top_mag <= 1.15 and 2.0 <= top_period <= max(24.0, float(T) * 4.0))
+    return {
+        "detected": detected,
+        "dominant_magnitude": round(top_mag, 4),
+        "period_rounds": round(top_period, 2),
+        "angle_deg": round(top_ang, 2),
+        "complex_mode_count": len(osc_modes),
+    }
+
+
+def _ols_slope(xs: Sequence[float], ys: Sequence[float]) -> float:
+    ax = np.asarray(xs, dtype=float)
+    ay = np.asarray(ys, dtype=float)
+    if ax.size < 2:
+        return 0.0
+    xm = float(np.mean(ax))
+    ym = float(np.mean(ay))
+    den = float(np.sum((ax - xm) ** 2))
+    if den <= 1e-12:
+        return 0.0
+    return float(np.sum((ax - xm) * (ay - ym)) / den)
 
 
 def analyze_geometric_relationships(
@@ -188,7 +266,21 @@ def analyze_geometric_relationships(
         active_mask=appeared_mask,
     )
 
-    # 1. Procedural Facilitator vs. Substantive Orthogonal
+    local_residuals, cluster_assignments, cluster_centroids = compute_multi_cluster_residuals(
+        Z=Z_cf,
+        seed=seed,
+        active_mask=appeared_mask,
+    )
+    migrations = detect_cluster_migrations(cluster_assignments, resolved_speakers, centroids=cluster_centroids)
+
+    migration_oscillation: Dict[str, float] = {s: 0.0 for s in resolved_speakers}
+    for i, spk in enumerate(resolved_speakers):
+        seq = [int(cluster_assignments[t, i]) for t in range(T) if appeared_mask[t, i] and cluster_assignments[t, i] >= 0]
+        changes = [(a, b) for a, b in zip(seq, seq[1:]) if a != b]
+        if len(changes) >= 2:
+            osc_hits = sum(1 for (a1, b1), (a2, b2) in zip(changes, changes[1:]) if a2 == b1 and b2 == a1)
+            migration_oscillation[spk] = round(float(np.clip(osc_hits / float(max(1, len(changes) - 1)), 0.0, 1.0)), 4)
+
     proc_scores = _compute_procedural_scores(
         Z_cf=Z_cf,
         appeared_mask=appeared_mask,
@@ -198,7 +290,6 @@ def analyze_geometric_relationships(
     )
     procedural_facilitators = [s for s, sc in proc_scores.items() if sc >= 0.48]
 
-    # 2. Polytope Topology (Simplex Standoff vs. Bipolar Dipole vs. Collapsed Consensus)
     k_star_by_round = [float(compute_effective_channels_k_star(Z_cf[t])) for t in range(T)]
     terminal_k_star = k_star_by_round[-1]
 
@@ -245,47 +336,82 @@ def analyze_geometric_relationships(
     else:
         polytope_label = "Diffuse Multi-Pole"
 
-    # 3. Convex Bridge / Mediator (interior of convex hull between opposing poles)
+    # Build adaptive multi-cluster poles for Convex Bridge & Shear so high-dim dense embeddings
+    # are not shattered into singletons by a fixed 0.65 cosine cutoff.
+    cluster_groups: Dict[int, List[int]] = {}
+    for i in range(N):
+        cid = int(cluster_assignments[-1, i])
+        if appeared_mask[-1, i] and cid >= 0:
+            cluster_groups.setdefault(cid, []).append(i)
+
+    adaptive_poles: List[Tuple[np.ndarray, set[str]]] = []
+    for cid, idxs in sorted(cluster_groups.items()):
+        c_vec = Z_cf[-1, idxs].mean(axis=0)
+        if float(np.linalg.norm(c_vec)) > 1e-12:
+            adaptive_poles.append((c_vec, {resolved_speakers[i] for i in idxs}))
+
+    adaptive_mm = [pm for _, pm in adaptive_poles if len(pm) >= 2]
+    cos_mm = [set(f.members) for f in factions if len(f.members) >= 2]
+    if len(adaptive_mm) >= 2:
+        pole_vecs = [pv for pv, _ in adaptive_poles]
+        pole_members = [pm for _, pm in adaptive_poles]
+        multi_member_count = len(adaptive_mm)
+    else:
+        pole_vecs = [c_vec for c_vec in faction_centroids if float(np.linalg.norm(c_vec)) > 1e-12]
+        pole_members = [set(fac.members) for fac, c_vec in zip(factions, faction_centroids) if float(np.linalg.norm(c_vec)) > 1e-12]
+        multi_member_count = len(cos_mm)
+
+    bridge_applicable = multi_member_count >= 2
     bridge_scores: Dict[str, float] = {s: 0.0 for s in resolved_speakers}
     bridge_residuals: Dict[str, float] = {s: 1.0 for s in resolved_speakers}
-
-    # Construct pole matrix from distinct multi-agent poles or top-variance extremal speakers
-    pole_vecs: List[np.ndarray] = []
-    pole_members: List[set[str]] = []
-    for fac, c_vec in zip(factions, faction_centroids):
-        if float(np.linalg.norm(c_vec)) > 1e-12:
-            pole_vecs.append(c_vec)
-            pole_members.append(set(fac.members))
+    bridge_series: Dict[str, List[float]] = {s: [] for s in resolved_speakers}
 
     if len(pole_vecs) >= 2:
         for i, spk in enumerate(resolved_speakers):
-            z_i = Z_cf[-1, i] if appeared_mask[-1, i] else Z_cf[:, i].mean(axis=0)
-            u_i, n_i = _unit_vec(z_i)
-            if n_i <= 1e-12:
-                continue
-            # Exclude poles consisting solely of speaker i so self-reconstruction is forbidden
-            peer_poles = [
-                pv for pv, pm in zip(pole_vecs, pole_members)
-                if pm != {spk}
-            ]
+            peer_poles = [pv for pv, pm in zip(pole_vecs, pole_members) if pm != {spk}]
             if len(peer_poles) < 2:
+                bridge_series[spk] = [0.0] * T
                 continue
             P_unit = np.column_stack([_unit_vec(pv)[0] for pv in peer_poles])
-            w_nnls, res = nnls(P_unit, u_i)
-            w_sum = float(np.sum(w_nnls))
-            bridge_residuals[spk] = round(float(np.clip(res, 0.0, 1.0)), 4)
-            if w_sum > 1e-9:
-                w_norm = w_nnls / w_sum
-                # Interiority: 0 when all weight sits on 1 pole, 1 when split evenly across poles
-                k_p = len(peer_poles)
-                top_w = float(np.max(w_norm))
-                interiority = float(np.clip((1.0 - top_w) / max(1e-6, 1.0 - 1.0 / k_p), 0.0, 1.0))
-                hull_fit = float(np.clip(1.0 - res, 0.0, 1.0))
-                bridge_scores[spk] = round(float(np.clip(hull_fit * interiority * 1.35, 0.0, 1.0)), 4)
+            k_p = len(peer_poles)
+            round_b: List[float] = []
+            for t in range(T):
+                u_it, n_it = _unit_vec(Z_cf[t, i])
+                if not appeared_mask[t, i] or n_it <= 1e-12:
+                    round_b.append(0.0)
+                    continue
+                w_t, r_t = nnls(P_unit, u_it)
+                ws_t = float(np.sum(w_t))
+                if ws_t > 1e-9:
+                    wn_t = w_t / ws_t
+                    inter_t = float(np.clip((1.0 - float(np.max(wn_t))) / max(1e-6, 1.0 - 1.0 / k_p), 0.0, 1.0))
+                    fit_t = float(np.clip(1.0 - r_t, 0.0, 1.0))
+                    round_b.append(round(float(np.clip(fit_t * inter_t * 1.35, 0.0, 1.0)), 4))
+                else:
+                    round_b.append(0.0)
+            bridge_series[spk] = round_b
 
-    # 4. Grassmannian Frame Rotation (Reframer vs. Ignored Orthogonal) & 5. Wedge / Splitter
+            z_i = Z_cf[-1, i] if appeared_mask[-1, i] else Z_cf[:, i].mean(axis=0)
+            u_i, n_i = _unit_vec(z_i)
+            if n_i > 1e-12:
+                w_nnls, res = nnls(P_unit, u_i)
+                w_sum = float(np.sum(w_nnls))
+                bridge_residuals[spk] = round(float(np.clip(res, 0.0, 1.0)), 4)
+                if w_sum > 1e-9:
+                    w_norm = w_nnls / w_sum
+                    top_w = float(np.max(w_norm))
+                    interiority = float(np.clip((1.0 - top_w) / max(1e-6, 1.0 - 1.0 / k_p), 0.0, 1.0))
+                    hull_fit = float(np.clip(1.0 - res, 0.0, 1.0))
+                    base_b = float(np.clip(hull_fit * interiority * 1.35, 0.0, 1.0))
+                    osc_bonus = 0.15 * migration_oscillation[spk]
+                    bridge_scores[spk] = round(float(np.clip(base_b + osc_bonus, 0.0, 1.0)), 4)
+    else:
+        for spk in resolved_speakers:
+            bridge_series[spk] = [0.0] * T
+
     round_rotations: List[Dict[str, object]] = []
     reframer_scores: Dict[str, float] = {s: 0.0 for s in resolved_speakers}
+    reframer_series: Dict[str, List[Optional[float]]] = {s: [None] for s in resolved_speakers}
     wedge_scores: Dict[str, float] = {s: 0.0 for s in resolved_speakers}
     sub_rank = min(2, max(1, N - 1), d)
 
@@ -302,21 +428,24 @@ def analyze_geometric_relationships(
             rot_factor = float(np.clip(angle_deg / 60.0, 0.0, 1.0))
             for i, spk in enumerate(resolved_speakers):
                 if not appeared_mask[t, i]:
+                    reframer_series[spk].append(None)
                     continue
-                # Speaker who pointed along new_dir at t-1 (precursor) or t (catalyst)
                 u_prev, n_prev = _unit_vec(Delta_3d[t - 1, i])
                 u_curr, n_curr = _unit_vec(Delta_3d[t, i])
                 al_prev = abs(float(np.dot(u_prev, new_dir))) if n_prev > 1e-12 else 0.0
                 al_curr = abs(float(np.dot(u_curr, new_dir))) if n_curr > 1e-12 else 0.0
                 align = 0.45 * al_prev + 0.55 * al_curr
                 sc = rot_factor * align
+                reframer_series[spk].append(round(float(np.clip(sc, 0.0, 1.0)), 4))
                 if sc > reframer_scores[spk]:
                     reframer_scores[spk] = round(float(np.clip(sc, 0.0, 1.0)), 4)
                 if align > best_ref_align:
                     best_ref_align = align
                     round_reframer = spk
+        else:
+            for spk in resolved_speakers:
+                reframer_series[spk].append(0.0)
 
-        # Wedge detection: speaker move vector splits peers onto opposite sides & lifts K*
         round_wedge = None
         best_wedge_val = 0.0
         if delta_k_star > 0.05:
@@ -336,7 +465,7 @@ def analyze_geometric_relationships(
                 std_gain = max(0.0, float(np.std(proj_curr)) - float(np.std(proj_prev)))
                 pos_frac = float(np.mean(proj_curr > 1e-4))
                 neg_frac = float(np.mean(proj_curr < -1e-4))
-                balance = 4.0 * pos_frac * neg_frac  # 1.0 when split 50/50 onto opposite sides
+                balance = 4.0 * pos_frac * neg_frac
                 w_sc = float(np.clip(k_gain * balance * min(1.0, 2.5 * std_gain + 0.35), 0.0, 1.0))
                 if w_sc > wedge_scores[spk]:
                     wedge_scores[spk] = round(w_sc, 4)
@@ -354,64 +483,129 @@ def analyze_geometric_relationships(
         })
         prev_Q = curr_Q
 
-    # 6. Moving the Goalposts, 7. Overton Shadow, 8. Pendulum, 9. Vortex Angular Momentum, 10. Broken Record vs. Umbrella
-    goalpost_scores: Dict[str, float] = {}
-    shadow_scores: Dict[str, float] = {}
-    pendulum_scores: Dict[str, float] = {}
-    vel_parallel_mean: Dict[str, float] = {}
-    vel_autocorr_mean: Dict[str, float] = {}
-    vortex_agent_scores: Dict[str, float] = {}
-    effective_ranks: Dict[str, float] = {}
-    breadth_ratios: Dict[str, float] = {}
+    # 6. Centroid path length + per-speaker motion descriptors (Radial Velocity, Path-Length Anchor, Orbiter, Spiral, Satellite, Goalpost, Shadow, Pendulum, Vortex, Rank)
+    centroid_steps = [float(np.linalg.norm(Z_mean[t] - Z_mean[t - 1])) for t in range(1, T)]
+    centroid_path_length = float(np.sum(centroid_steps))
 
-    # Dominant 2D SVD plane for angular momentum (talking in circles)
+    all_offsets = np.linalg.norm(Delta_3d, axis=2)
+    valid_offsets = all_offsets[appeared_mask]
+    mean_disagreement = float(np.mean(valid_offsets)) if valid_offsets.size > 0 else 1.0
+    med_offset = float(np.median(valid_offsets)) if valid_offsets.size > 0 else 1.0
+
     flat_delta = Delta_3d.reshape(T * N, d)
     Q_2d = _subspace_basis(flat_delta, rank=2)
 
-    # Precompute median radial offset across all active turns
-    all_offsets = np.linalg.norm(Delta_3d, axis=2)
-    valid_offsets = all_offsets[appeared_mask]
-    med_offset = float(np.median(valid_offsets)) if valid_offsets.size > 0 else 1.0
+    # Compute per-speaker path length across actual spoken transitions so silent carry-forward
+    # speakers cannot artificially register zero path length and masquerade as Anchors.
+    speaker_path_lengths: Dict[str, float] = {}
+    speaker_spoken_counts: Dict[str, int] = {}
+    min_anchor_spoken = max(2, int(math.ceil(0.5 * T)))
+    for i, spk in enumerate(resolved_speakers):
+        sp_ts = np.where(resolved_spoken[:, i])[0]
+        speaker_spoken_counts[spk] = int(len(sp_ts))
+        if len(sp_ts) >= 2:
+            step_rates = [
+                float(np.linalg.norm(Z_cf[sp_ts[k], i] - Z_cf[sp_ts[k - 1], i])) / float(max(1, sp_ts[k] - sp_ts[k - 1]))
+                for k in range(1, len(sp_ts))
+            ]
+            speaker_path_lengths[spk] = float(np.mean(step_rates) * (T - 1))
+        else:
+            speaker_path_lengths[spk] = 0.0
+    active_paths = [
+        speaker_path_lengths[s]
+        for s in resolved_speakers
+        if speaker_spoken_counts[s] >= min_anchor_spoken
+    ]
+    med_speaker_path = float(np.median(active_paths)) if active_paths else 0.0
+
+    # Precompute faction-level mean residual for Satellite normalization
+    faction_res_by_id: Dict[int, List[float]] = {}
+    for t in range(T):
+        for i in range(N):
+            cid = int(cluster_assignments[t, i])
+            if appeared_mask[t, i] and cid >= 0:
+                faction_res_by_id.setdefault(cid, []).append(float(local_residuals[t, i]))
+
+    speaker_profiles: List[Dict[str, object]] = []
+    extended_roles: Dict[str, str] = {}
+    layer2_tags_by_speaker: Dict[str, List[str]] = {}
+    vortex_vals: List[float] = []
+    radial_vel_vals: List[float] = []
+    spiral_vals: List[float] = []
 
     for i, spk in enumerate(resolved_speakers):
         act_t = np.where(appeared_mask[:, i])[0]
         spk_spoken_t = np.where(resolved_spoken[:, i])[0]
         rank_t = spk_spoken_t if len(spk_spoken_t) >= 2 else act_t
 
-        # 10. Broken Record vs. Umbrella (internal effective rank PR_i)
+        # Internal effective rank (Broken Record vs. Umbrella)
         if len(rank_t) >= 2:
             pr_i = _effective_rank_from_rows(Z_cf[rank_t, i])
             br_i = (pr_i - 1.0) / float(max(1, len(rank_t) - 1))
         else:
             pr_i = 1.0
             br_i = 0.0
-        effective_ranks[spk] = round(pr_i, 3)
-        breadth_ratios[spk] = round(float(np.clip(br_i, 0.0, 1.0)), 4)
+        pr_i = round(pr_i, 3)
+        br_i = round(float(np.clip(br_i, 0.0, 1.0)), 4)
 
-        # Velocities for rounds t = 1..T-1
+        # Per-round series & motion accumulators
+        rad_dist_series = [round(float(all_offsets[t, i]), 4) if appeared_mask[t, i] else None for t in range(T)]
+        raw_dr_steps: List[float] = []
+        dr_round_map: Dict[int, float] = {}
+        tan_shares: List[float] = []
+        tan_weights: List[float] = []
+        tan_mags: List[float] = []
+        tan_series: List[Optional[float]] = [None]
         vels: List[np.ndarray] = []
         vel_rounds: List[int] = []
         v_par_list: List[float] = []
+        v_par_series: List[Optional[float]] = [None]
         gp_events: List[float] = []
+        gp_series: List[Optional[float]] = [None]
         gp_opportunities = 0
         offset_series: List[float] = []
 
         for t in range(1, T):
             if not (appeared_mask[t, i] and appeared_mask[t - 1, i]):
+                tan_series.append(None)
+                v_par_series.append(None)
+                gp_series.append(None)
                 continue
             v_i = Z_cf[t, i] - Z_cf[t - 1, i]
             v_grp = Z_mean[t] - Z_mean[t - 1]
             u_vi, n_vi = _unit_vec(v_i)
             u_vg, n_vg = _unit_vec(v_grp)
 
+            dr_t = float(all_offsets[t, i] - all_offsets[t - 1, i])
+            raw_dr_steps.append(dr_t)
+            dr_round_map[t] = dr_t
             offset_series.append(float(all_offsets[t, i]))
+
+            u_rad, r_prev = _unit_vec(Delta_3d[t - 1, i])
+            if n_vi > 1e-6 and r_prev > 1e-6:
+                v_rad_comp = float(np.dot(v_i, u_rad))
+                v_tan_norm = math.sqrt(max(0.0, n_vi * n_vi - v_rad_comp * v_rad_comp))
+                t_share = float(np.clip(v_tan_norm / n_vi, 0.0, 1.0))
+                tan_shares.append(t_share)
+                tan_weights.append(n_vi)
+                tan_mags.append(v_tan_norm)
+                tan_series.append(round(t_share, 4))
+            else:
+                tan_series.append(0.0)
+
             if n_vi > 1e-6:
                 vels.append(u_vi)
                 vel_rounds.append(t)
                 if n_vg > 1e-6:
-                    v_par_list.append(float(np.clip(np.dot(u_vi, u_vg), -1.0, 1.0)))
+                    vp_t = float(np.clip(np.dot(u_vi, u_vg), -1.0, 1.0))
+                    v_par_list.append(vp_t)
+                    v_par_series.append(round(vp_t, 4))
+                else:
+                    v_par_series.append(0.0)
+            else:
+                v_par_series.append(0.0)
 
-            # Moving the Goalposts: peers approach i while i escapes along same vector
+            gp_val_t = 0.0
             peers = [j for j in range(N) if j != i and appeared_mask[t, j] and appeared_mask[t - 1, j]]
             if peers:
                 p_prev = Z_cf[t - 1, peers].mean(axis=0)
@@ -427,19 +621,87 @@ def analyze_geometric_relationships(
                     if approach > 0.03 * d_prev:
                         gp_opportunities += 1
                         if escape > 0.03 * d_prev and d_curr >= 0.90 * d_prev:
-                            ratio = min(1.0, escape / max(approach, 1e-6))
-                            gp_events.append(ratio)
+                            gp_val_t = min(1.0, escape / max(approach, 1e-6))
+                            gp_events.append(gp_val_t)
+            gp_series.append(round(gp_val_t, 4))
 
-        # 6. Moving the Goalposts score
+        # 6A. Smoothed Radial Velocity (Converger / Diverger §3.1)
+        smoothed_dr = _smooth_series(raw_dr_steps, window=3)
+        norm_denom = max(mean_disagreement, 1e-6)
+        radial_velocity = float(np.mean(smoothed_dr) / norm_denom) if smoothed_dr else 0.0
+        radial_converge_frac = float(np.mean([v < -1e-4 for v in smoothed_dr])) if smoothed_dr else 0.0
+        radial_diverge_frac = float(np.mean([v > 1e-4 for v in smoothed_dr])) if smoothed_dr else 0.0
+        radial_vel_series: List[Optional[float]] = [None]
+        s_idx = 0
+        for t in range(1, T):
+            if t in dr_round_map:
+                radial_vel_series.append(round(smoothed_dr[s_idx] / norm_denom, 4))
+                s_idx += 1
+            else:
+                radial_vel_series.append(None)
+        radial_vel_vals.append(radial_velocity)
+
+        spk_path = speaker_path_lengths[spk]
+        spk_spoken_cnt = speaker_spoken_counts[spk]
+        if centroid_path_length > 1e-5 and spk_spoken_cnt >= min_anchor_spoken:
+            anchor_index = float(centroid_path_length / (spk_path + 0.05 * centroid_path_length))
+            rel_stillness = float(np.clip(1.0 - spk_path / max(centroid_path_length, med_speaker_path, 1e-6), 0.0, 1.0))
+            centroid_motion_gate = float(np.clip(centroid_path_length / max(0.15 * norm_denom, 1e-6), 0.0, 1.0))
+            participation_scale = float(np.clip(spk_spoken_cnt / float(T), 0.0, 1.0))
+            anchor_score = float(np.clip(rel_stillness * centroid_motion_gate * (0.5 + 0.5 * participation_scale), 0.0, 1.0))
+        else:
+            anchor_index = 0.0
+            anchor_score = 0.0
+
+        # 6C. Stepwise Orbiter (§3.3) & Derived Spiral (§3.4)
+        if tan_shares and float(np.sum(tan_weights)) > 1e-9:
+            orbiter_raw = float(np.average(tan_shares, weights=tan_weights))
+            orbit_rate = float(np.mean(tan_mags) / norm_denom)
+            # Dampen orbiter when speaker barely moved at all
+            motion_scale = float(np.clip(spk_path / max(0.15 * norm_denom, 1e-6), 0.0, 1.0))
+            orbiter_score = float(np.clip(orbiter_raw * motion_scale, 0.0, 1.0))
+        else:
+            orbiter_score = 0.0
+            orbit_rate = 0.0
+        spiral_score = float(orbiter_score * radial_velocity)
+        spiral_vals.append(spiral_score)
+
+        # 6D. Satellite (persistent faction + growing local residual slope §3.6)
+        spk_cids = [int(cluster_assignments[t, i]) for t in act_t if cluster_assignments[t, i] >= 0]
+        res_series_i = [round(float(local_residuals[t, i]), 4) if appeared_mask[t, i] else None for t in range(T)]
+        if len(spk_cids) >= 2:
+            modal_cid, modal_cnt = Counter(spk_cids).most_common(1)[0]
+            faction_persistence = modal_cnt / float(len(spk_cids))
+            modal_ts = [int(t) for t in act_t if int(cluster_assignments[t, i]) == modal_cid]
+            modal_res = [float(local_residuals[t, i]) for t in modal_ts]
+            fac_pool = faction_res_by_id.get(modal_cid, modal_res)
+            fac_mean_res = max(float(np.mean(fac_pool)) if fac_pool else 0.0, 0.05 * norm_denom, 1e-6)
+            raw_slope = _ols_slope(modal_ts, modal_res)
+            satellite_slope = float(raw_slope / fac_mean_res)
+            rel_res_level = float(np.mean(modal_res) / fac_mean_res)
+            if faction_persistence >= 0.70 and satellite_slope > 0.0:
+                sat_score = float(
+                    np.clip(
+                        faction_persistence * min(1.0, satellite_slope * 2.5) * min(1.0, max(0.25, rel_res_level)),
+                        0.0,
+                        1.0,
+                    )
+                )
+            else:
+                sat_score = 0.0
+        else:
+            faction_persistence = 0.0
+            satellite_slope = 0.0
+            sat_score = 0.0
+
+        # 6E. Moving the Goalposts
         if gp_opportunities > 0 and gp_events:
             gp_sc = float(np.clip((len(gp_events) / float(gp_opportunities)) * float(np.mean(gp_events)), 0.0, 1.0))
         else:
             gp_sc = 0.0
-        goalpost_scores[spk] = round(gp_sc, 4)
 
-        # 7. Overton Shadow / Parallel Tracker
+        # 6F. Overton Shadow
         mean_par = float(np.mean(v_par_list)) if v_par_list else 0.0
-        vel_parallel_mean[spk] = round(mean_par, 4)
         if offset_series and mean_par > 0.35:
             mean_off = float(np.mean(offset_series))
             cv_off = float(np.std(offset_series)) / max(mean_off, 1e-6)
@@ -448,9 +710,8 @@ def analyze_geometric_relationships(
             sh_sc = float(np.clip(mean_par * off_constancy * off_present, 0.0, 1.0))
         else:
             sh_sc = 0.0
-        shadow_scores[spk] = round(sh_sc, 4)
 
-        # 8. Pendulum / Flip-Flopper (true back-and-forth reversal, correcting for -0.5 unit-sphere baseline)
+        # 6G. Pendulum (unit-sphere corrected return-reversal)
         autocorrs: List[float] = []
         rev_scores: List[float] = []
         for k in range(1, len(vels)):
@@ -468,10 +729,9 @@ def analyze_geometric_relationships(
                 return_closeness = max(0.0, 1.0 - d_ret / max(d_path, 1e-6))
                 rev_scores.append(excess_neg * return_closeness)
         mean_ac = float(np.mean(autocorrs)) if autocorrs else 0.0
-        vel_autocorr_mean[spk] = round(mean_ac, 4)
-        pendulum_scores[spk] = round(float(np.clip(np.mean(rev_scores) if rev_scores else 0.0, 0.0, 1.0)), 4)
+        pd_sc = float(np.clip(np.mean(rev_scores) if rev_scores else 0.0, 0.0, 1.0))
 
-        # 9. Vortex / Angular Momentum in dominant 2D plane
+        # 6H. Vortex Angular Momentum
         if Q_2d is not None and Q_2d.shape[1] >= 2 and len(act_t) >= 3:
             pts_2d = Delta_3d[act_t, i] @ Q_2d[:, :2]
             signed_swirls: List[float] = []
@@ -483,53 +743,75 @@ def analyze_geometric_relationships(
                 if rn > 1e-6 and vn > 1e-6:
                     cross = float(r_vec[0] * v_vec[1] - r_vec[1] * v_vec[0])
                     signed_swirls.append(cross / (rn * vn))
-            # Coherent circulation = |mean signed swirl| (cancels out random jitter!)
             vort_i = abs(float(np.mean(signed_swirls))) if signed_swirls else 0.0
         else:
             vort_i = 0.0
-        vortex_agent_scores[spk] = round(float(np.clip(vort_i, 0.0, 1.0)), 4)
+        vort_i = float(np.clip(vort_i, 0.0, 1.0))
+        vortex_vals.append(vort_i)
 
-    group_vortex_index = round(float(np.mean(list(vortex_agent_scores.values()))) if vortex_agent_scores else 0.0, 4)
-    max_rot_deg = max((float(r["principal_angle_deg"]) for r in round_rotations), default=0.0)
-
-    # Assemble per-speaker extended primary role & complete profile
-    speaker_profiles: List[Dict[str, object]] = []
-    extended_roles: Dict[str, str] = {}
-
-    for spk in resolved_speakers:
+        # Non-mutually-exclusive Layer 2 tags (display-level tagging from continuous scores)
         base_triad = triad_roles.get(spk, "Consensus")
         p_sc = proc_scores[spk]
         br_sc = bridge_scores[spk]
         wg_sc = wedge_scores[spk]
         rf_sc = reframer_scores[spk]
-        gp_sc = goalpost_scores[spk]
-        sh_sc = shadow_scores[spk]
-        pd_sc = pendulum_scores[spk]
-        vt_sc = vortex_agent_scores[spk]
-        pr_i = effective_ranks[spk]
-        b_rat = breadth_ratios[spk]
 
         rank_style = (
             "Broken Record"
-            if b_rat < 0.25
-            else ("Umbrella Synthesizer" if b_rat >= 0.65 else "Balanced Scope")
+            if br_i < 0.25
+            else ("Umbrella Synthesizer" if br_i >= 0.65 else "Balanced Scope")
         )
 
-        # Priority-ordered role assignment separating facilitators & dynamic behaviors cleanly
+        tags: List[str] = []
+        if p_sc >= 0.48:
+            tags.append("Procedural Facilitator")
+        if radial_velocity <= -0.08 and radial_converge_frac >= 0.60:
+            tags.append("Converger")
+        elif radial_velocity >= 0.08 and radial_diverge_frac >= 0.60:
+            tags.append("Diverger")
+        if anchor_score >= 0.55:
+            tags.append("Anchor")
+        if orbiter_score >= 0.80 and abs(radial_velocity) <= 0.12 and vort_i >= 0.35:
+            tags.append("Orbiter")
+        if spiral_score <= -0.06 and orbiter_score >= 0.45:
+            tags.append("Spiral In")
+        elif spiral_score >= 0.06 and orbiter_score >= 0.45:
+            tags.append("Spiral Out")
+        if sat_score >= 0.45:
+            tags.append("Satellite")
+        if br_sc >= 0.50 and bridge_applicable:
+            tags.append("Convex Bridge")
+        if gp_sc >= 0.55:
+            tags.append("Moving Goalposts")
+        if pd_sc >= 0.45:
+            tags.append("Pendulum")
+        if rf_sc >= 0.55:
+            tags.append("Agenda Reframer")
+        if wg_sc >= 0.50:
+            tags.append("Wedge Splitter")
+        if sh_sc >= 0.60:
+            tags.append("Overton Shadow")
+
+        layer2_tags_by_speaker[spk] = tags
+
         if p_sc >= 0.48:
             ext_role = "Procedural Facilitator"
         elif gp_sc >= 0.55:
             ext_role = "Moving Goalposts"
         elif pd_sc >= 0.45:
             ext_role = "Pendulum"
+        elif anchor_score >= 0.65 and base_triad != "Consensus":
+            ext_role = "Anchor"
         elif rf_sc >= 0.55:
             ext_role = "Agenda Reframer"
         elif wg_sc >= 0.50:
             ext_role = "Wedge Splitter"
         elif sh_sc >= 0.60:
             ext_role = "Overton Shadow"
-        elif br_sc >= 0.55 and base_triad in {"Consensus", "Outlier"}:
+        elif br_sc >= 0.55 and bridge_applicable and base_triad in {"Consensus", "Outlier"}:
             ext_role = "Convex Bridge"
+        elif sat_score >= 0.55:
+            ext_role = "Satellite"
         elif base_triad == "Orthogonal":
             ext_role = "Substantive Orthogonal"
         elif base_triad == "Contrarian":
@@ -540,37 +822,109 @@ def analyze_geometric_relationships(
             ext_role = "Consensus Core"
 
         extended_roles[spk] = ext_role
+
         speaker_profiles.append({
             "speaker": spk,
             "triad_role": base_triad,
             "extended_role": ext_role,
+            "layer2_tags": tags,
             "rank_style": rank_style,
-            "procedural_score": p_sc,
-            "bridge_score": br_sc,
+            "procedural_score": round(p_sc, 4),
+            "radial_velocity": round(radial_velocity, 4),
+            "radial_converge_frac": round(radial_converge_frac, 4),
+            "radial_diverge_frac": round(radial_diverge_frac, 4),
+            "anchor_index": round(anchor_index, 4),
+            "anchor_score": round(anchor_score, 4),
+            "speaker_path_length": round(spk_path, 4),
+            "orbiter_score": round(orbiter_score, 4),
+            "orbit_rate": round(orbit_rate, 4),
+            "spiral_score": round(spiral_score, 4),
+            "satellite_score": round(sat_score, 4),
+            "satellite_slope": round(satellite_slope, 4),
+            "faction_persistence": round(faction_persistence, 4),
+            "bridge_score": round(br_sc, 4),
             "bridge_residual": bridge_residuals[spk],
-            "wedge_score": wg_sc,
-            "reframer_score": rf_sc,
-            "goalpost_score": gp_sc,
-            "shadow_score": sh_sc,
-            "pendulum_score": pd_sc,
-            "vortex_score": vt_sc,
-            "velocity_parallelism": vel_parallel_mean[spk],
-            "velocity_autocorr": vel_autocorr_mean[spk],
+            "bridge_applicable": bridge_applicable,
+            "bridge_status": "applicable" if bridge_applicable else "not_applicable",
+            "migration_oscillation": migration_oscillation[spk],
+            "wedge_score": round(wg_sc, 4),
+            "reframer_score": round(rf_sc, 4),
+            "goalpost_score": round(gp_sc, 4),
+            "shadow_score": round(sh_sc, 4),
+            "pendulum_score": round(pd_sc, 4),
+            "vortex_score": round(vort_i, 4),
+            "velocity_parallelism": round(mean_par, 4),
+            "velocity_autocorr": round(mean_ac, 4),
             "effective_rank": pr_i,
-            "breadth_ratio": b_rat,
+            "breadth_ratio": br_i,
+            "per_round": {
+                "rounds": resolved_rounds,
+                "radial_distance": rad_dist_series,
+                "radial_velocity": radial_vel_series,
+                "tangential_share": tan_series,
+                "local_residual": res_series_i,
+                "bridge_score": bridge_series[spk],
+                "velocity_parallelism": v_par_series,
+                "goalpost_event": gp_series,
+                "reframer_alignment": reframer_series[spk],
+            },
         })
+
+    # 7. Room-Level Geometries: Shear (§3.8) & Limit Cycle (§3.8)
+    max_possible_migs = max(1, N * (T - 1))
+    migration_rate = len(migrations) / float(max_possible_migs)
+    mean_res_by_round = [
+        float(np.mean(local_residuals[t, appeared_mask[t]])) if np.any(appeared_mask[t]) else 0.0
+        for t in range(T)
+    ]
+    res_trend = mean_res_by_round[-1] - mean_res_by_round[0]
+    within_faction_coherence = float(np.clip(1.0 - mean_res_by_round[-1] / max(mean_disagreement, 1e-6), 0.0, 1.0))
+    if n_factions >= 2 or len(adaptive_poles) >= 2:
+        mig_stillness = float(np.clip(1.0 - migration_rate * 4.0, 0.0, 1.0))
+        contraction_bonus = 0.15 if res_trend <= 1e-4 else 0.0
+        shear_score = float(np.clip(mig_stillness * (0.65 * within_faction_coherence + 0.25 + contraction_bonus), 0.0, 1.0))
+        shear_detected = bool(len(migrations) == 0 and within_faction_coherence >= 0.45) or bool(shear_score >= 0.72)
+    else:
+        shear_score = 0.0
+        shear_detected = False
+
+    limit_cycle = _detect_limit_cycle_from_delta(Delta_flat, seed=seed)
+
+    group_vortex_index = round(float(np.mean(vortex_vals)) if vortex_vals else 0.0, 4)
+    mean_radial_velocity = round(float(np.mean(radial_vel_vals)) if radial_vel_vals else 0.0, 4)
+    mean_spiral_score = round(float(np.mean(spiral_vals)) if spiral_vals else 0.0, 4)
+    max_rot_deg = max((float(r["principal_angle_deg"]) for r in round_rotations), default=0.0)
 
     top_reframer = max(reframer_scores.items(), key=lambda kv: kv[1])
     reframer_detected = top_reframer[0] if top_reframer[1] >= 0.45 else None
 
     top_bridge = max(bridge_scores.items(), key=lambda kv: kv[1])
-    convex_bridge_detected = top_bridge[0] if top_bridge[1] >= 0.45 else None
+    convex_bridge_detected = (
+        top_bridge[0]
+        if top_bridge[1] >= 0.45 and bridge_applicable
+        else None
+    )
 
     top_wedge = max(wedge_scores.items(), key=lambda kv: kv[1])
     wedge_detected = top_wedge[0] if top_wedge[1] >= 0.40 else None
 
-    top_goalpost = max(goalpost_scores.items(), key=lambda kv: kv[1])
+    top_goalpost = max(
+        ((p["speaker"], float(p["goalpost_score"])) for p in speaker_profiles),
+        key=lambda kv: kv[1],
+    )
     goalpost_detected = top_goalpost[0] if top_goalpost[1] >= 0.50 else None
+
+    top_anchor = max(
+        ((p["speaker"], float(p["anchor_score"])) for p in speaker_profiles),
+        key=lambda kv: kv[1],
+    )
+    anchor_detected = top_anchor[0] if top_anchor[1] >= 0.55 else None
+
+    top_satellite = max(
+        ((p["speaker"], float(p["satellite_score"])) for p in speaker_profiles),
+        key=lambda kv: kv[1],
+    )
+    satellite_detected = top_satellite[0] if top_satellite[1] >= 0.45 else None
 
     return {
         "rounds": resolved_rounds,
@@ -578,18 +932,36 @@ def analyze_geometric_relationships(
         "triad_roles": triad_roles,
         "contrarian_detected": contrarian_detected,
         "extended_roles": extended_roles,
+        "layer2_tags": layer2_tags_by_speaker,
         "procedural_facilitators": procedural_facilitators,
         "reframer_detected": reframer_detected,
         "convex_bridge_detected": convex_bridge_detected,
+        "bridge_applicable": bridge_applicable,
+        "bridge_status": "applicable" if bridge_applicable else "not_applicable",
         "wedge_splitter_detected": wedge_detected,
         "moving_goalposts_detected": goalpost_detected,
+        "anchor_detected": anchor_detected,
+        "satellite_detected": satellite_detected,
+        "centroid_path_length": round(centroid_path_length, 4),
+        "mean_radial_velocity": mean_radial_velocity,
+        "mean_spiral_score": mean_spiral_score,
         "polytope_topology": {
             "label": polytope_label,
             "faction_count": n_factions,
+            "multi_member_faction_count": multi_member_count,
             "terminal_k_star": round(terminal_k_star, 4),
             "mean_pairwise_angle_deg": round(mean_poly_angle, 2),
             "max_pairwise_angle_deg": round(max_poly_angle, 2),
         },
+        "shear": {
+            "detected": shear_detected,
+            "score": round(shear_score, 4),
+            "migration_count": len(migrations),
+            "migration_rate": round(migration_rate, 4),
+            "within_faction_coherence": round(within_faction_coherence, 4),
+            "residual_trend": round(res_trend, 4),
+        },
+        "limit_cycle": limit_cycle,
         "vortex_circulation_index": group_vortex_index,
         "max_frame_rotation_deg": round(max_rot_deg, 2),
         "round_rotations": round_rotations,

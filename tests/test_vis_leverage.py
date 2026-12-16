@@ -105,8 +105,8 @@ def test_quadrant_classification_rules():
     assert _classify_leverage_quadrant(0.08, 0.30) == "Principled Holdout"
     assert _classify_leverage_quadrant(0.08, -0.10) == "Pure Friction"
     assert _classify_leverage_quadrant(0.08, 0.0) == "Pure Friction"
-    assert _classify_leverage_quadrant(-0.05, 0.25) == "Consensus Bridge"
-    assert _classify_leverage_quadrant(-0.05, -0.12) == "Consensus Bridge"
+    assert _classify_leverage_quadrant(-0.05, 0.25) == "Keystone Stabilizer"
+    assert _classify_leverage_quadrant(-0.05, -0.12) == "Keystone Stabilizer"
     assert _classify_leverage_quadrant(0.001, -0.005) == "Redundant Echo"
     assert _classify_leverage_quadrant(0.0, 0.0) == "Redundant Echo"
 
@@ -177,7 +177,7 @@ def test_real_targeted_adv_identifies_holdout_and_bridges():
     assert by_spk["Environmental League"]["quadrant"] == "Principled Holdout"
     assert by_spk["Environmental League"]["delta_lambda_2"] > 0.0
     assert by_spk["Environmental League"]["delta_k_star"] > 0.0
-    assert by_spk["SportCo"]["quadrant"] == "Consensus Bridge"
+    assert by_spk["SportCo"]["quadrant"] == "Keystone Stabilizer"
     assert by_spk["SportCo"]["delta_lambda_2"] < 0.0
 
     L = np.asarray(data["lead_lag_matrix"], dtype=float)

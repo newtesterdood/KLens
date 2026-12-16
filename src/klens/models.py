@@ -161,12 +161,18 @@ class SpectralMetrics:
     integrity_verdict: str = ""
     decision_robustness_margin: Optional[float] = None
     geometric_roles: dict[str, str] = field(default_factory=dict)
+    layer2_tags: dict[str, List[str]] = field(default_factory=dict)
     polytope_topology: str = ""
     vortex_circulation_index: float = 0.0
     max_frame_rotation_deg: float = 0.0
     procedural_facilitators: List[str] = field(default_factory=list)
     reframer_detected: Optional[str] = None
     convex_bridge_detected: Optional[str] = None
+    anchor_detected: Optional[str] = None
+    satellite_detected: Optional[str] = None
+    shear_detected: bool = False
+    limit_cycle_detected: bool = False
+    limit_cycle_period: Optional[float] = None
 
     def __post_init__(self):
         if self.orthogonal_agent_detected and not self.rogue_agent_detected:

@@ -6,16 +6,17 @@
 
 ### The Paradigm: Pointing the Lens at the Mirror
 
-Recent foundational research has introduced rigorous mathematical frameworks to certify collective reasoning and model diversity in artificial multi-agent systems:
-* **Khan & Dey (2026)** ([arXiv:2608.05956](https://arxiv.org/abs/2608.05956)) introduced Koopman spectral certification, state-centering, and Random Fourier Feature lifting to bound consensus deadlines in multi-agent networks.
-* **Yang et al. (2026)** ([arXiv:2602.03794](https://arxiv.org/abs/2602.03794)) proved that massive agent swarms suffer from diminishing returns and collapse into a small number of effective reasoning channels (factions).
-* **Maryanskyy et al. (2026)** ([arXiv:2603.20324](https://arxiv.org/abs/2603.20324)) established the selection bottleneck, proving that unresolved contrarian disagreements stall decision pipelines.
+Recent foundational research has introduced operator-theoretic, statistical-certification, and deliberation-integrity frameworks to audit collective reasoning in multi-agent systems:
+* **Khan & Dey (2026)** ([arXiv:2608.05956](https://arxiv.org/abs/2608.05956)) & **Bakker (2025)** ([arXiv:2506.15589](https://arxiv.org/abs/2506.15589)) introduced Koopman spectral certification, state-centering, Random Fourier Feature lifting, and multi-scale hierarchical Koopman formulations for multi-agent networks.
+* **Dey & Marchetti (2026)** ([arXiv:2610.28285](https://arxiv.org/abs/2610.28285)) proved finite-sample **Conformal Koopman Certificates** ($\widehat{T}_{\text{CK}}(\varepsilon)$, Corollary 1 simultaneous tolerance curves, §IV-4 $\kappa(W)$ spurious-mode detection, and Theorem 2 decision robustness margins).
+* **Yang et al. (2026)** ([arXiv:2602.03794](https://arxiv.org/abs/2602.03794)) & **Maryanskyy et al. (2026)** ([arXiv:2603.20324](https://arxiv.org/abs/2603.20324)) proved that large agent swarms collapse into a small number of effective reasoning channels ($K^*$) and stall at judge-based selection bottlenecks when contrarian disagreement goes unresolved.
+* **Kong et al. (2026)** ([arXiv:2612.03780](https://arxiv.org/abs/2612.03780)), **Yang et al. (2026, NeurIPS)** ([arXiv:2605.15343](https://arxiv.org/abs/2605.15343)), **Hao et al. (2026)** ([arXiv:2606.00820](https://arxiv.org/abs/2606.00820)), **Okawa (2026, ICML)** ([arXiv:2608.02827](https://arxiv.org/abs/2608.02827)), and **He et al. (2026)** ([arXiv:2602.12583](https://arxiv.org/abs/2602.12583)) showed that raw convergence is ambiguous—requiring evidence-novelty collapse detection (ECP), auditable log-odds stance updates `(u, a)`, and conformity-vs.-evidence decomposition to separate genuine consensus from sycophantic false consensus.
 
-**KLens was built to point the lens made possible by their research directly back at the mirror.** Rather than treating discussion as static textual outputs, KLens treats deliberative processes—across synthetic LLMs, human deliberation traces, and hybrid human-AI debates—as continuous-time nonlinear dynamical systems. By projecting non-linear belief trajectories into an observable Hilbert space, KLens investigates whether operator spectra can uncover the universal dynamics of how collectives form factions, isolate contrarians, and converge on key issue resolutions.
+**KLens was built to point the lens made possible by this body of research directly back at the mirror.** Rather than treating discussion as static textual outputs, KLens treats deliberative processes—across synthetic LLMs, human deliberation traces, and hybrid human-AI debates—as continuous-time nonlinear dynamical systems, pairing zero-training Koopman spectral certification with conformal bounds, pure-CPU neural dense + NLI stance encoders, evidence-integrity auditing, and a two-layer geometric relationship engine.
 
 > 📖 **Research Perspective (Working Draft)**: Read the cross-disciplinary whitepaper on this emerging area of study: [**[DRAFT] Spectral Telemetry and Operator-Theoretic Foundations for Multi-Agent Deliberation**](docs/RESEARCH_PERSPECTIVE.md).
 >
-> 🎨 **Visualization Guide & Fresh Benchmark Walkthroughs**: Explore all 19 `--style` CLI dashboard modes (`geometry`, `conformal`, `integrity`, `triad`, `leverage`, `basins`, `spectrum`, `rigor`, `fields`, `envelopes`, `footprints`, `ribbons`, `flow`, `narrative`, `paths`, `diagnostic`, plus `telemetry`, `evolution`, and counterfactual `shortcut`), the 3D MP4 tour renderer, and the 6-tab HTML5 explorer in [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md). See [**docs/GEOMETRIC_RELATIONSHIPS.md**](docs/GEOMETRIC_RELATIONSHIPS.md) for all 12 geometric primitives, [**docs/CONFORMAL_KOOPMAN_UPGRADE_PLAN.md**](docs/CONFORMAL_KOOPMAN_UPGRADE_PLAN.md) for the 3-phase research roadmap, and [**docs/REPLICATION_BENCHMARK_REPORT.md**](docs/REPLICATION_BENCHMARK_REPORT.md) for real-corpus replication benchmarks.
+> 🎨 **Visualization Guide & Fresh Benchmark Walkthroughs**: Explore all 19 `--style` CLI dashboard modes (`geometry`, `conformal`, `integrity`, `triad`, `leverage`, `basins`, `spectrum`, `rigor`, `fields`, `envelopes`, `footprints`, `ribbons`, `flow`, `narrative`, `paths`, `diagnostic`, plus `telemetry`, `evolution`, and counterfactual `shortcut`), the 3D MP4 tour renderer, and the 6-tab HTML5 explorer in [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md). See [**docs/GEOMETRIC_RELATIONSHIPS.md**](docs/GEOMETRIC_RELATIONSHIPS.md) for the full Layer 1 + Layer 2 geometric taxonomy, [**docs/GEOMETRY_CONSISTENCY_AUDIT.md**](docs/GEOMETRY_CONSISTENCY_AUDIT.md) for the 5-trace cross-encoder and proposition-sensitivity calibration audit, [**docs/CONFORMAL_KOOPMAN_UPGRADE_PLAN.md**](docs/CONFORMAL_KOOPMAN_UPGRADE_PLAN.md) for the 3-phase research roadmap, and [**docs/REPLICATION_BENCHMARK_REPORT.md**](docs/REPLICATION_BENCHMARK_REPORT.md) for real-corpus replication benchmarks.
 >
 > 🏛️ **System Architecture Diagram**: Interactive editorial SVG/HTML blueprint in [**docs/klens_architecture.html**](docs/klens_architecture.html) ([SVG](assets/klens_architecture.svg) · [PNG](assets/klens_architecture.png)).
 
@@ -25,17 +26,22 @@ Recent foundational research has introduced rigorous mathematical frameworks to 
 
 ![KLens 4-Layer Koopman Deliberation Telemetry Architecture](assets/klens_architecture.png)
 
+* **How to interpret**: Read top-to-bottom across the four layers. **Layer 01 (Ingress & State Encoding)** turns raw JSON/JSONL turns into a 3D state tensor $Z \in \mathbb{R}^{T \times N \times d}$ with `spoken_mask` / `appeared_mask` silence carry-forward. **Layer 02 (Koopman Lifting & EDMD Core, highlighted in red)** centers disagreement $\Delta(t) = Z(t) - \bar{Z}(t)$, lifts it via consensus-anchored Random Fourier Features, solves primal or snapshot-dual EDMD $\hat{K}$, and feeds a dashed **Walk-Forward Validator** confidence signal downward. **Layer 03 (Spectral & Semantic Analytics)** follows the red spectral spine to extract $|\lambda_2|$, $T_{\text{cert}}$, $K^*$, multi-cluster triad/Layer 2 roles, semantic synthesis, and alerts. **Layer 04 (Views & Exports)** renders all static dashboards, the interactive HTML5 explorer, 3D MP4 tours, and CSV telemetry logs from that shared state.
+
 ---
 
 ## Core Deliberation Inquiries
 
 
-The KLens workbench provides experimental tooling to investigate four fundamental facets of multi-party deliberation:
+The KLens workbench provides experimental tooling across seven core capabilities:
 
-1. **Text-Based Debate Trajectories**: Ingesting turn-by-turn dialogue embeddings to reconstruct centered disagreement manifolds $\Delta(t) = Z(t) - \bar{Z}(t)$ across arbitrary rounds.
-2. **Issue Identification & Resolution**: Tracking consensus centroids $\bar{z}(t)$ as they drift through semantic space, isolating the exact coordinates and keywords where compromise solidifies.
-3. **Faction Formation & Polarization**: Employing sub-dominant eigenvector mode attribution and cosine clustering to reveal emergent metastable ideological blocs before they openly declare opposition.
-4. **Topology of Collective Reasoning & Multi-Cluster Local Residuals**: Resolving the "Phantom Center" problem using local residuals $d_i^{\text{local}}(t) = \min_k \|z_i(t) - C_k(t)\|$, cleanly classifying agents into the geometric triad: Outliers, Contrarians, and Orthogonals.
+1. **Text-Based Debate Trajectories & Pluggable Encoders**: Ingests turn-by-turn JSON/JSONL streams via `TfidfTextEncoder` (`d=30`/`d=300`), pure-CPU ONNX dense embeddings (`OnnxDenseTextEncoder`, `MiniLM-L6-v2`), or **Hybrid Semantic + NLI Stance Encoding** (`HybridSemanticStanceEncoder`, `MiniLM-L6-v2` + `DeBERTa-v3-xsmall`) with silence carry-forward.
+2. **Issue Identification & Semantic Synthesis**: Tracks consensus centroids $\bar{z}(t)$ as they drift through semantic space, extracting the Center of Disagreement, faction topics, verbatim representative positions, and NNLS conclusion weights.
+3. **Faction Formation, Effective Channels ($K^*$) & Spectral Leverage**: Measures non-redundant reasoning channels $K^*$, sub-dominant eigenmode loadings, directed lead-lag vocabulary transfer $L_{ij}$, and leave-one-out counterfactual quadrants (*Principled Holdouts* vs. *Keystone Stabilizers*).
+4. **Two-Layer Geometric Relationships (Layer 1 Triad + Layer 2 Motion & Room Topology)**: Resolves the "Phantom Center" problem via multi-cluster local residuals (`Outlier`, `Contrarian 180°`, `Orthogonal 90°`, `Consensus`), then layers 15 non-mutually-exclusive Layer 2 descriptors (`Converger/Diverger`, `Path-Length Anchor`, `Orbiter`/`Spiral`, `Satellite`, `Convex Bridge`, `Wedge Splitter`, `Agenda Reframer`, `Moving Goalposts`, `Overton Shadow`, `Vortex`, `Pendulum`, `Broken Record`/`Umbrella`, `Procedural Facilitator`, plus room-level `Polytope`, `Shear`, and Koopman `Limit Cycle`).
+5. **Finite-Sample Conformal Koopman Certification (`arXiv:2610.28285`)**: Calibrates the empirical envelope prefactor $q_{1-\delta}$ via Split CP (`--calibration-dir`) or explicitly labeled single-trace empirical sub-trajectories, certifying simultaneous deadline curves $\widehat{T}_{\text{CK}}(\varepsilon)$ (Corollary 1) and sweeping RFF width $D$ to guard against $\kappa(W)$-driven spurious modes (§IV-4).
+6. **Deliberation Integrity & Evidence Saturation (`arXiv:2612.03780`, `2605.15343`, `2606.00820`)**: Tracks dimension-adaptive evidence novelty decay & Evidence Collapse Point (ECP), separates Evidence Shifts from Echo Assimilation, fits Belief Engine log-odds Uptake–Anchoring `(u, a)` profiles, and computes cross-session Theorem 2 conformal decision robustness margins.
+7. **Real-Corpus Replication & Multi-Encoder Calibration**: Ships reproducible end-to-end harnesses ([`scripts/replicate_real_app.py`](scripts/replicate_real_app.py), [`scripts/replicate_hybrid_upgrade.py`](scripts/replicate_hybrid_upgrade.py), [`scripts/calibrate_geometry_consistency.py`](scripts/calibrate_geometry_consistency.py)) validating every research pillar and Layer 2 descriptor across authentic human and LLM corpora—reporting both confirmed wins and empirical failure modes transparently.
 
 
 ## Visual Telemetry & Spectral Diagnostics
@@ -48,10 +54,11 @@ The primary diagnostic dashboard isolates orthogonal agents, measures disagreeme
 
 ![Multi-Agent Spectral Analysis](assets/multi_agent_spectral_analysis.png)
 
-* **Panel 1: PCA Opinion Space with Landmark Centroid**: 2D projection of agent belief states alongside the evolving consensus centroid $\bar{z}(t)$, highlighting isolated orthogonal agents with `ORTHOGONAL DETECTED` callouts.
-* **Panel 2: Agent Disagreement Magnitude $\|z_i(t) - \bar{z}(t)\|$**: Turn-by-turn disagreement norm plotted against the Orthogonal Isolation Threshold ($\mu + 1.5\sigma$).
-* **Panel 3: Pairwise Cosine Similarity Heatmap**: Cohesion matrix revealing intra-faction alignment and inter-faction antagonism with exact cosine coefficients.
-* **Panel 4: Monospace Spectral Diagnostic & Semantic Summary**: Real-time summary detailing the primary Center of Disagreement, Faction Topics & verbatim Positions, Orthogonal Dissent Position, Consensus Centroid statement, subdominant eigenvalue $\lambda_2$, certified deadline $T_{\text{cert}}$, and counterfactual isolation impact.
+* **How to interpret (`samples/llm_safety_consensus.json`, 6 agents × 4 rounds)**:
+  * **Top-Left — PCA Opinion Space with Landmark Centroid**: Dashed paths trace each agent from Round 1 to their filled terminal marker; the black star ($\star$) is the consensus centroid $\bar{z}(t)$. Any speaker ringed by the red `ORTHOGONAL DETECTED` ellipse (`Agent_Auditor`) sits furthest off the active cluster manifold.
+  * **Top-Right — Disagreement Magnitude $\|z_i(t) - \bar{z}(t)\|$**: Each line tracks distance from the round mean. Lines dropping over time indicate convergence; the thick solid red curve (`Agent_Auditor`) climbing above the dotted horizontal **Orthogonal Isolation Threshold** in Rounds 3–4 pinpoints when persistent dissent emerges.
+  * **Bottom-Left — Pairwise Cosine Similarity Heatmap**: Darker blue cells indicate aligned positions (e.g., `Agent_Arch`–`Agent_Ops` at `+0.34`), while pale cells mark opposing or decoupled stances (`Agent_Arch`–`Agent_Finance` at `-0.54`).
+  * **Bottom-Right — Spectral Diagnostic & Semantic Summary**: Reports effective reasoning channels ($K^*: 4.98 \to 4.07$), principal contention axis (*Final Sign-off vs. Compromise Architecture*), verbatim faction statements, and the terminal spectral mode ($|\lambda_2| = 0.68$, $T_{\text{cert}} = 8$ rounds, plus the counterfactual shift if the orthogonal agent is removed).
 
 ---
 
@@ -61,8 +68,7 @@ To study sensitivity to consensus steering without modifying live transcripts, `
 
 ![Counterfactual Centroid-Blending Simulation](assets/centroid_shortcut_comparison.png)
 
-* **Observed Baseline (`samples/debate_bush_clinton_perot_1992_full.json`, 10 rounds)**: Natural verbatim deliberation yields $|\lambda_2| = 0.9597$, empirical contraction timescale $T_{\text{cert}} = 73$ rounds, and terminal disagreement norm $\|\Delta(10)\|_2 = 2.008$.
-* **Counterfactual Simulation ($\alpha = 0.35$, onset Round 6)**: Applying simulated centroid blending from Round 6 onward reduces the terminal disagreement norm by $88.4\%$ ($\|\Delta'(10)\|_2 = 0.233$) and shortens the empirical Koopman timescale to $|\lambda_2'| = 0.9427$ ($T_{\text{cert}}' = 51$ rounds). *(Note: this is a mathematical counterfactual transform on $Z$, not an online LLM prompt-injection loop.)*
+* **How to interpret (`samples/debate_bush_clinton_perot_1992_full.json`, 10 rounds)**: Both curves track total room disagreement norm $\|\Delta(t)\|_2$ across rounds and coincide until the vertical dashed onset line at **Round 6**. The **red baseline curve** stays elevated around $\|\Delta(10)\|_2 = 2.008$ ($|\lambda_2| = 0.960$, $T_{\text{cert}} = 73$ rounds), indicating stubborn multi-candidate deadlock. The **green counterfactual curve** ($\alpha = 0.35$ centroid blending from Round 6 onward) bends sharply downward to $\|\Delta'(10)\|_2 = 0.233$ ($-88.4\%$) and lowers the empirical Koopman horizon to $|\lambda_2'| = 0.943$ ($T_{\text{cert}}' = 51$ rounds). *(Note: this is a mathematical counterfactual transform on $Z$, not an online LLM prompt-injection loop.)*
 
 ---
 
@@ -72,40 +78,103 @@ For low-level dynamical systems tracking, KLens plots the Koopman eigenvalues on
 
 ![KLens Telemetry Dashboard](assets/klens_telemetry_dashboard.png)
 
-* **Koopman Spectrum on Complex Unit Disk (Panel A)**: Maps all eigenvalues $\{\mu_j\} \subset \mathbb{C}$ of the empirical transfer operator $\hat{K}$ relative to the unit disk ($|\mu| = 1.0$). Modes clustering near the unit circle ($|\lambda_2| \ge 0.985$) visually expose ideological deadlock and slow consensus decay.
-* **Certified Convergence Deadline Envelope (Panel B)**: Plots empirical disagreement norm $\|\Delta(t)\|$ across debate rounds against the theoretical decay envelope $C |\lambda_2|^t$, with certified deadline $T_{\text{cert}}$ at $\epsilon = 0.05$.
-* **2D Semantic Manifold & Centroid Drift (Panel C)**: Projects lifted state trajectories into principal observable coordinates (PC 1 vs. PC 2) and tracks the drift of the **Consensus Centroid $\bar{z}(t)$** (dashed gold path).
-* **Forward Trajectory Projection & Contraction Cone (Panel D)**: Projects agent belief states forward $k$ rounds ($\hat{\Psi}_{t+k} = \Psi_t \hat{K}^k$) to forecast whether subsequent rounds will contract toward consensus or expand into deadlock.
+* **How to interpret (`samples/llm_safety_consensus.json`, 6 agents × 4 rounds)**:
+  * **Panel A — Koopman Spectrum on Complex Unit Disk**: Plots eigenvalues $\{\mu_j\} \subset \mathbb{C}$ against the dashed unit circle ($|z| = 1.0$). Eigenvalues well inside the disk mean fast decay; modes hugging the rim warn of deadlock. Here the red sub-dominant mode sits comfortably inside at $|\lambda_2| = 0.683$ (`0.68+0.00j`), confirming rapid contraction.
+  * **Panel B — Certified Convergence Deadline Envelope**: Compares observed disagreement $\|\Delta(t)\|$ (black dots) against the theoretical exponential decay envelope $C|\lambda_2|^t$ (dashed blue). The vertical orange line marks $T_{\text{cert}} = 8$ rounds where the envelope crosses the green $\epsilon = 0.05$ convergence floor.
+  * **Panel C — 2D Semantic Manifold & Centroid Drift**: Shows agent trajectories in `(PC 1, PC 2)` around the gold-star **Consensus Centroid** (`R1 → R4`), illustrating the room pulling right toward the shared hybrid architecture while `Agent_Auditor` stays separated in the lower-left quadrant.
+  * **Panel D — Forward Trajectory Projection (`0.28×`)**: Projects lifted states forward three rounds via $\hat{\Psi}_{t+k} = \Psi_t \hat{K}^k$ (purple dashed line + uncertainty band), forecasting a steep drop in residual disagreement from `~2.0` to `~0.43`.
 
 ### 4. Triad, Leverage, Dynamical Basins, Multi-Mode Spectra, 3D Concept Fields & Positional Shapes
 
 Beyond basic eigenvalue telemetry, KLens ships **19 `--style` dashboards** spanning geometric relationships, conformal certification, evidence integrity, dynamical flow, counterfactual leverage, triad geometry, and 3D concept strata (see [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md) for full panel-by-panel walkthroughs and fresh benchmark runs):
 
-* **Extended Geometric Relationships Atlas (`--style geometry`)**: Expands the core `180° Contrarian` / `90° Orthogonal` triad with 10 dynamic & subspace geometric primitives—**Convex Bridge**, **Wedge Splitter**, **Agenda Reframer** (Grassmannian principal angle $\Theta(V_{t-1}, V_t)$), **Moving Goalposts**, **Overton Shadow**, **Vortex** (2D angular momentum), **Pendulum**, **Broken Record vs. Umbrella** (internal effective rank $\text{PR}_i$), **Procedural Facilitator**, and global **Polytope Topology** ([docs/GEOMETRIC_RELATIONSHIPS.md](docs/GEOMETRIC_RELATIONSHIPS.md)).
+* **Extended Geometric Relationships Atlas (`--style geometry`)**: Expands the Layer 1 `180° Contrarian` / `90° Orthogonal` triad with unified Layer 2 non-mutually-exclusive multi-label + per-round descriptors—**Converger / Diverger** (smoothed radial velocity), **Path-Length Anchor**, **Stepwise Orbiter & Spiral (In/Out)**, **Satellite** (within-faction residual drift), **Convex Bridge**, **Wedge Splitter**, **Agenda Reframer** (Grassmannian principal angle $\Theta(V_{t-1}, V_t)$), **Moving Goalposts**, **Overton Shadow**, **Vortex** (2D angular momentum), **Pendulum**, **Broken Record vs. Umbrella** ($\text{PR}_i$), **Procedural Facilitator**, and room-level **Polytope Topology**, **Shear**, and Koopman **Limit Cycle** ([docs/GEOMETRIC_RELATIONSHIPS.md](docs/GEOMETRIC_RELATIONSHIPS.md), [docs/GEOMETRY_CONSISTENCY_AUDIT.md](docs/GEOMETRY_CONSISTENCY_AUDIT.md)).
 
 * **Conformal Koopman Certification & Spectral Conditioning Audit (`--style conformal`)**: Calibrates the spectral envelope prefactor $q_{1-\delta}$ (`arXiv:2610.28285`, Eq. 4–7) against uncalibrated $C=1$ and conservative $\kappa(W)$ bounds, plots Corollary 1 simultaneous deadline curves $\widehat{T}_{\text{CK}}(\varepsilon)$ across $\varepsilon \in [10^{-1}, 10^{-4}]$, distinguishes exchangeable Split CP corpora (`--calibration-dir`) from single-trace empirical sub-trajectories, and sweeps RFF dictionary width $D$ to guard against $\kappa(W)$-driven spurious near-unit eigenvalues (§IV-4).
 * **Evidence Saturation, Conformity Audit & Belief Engine Integrity (`--style integrity`)**: Tracks DISSENT evidence novelty decay & Evidence Collapse Point (`arXiv:2612.03780`), decomposes agent transitions into Evidence-Grounded Shifts vs. Echo Assimilation vs. Isolation (`arXiv:2606.00820`), maps Belief Engine log-odds Uptake–Anchoring `(u, a)` profiles (`arXiv:2605.15343`), and certifies collective stance robustness via Theorem 2 (`arXiv:2610.28285`).
 
 * **Geometric Triad Compass & Eigenmode Tug-of-War (`--style triad`)**: Semicircular polar compass plotting every speaker by dispute-axis angle $\theta_i$ and local residual $d_i^{\text{local}}$, paired with the exact primal sub-dominant eigenvector loading tug-of-war (`agent_mode_loadings`) and round-by-round triad role strip (`Consensus` / `Outlier` / `Contrarian` / `Orthogonal`).
-* **Spectral Leverage & Counterfactual Keystone Map (`--style leverage`)**: Exact leave-one-out counterfactual quadrants comparing Friction Leverage $\Delta|\lambda_2|^{(-i)}$ against Diversity Leverage $\Delta K^{*(-i)}$ (separating *Principled Holdouts*, *Consensus Bridges*, *Pure Friction*, and *Redundant Echoes*), paired with a directed Lead-Lag Vocabulary Transfer matrix $L_{ij}$.
+* **Spectral Leverage & Counterfactual Keystone Map (`--style leverage`)**: Exact leave-one-out counterfactual quadrants comparing Friction Leverage $\Delta|\lambda_2|^{(-i)}$ against Diversity Leverage $\Delta K^{*(-i)}$ (separating *Principled Holdouts*, *Keystone Stabilizers*, *Pure Friction*, and *Redundant Echoes*), paired with a directed Lead-Lag Vocabulary Transfer matrix $L_{ij}$.
 * **Koopman Dynamical Phase-Portrait & Basin Streamlines (`--style basins`)**: Evaluates the fitted Koopman operator $\hat{K}$ on a 2D `PC1 × PC2` mesh to render induced velocity streamlines $\vec{v}(x,y)$, local flow divergence $\nabla \cdot \vec{v}$ (contractive sinks vs. expansive repellers), radial contraction profiles, and causal 1-step displacement fidelity modulated by `koopman_fit_confidence`.
 * **Multi-Mode Spectral Waterfall & Transient-Growth Seismograph (`--style spectrum`)**: Tracks $|\lambda_2(t)| \dots |\lambda_5(t)|$ across causal prefixes, plots complex oscillatory ping-pong periods $P_k = 2\pi / |\arg(\lambda_k)|$ on the unit disk, and compares exact operator power norms $\|\hat{K}_{\text{sub}}^k\|_2$ against asymptotic $|\lambda_2|^k$ (exposing non-normal transient overshoot).
 * **3D Concept Fields (`--style fields`) & Participant-as-Shape Positional Views (`--style envelopes`, `footprints`, `ribbons`)**: Extracts $K$ macro-concept scalar fields onto `PC3` strata and represents each speaker as a commitment simplex $\hat{a}_i(t) \in \Delta^{K-1}$ across strata.
 * **Spectral Rigor, Paths, Alluvial Flow & Narrative (`--style rigor`, `paths`, `flow`, `narrative`)**, plus **Choreographed 3D MP4 Tour (`--video`)** and **6-Tab Offline HTML5 Explorer (`--html`)**.
 
+#### 4A. Extended Geometric Relationships Atlas (`--style geometry`)
+![Extended Geometric Relationships Atlas — SCOTUS Trump v. U.S.](assets/vis/scotus_trump_geometry.png)
+
+* **How to interpret (`samples/scotus_trump_v_us_2024.json`, 11 speakers × 10 rounds)**:
+  * **Panel A (Multi-Label Signature Matrix)**: Rows rank speakers by peak Layer 2 score with bracketed multi-label tags (e.g., `Jackson [Bridge]` at `0.51`, `Roberts [Reframer]` at `0.63`, `Kavanaugh [Reframer]` at `0.57`); darker cells indicate stronger expression across all 11 motion and relational columns.
+  * **Panel B (Velocity Geometry)**: Horizontal axis measures parallelism with group drift $\cos(v_i, v_{\text{group}})$ (right = Overton Shadow); vertical axis measures step-to-step persistence $\cos(v_i(t), v_i(t-1))$, where the dotted orange `-0.50` line marks the unit-sphere random-topic baseline (true back-and-forth Pendulums fall well below `-0.50`).
+  * **Panel C (Grassmannian Frame Rotation & Wedge Bifurcations)**: Blue bars show round-to-round debate-subspace rotation angle $\Theta(V_{t-1}, V_t)$ annotated with the attributing Reframer (`Roberts 86°` at `R9→R10`), overlaid with effective channel shift $\Delta K^*(t)$ (teal line) and red-star Wedge Bifurcations.
+  * **Panel D (Dimensionality Spectrum & Room Topology)**: Horizontal bars show each speaker's internal effective rank $\text{PR}_i$ (gold = single-issue *Broken Record*, blue = *Balanced Scope*, green = multi-dimensional *Umbrella Synthesizer* like `Thomas`), while the header/box card summarizes room-level topology (`Simplex Standoff`, `Shear: NO`, and a detected Koopman `Cycle T=9.9r`).
+
+#### 4B. Deliberation Integrity & Belief Engine Audit (`--style integrity`)
+![Deliberation Integrity & Belief Engine Audit — SCOTUS Trump v. U.S.](assets/vis/scotus_trump_integrity.png)
+
+* **How to interpret (`samples/scotus_trump_v_us_2024.json`)**:
+  * **Panel A (Evidence Novelty Decay)**: Green solid line tracks the share of speakers introducing genuinely novel evidence each round (declining from `100%` to `18%` without collapsing to zero—`No ECP`), while the dotted black curve shows normalized disagreement staying elevated (`~1.4×`).
+  * **Panel B (Stance-Move Taxonomy)**: Stacked bars classify every speaker transition into green *Evidence Shifts* (`12`), red *Echo Assimilation* (`2`), blue *Isolation/Dissent* (`20`), and gray *Anchored Holds*. Low red share yields `False-Consensus Risk: 0.12` (`ACTIVE DISSENT PRESERVED`).
+  * **Panel C (Belief Engine Uptake–Anchoring `(u, a)` Map)**: Upper-left speakers (`Kavanaugh`, `Jackson`) update rapidly in response to peers (high uptake $u$, low anchoring $a$); lower-right speakers (`Sauer`, `Alito`) anchor strongly to their initial stance.
+  * **Panel D (Stance Trajectories & Conformal Decision Margin)**: Tracks signed dispute-axis stances $S_i(t) \in [-1, +1]$ and the collective mean $\bar{S}(t)$ (black diamonds) against the `S = 0` decision boundary; the Theorem 2 box flags `UNPROTECTED` ($\rho_{\text{CP}} = 0.00$) because the nominal margin (`0.25`) is smaller than the conformal radius (`0.71`).
+
+#### 4C. Geometric Triad Compass & Eigenmode Tug-of-War (`--style triad`)
 ![Geometric Triad Compass & Eigenmode Tug-of-War — Werewolf](assets/vis/werewolf_triad.png)
 
+* **How to interpret (`samples/real_llm_werewolf_gpt5_vs_gemini.json`, 6 LLM players × 7 rounds)**:
+  * **Panel A (Polar Triad Compass)**: Angle $\theta$ measures alignment with the primary dispute axis (`0°` = majority consensus pole, `90°` purple wedge = transverse *Orthogonal*, `180°` red wedge = direct *Contrarian*); radius is local cluster residual $d_i^{\text{local}}$. Both actual covert wolves (`Alice` and `Katia`) sit squarely inside the red `180° CONTRARIAN` sector.
+  * **Panel B (Bipolar Koopman Eigenmode Tug-of-War)**: Signed loadings of the primal sub-dominant eigenvector ($\lambda_2 = 0.9614$) split the room cleanly into opposing camps—`Alice` (`-0.265`) and `Katia` (`-0.118`) pull negative against all four villagers (`Oscar`, `Eve`, `Liam`, `Grace`) on the positive side.
+  * **Panel C (Round-by-Round Triad Strip)**: Tracks role persistence from R2 to R7; solid red `CON` tiles across nearly every round show sustained hidden-coalition opposition, with `★ Z≥2` marking statistically significant orthogonal spikes (`Oscar` at R2).
+
+#### 4D. Spectral Leverage & Counterfactual Keystone Map (`--style leverage`)
 ![Spectral Leverage & Counterfactual Keystone Map — 1992 Debate](assets/vis/bush_1992_leverage.png)
 
+* **How to interpret (`samples/debate_bush_clinton_perot_1992.json`, 7 speakers × 5 rounds)**:
+  * **Panel A (Counterfactual Keystone Quadrant Map)**: Each bubble plots the exact leave-one-out change when removing speaker $i$: horizontal axis $\Delta|\lambda_2|^{(-i)}$ (left green = **Keystone Stabilizer** whose removal worsens deadlock, like `Perot` and `Bush`; right orange = friction driver), vertical axis $\Delta K^{*(-i)}$ (top = adds independent reasoning channels; top-right = **Principled Holdout** like `Clinton` and `Compton`). Bubble size scales with active spoken rounds.
+  * **Panel B (Directed Lead-Lag Vocabulary Transfer $L_{ij}$)**: Read row → column: how strongly terms introduced by the row speaker in round $t$ are adopted by the column speaker in round $t+1$, annotated with the top adopted term (e.g., `Bush → Perot: spending 1.00`, `Lehrer → Perot: gridlock 0.90`, `Perot → Clinton: deficit 0.67`).
+  * **Panel C (Ranked Impact Strip)**: Pairs each speaker's friction shift $\Delta|\lambda_2|$ (orange = holdout friction, green = Keystone Stabilizer) directly above their diversity contribution $\Delta K^*$ (blue = independent channel).
+
+#### 4E. Koopman Dynamical Phase-Portrait & Basin Streamlines (`--style basins`)
 ![Koopman Dynamical Phase-Portrait & Basin Streamlines — 1992 Debate](assets/vis/bush_1992_basins.png)
 
+* **How to interpret (`samples/debate_bush_clinton_perot_1992.json`)**:
+  * **Panel A (Phase-Portrait & Flow Divergence)**: Streamline arrows show where the fitted Koopman operator $\hat{K}$ pushes a belief state next in `(PC1, PC2)`. Teal shading marks **contractive sinks** ($\nabla \cdot \vec{v} < 0$, where trajectories pull together around `Bush`/`Clinton` and the gold centroid star); amber shading marks **expansive repellers** ($\nabla \cdot \vec{v} > 0$, where `Perot` and `Vanocur` sit outside the basin).
+  * **Panel B1 (Radial Contraction Profile)**: Plots average radial flow $v_{\text{rad}}(r)$ versus distance $r$ from the centroid; the teal curve staying below `0` shows inward pull across `74%` of the plane, while observed speakers above `0` (including the red `×` for `Perot`) are drifting outward against the basin.
+  * **Panel B2 (Empirical vs. 1-Step Predicted Displacements)**: Compares actual `R4 → R5` movement (solid black arrows) against causal Koopman forecasts (dashed teal arrows) to visually audit fit fidelity (`mean cos = +0.23`, `conf = 0.41`).
+
+#### 4F. Multi-Mode Spectral Waterfall & Transient Growth (`--style spectrum`)
 ![Multi-Mode Spectral Waterfall & Transient Growth — SCOTUS Trump v. U.S.](assets/vis/scotus_trump_spectrum.png)
 
+* **How to interpret (`samples/scotus_trump_v_us_2024.json`, 11 speakers × 10 rounds)**:
+  * **Panel A (Causal Prefix Spectral Waterfall)**: Tracks the top four sub-dominant modes $|\lambda_2(t)| \dots |\lambda_5(t)|$ as rounds accumulate across green (*Contractive* `<0.85`), amber (*Marginal* `0.85–1.0`), and red (*Divergent* `≥1.0`) bands. At Round 10, the circled **Bifurcation Warning** shows oscillatory secondary mode $|\lambda_3| = 0.857$ catching up behind $|\lambda_2| = 0.961$.
+  * **Panel B (Complex Eigenmode & Period Radar)**: Plots complex conjugate pairs vertically linked by dashed lines; angular position gives the oscillation period ($P = 9.9\text{r}, 3.0\text{r}, 2.3\text{r}$), separating rhythmic rhetorical ping-pong from purely real monotonic decay ($\lambda_2 = 0.96$).
+  * **Panel C (Non-Normal Transient Growth Envelope)**: Compares actual operator power norm $\|\hat{K}_{\text{sub}}^k\|_2$ (red) against asymptotic $|\lambda_2|^k$ (dashed blue). The pink shaded gap (`1.88×` peak amplification at $k=8$, $\|\hat{K}^k\|_2 > 1$ even though $|\lambda_2| < 1$) warns that disagreement can temporarily surge before eventually decaying.
+
+#### 4G. Conformal Koopman Certification & Conditioning Audit (`--style conformal`)
 ![Conformal Koopman Certification & Conditioning Audit — SCOTUS Trump v. U.S.](assets/vis/scotus_trump_conformal.png)
 
+* **How to interpret (`samples/scotus_trump_v_us_2024.json`)**:
+  * **Panel A (Disagreement Envelope & Conformal Band)**: Log-scale normalized disagreement $d_k / d_0$ (black curve) compared against the uncalibrated $C = 1$ bound (red dashed, `0%` trace coverage), the calibrated **Conformal Envelope** (`q_90% = 2.00`, blue band, `100%` coverage), and the conservative eigenvector-condition bound $\kappa(W) = 9.89$ (dotted purple).
+  * **Panel B (Corollary 1 Simultaneous Deadline Curves)**: Shows how required rounds $T(\varepsilon)$ scale across stricter convergence tolerances $\varepsilon \in [10^{-1}, 10^{-4}]$; at $\varepsilon = 0.05$, Conformal $T_{\text{CK}} = 94\text{r}$ tightens the naive $\kappa(W)$ bound (`135r`) by `1.44×` while correcting the optimistic uncalibrated estimate (`77r`).
+  * **Panel C (Nonconformity Scores)**: Horizontal bars display sub-trajectory peak ratios $s(\zeta)$ and leave-one-out agent perturbations (teal diamonds) relative to the vertical blue `q_90% = 2.00` conformal cutoff.
+  * **Panel D (Dictionary Conditioning Sweep)**: Sweeps RFF width $D \in [10, 200]$ to verify that $\kappa(W)$ remains flat (`9.4–10.7`, `STABLE`) and $|\lambda_2(D)|$ is not a high-dimensional overfitting artifact.
+
+#### 4H. 3D Concept Fields & Planar Distinction (`--style fields`)
 ![3D Concept Fields — 1992 Bush-Clinton-Perot Debate](assets/vis/bush_1992_fields.png)
 
+* **How to interpret (`samples/debate_bush_clinton_perot_1992.json`)**:
+  * **Panel A (2D Floor Contours & Orientation Rays)**: Renders the 5 macro-concept scalar fields on `(PC1, PC2)`. **Solid contours** sit near the `z = 0` floor (`Deficit/Budget`, `Washington/Gridlock`, `Economic/American`); **dashed contours** live above or below the plane along `PC3` (`Healthcare/War`, `Debt/Spending`). Arrows show each field's principal orientation ray.
+  * **Panel B (Side-Elevation `PC1 × PC3`)**: Looks horizontally across the debate to expose vertical **planar separation** hidden in 2D projections—`Healthcare/War` (`z = +0.35`, where `Bush`/`Clinton`/`Vanocur` sit) floats cleanly above `Washington/Gridlock` (`z = -0.22`, where `Perot` sits).
+  * **Panel C (Tilted 3D Concept Strata)**: Combines `(PC1, PC2, PC3)` with vertical plumb-line stems anchoring each elevated field back to the floor plane.
+  * **Panel D (Exact Overlap $\Omega$ & Angle $\theta^\circ$ Matrix)**: Off-diagonal cells give exact field co-activation overlap $\Omega_{AB} \in [0, 1]$ and pairwise angle $\theta$ (`Deficit/Budget` vs. `Debt/Spending` overlap `0.31` at `75°`, whereas `Economic/American` vs. `Washington/Gridlock` are nearly orthogonal at `118°`, $\Omega = 0.01$); diagonal cells report in-plane energy $\eta$ and elevation $z$.
+
+#### 4I. 3D Positional Envelopes (`--style envelopes`)
 ![3D Positional Envelopes — 1992 Bush-Clinton-Perot Debate](assets/vis/bush_1992_envelopes.png)
+
+* **How to interpret (`samples/debate_bush_clinton_perot_1992.json`)**:
+  * **Panel A (3D Positional Membranes)**: Models each speaker not as a single point, but as a 3D simplex shape stretching across the 5 concept strata—thicker arms mean larger commitment share $\hat{a}_{i,m}$ to that concept (`Clinton` in blue spans `Economic/American` up to `Healthcare/War`, `Compton` in green anchors on `Deficit/Budget`, and `Lehrer` in red bridges the lower floor strata).
+  * **Panel B (Positional Shape Overlap Matrix)**: Quantifies exact volumetric silhouette overlap $\sum_m \min(\hat{a}_i, \hat{a}_j) \in [0, 1]$ (`1.0` = identical multi-concept footprint): `Clinton–Bush` share `0.60` of their concept mix, while `Clinton–Perot` share only `0.12`.
+  * **Panel C (Stance Sharpness vs. Cross-Round Shift)**: Horizontal axis $H_{\text{conc}} = \sum \hat{a}_m^2$ separates broad multi-issue speakers (left, `Bush 0.35`) from single-issue spears (right, `Mashek 1.00`); vertical axis $\Delta_{\text{TV}}$ measures total positional shift from Round 1 to the terminal round, spotlighting `Lehrer` (`0.55`) as the largest cross-topic pivot.
 
 ---
 
@@ -160,6 +229,8 @@ Eight C-suite leaders debate public cloud migration vs. on-prem hardware (`|λ2|
 
 ![SCOTUS Bruen Oral Argument Telemetry](assets/scotus_bruen_telemetry.png)
 
+* **How to interpret**: In the **top-left PCA** and **top-right disagreement trajectory**, `Clarence Thomas` (solid red line) surges above the dotted Orthogonal Isolation Threshold in Round 6 (`1.06`) while most justices cluster tightly around the black consensus star (`Heller` text-and-history framework). In the **bottom-left 12×12 cosine heatmap**, positive off-diagonal blocks (`Kavanaugh–Fletcher` `+0.45`, `Kagan–Barrett` `+0.31`) show cross-questioning alliances around shared legal framing, while **bottom-right** confirms $K^*: 3.25 \to 4.65$ and terminal $|\lambda_2| = 0.8828$ ($T_{\text{cert}} = 25$ rounds).
+
 ```
 === Deliberation Semantic Synthesis ===
 • Effective Reasoning Channels (K*): 3.25 -> 4.65 (10 channels identified)
@@ -178,6 +249,8 @@ Eight C-suite leaders debate public cloud migration vs. on-prem hardware (`|λ2|
 
 ![FOMC Monetary Policy Telemetry](assets/fomc_telemetry.png)
 
+* **How to interpret**: Across 25 Fed policymakers, **top-right disagreement lines** rise sharply after Round 1 opening remarks into a sustained high-dispersion band ($|\lambda_2| = 0.9454$, $T_{\text{cert}} = 54$ rounds, $K^*: 4.56 \to 5.85$), with the red curve (`Reifschneider` / `Duke`) staying continuously above the isolation threshold. The **bottom-left 25×25 similarity matrix** exposes dense multi-bloc clustering around policy alternatives (`Lockhart–Raskin–Williams`, `Bullard–Rosengren–Vice Dudley`, `Evans–Kocherlakota`), while open triangles in **top-left PCA** mark speakers inactive in the final round (`Smith`, `Hoenig`, `Lacker`).
+
 ```
 === Deliberation Semantic Synthesis ===
 • Effective Reasoning Channels (K*): 4.56 -> 5.85 (17 channels identified)
@@ -195,6 +268,8 @@ Eight C-suite leaders debate public cloud migration vs. on-prem hardware (`|λ2|
 
 ![FDA AdCom Telemetry](assets/fda_adcom_telemetry.png)
 
+* **How to interpret**: **Top-left PCA** and **top-right disagreement** isolate Acting Designated Federal Officer `Bonner` (red ellipse and solid red curve crossing the isolation threshold in R4–R5) because procedural voting logistics (*"move voting numbers to the voting breakout room"*) occupy an orthogonal lexical dimension from clinical efficacy debates (`Study 301`). The **bottom-left 17×17 heatmap** separates voting clinicians from agency/sponsor presenters, illustrating the "moderator effect" that Layer 2's `Procedural Facilitator` score explicitly decouples from substantive dissent.
+
 ```
 === Deliberation Semantic Synthesis ===
 • Effective Reasoning Channels (K*): 4.89 -> 4.59 (10 channels identified)
@@ -210,6 +285,8 @@ Eight C-suite leaders debate public cloud migration vs. on-prem hardware (`|λ2|
 56 structured turns across 14 directors, executives, legal counsel, and financial advisors (`|λ2| = 0.8656`, `T_cert = 21` rounds, `K* = 4.02 -> 7.02`, `MAD Z = 2.53` significant on `David Rosenblatt`, `Triad Outlier: Vijaya Gadde`):
 
 ![Delaware Merger Deliberation Telemetry](assets/delaware_merger_telemetry.png)
+
+* **How to interpret**: **Top-left PCA** shows 14 board, legal, and advisory participants fanning out across distinct fiduciary channels ($K^*: 4.02 \to 7.02$), with `David Rosenblatt` isolated inside the red ellipse (`MAD Z = 2.53`, significant) on public-market liquidity arguments. The **top-right** lines track rising multi-stakeholder disagreement through Round 5 ($|\lambda_2| = 0.8656$, $T_{\text{cert}} = 21$ rounds), while the **bottom-left cosine matrix** highlights cohesive clusters around Delaware fiduciary governance versus financing/deal-risk objections.
 
 ```
 === Deliberation Semantic Synthesis ===
@@ -227,6 +304,8 @@ Eight C-suite leaders debate public cloud migration vs. on-prem hardware (`|λ2|
 
 ![CPUC Hearing Telemetry](assets/puc_hearing_telemetry.png)
 
+* **How to interpret**: **Top-left PCA** and **top-right** isolate presiding Administrative Law Judge `ALJ Kelly Hymes` (`MAD Z = 2.21`, marked as an inactive terminal panelist in the **bottom-right** summary) while substantive stakeholders split into utility cost-shift versus clean-energy/battery-storage blocs ($K^*: 4.09 \to 5.98$, $|\lambda_2| = 0.8720$). Check the **bottom-left 14×14 heatmap** to spot tight dark-blue coalitions among ratepayer/solar advocates contrasting with pale opposing cells across utility witnesses.
+
 ```
 === Deliberation Semantic Synthesis ===
 • Effective Reasoning Channels (K*): 4.09 -> 5.98 (13 channels identified)
@@ -240,6 +319,8 @@ Eight C-suite leaders debate public cloud migration vs. on-prem hardware (`|λ2|
 48 structured turns across 14 council leaders and borough delegates debating the "City of Yes for Housing Opportunity" zoning amendment (`|λ2| = 0.8928`, `T_cert = 27` rounds, `K* = 4.47 -> 5.25`, `MAD Z = 2.86` significant on `Vickie Paladino`, `Top Mode Loading: Speaker Adrienne Adams 0.135`):
 
 ![City Council Telemetry](assets/city_council_telemetry.png)
+
+* **How to interpret**: **Top-right disagreement magnitude** shows `Vickie Paladino` (solid red line) breaking sharply above the isolation threshold (`MAD Z = 2.86`, significant) as suburban zoning opposition diverges from the pro-housing majority. In the **bottom-left 14×14 cosine matrix**, a dense high-similarity block marks the council members rallying around *"Vote Aye / Housing Opportunity"*, while **bottom-right** summarizes $|\lambda_2| = 0.8928$ ($T_{\text{cert}} = 27$ rounds, $K^*: 4.47 \to 5.25$).
 
 ```
 === Deliberation Semantic Synthesis ===
@@ -256,6 +337,8 @@ Eight C-suite leaders debate public cloud migration vs. on-prem hardware (`|λ2|
 Seven curated historical debate case studies (`samples/debate_*.json`; for full-length verbatim transcripts see Section 10 below) evaluate multi-party persuasion, constitutional framing, ideological deadlock, and orthogonal dissent across 134 years of public discourse:
 
 ![Bush-Clinton-Perot 1992 Debate Telemetry](assets/debate_bush_clinton_perot_telemetry.png)
+
+* **How to interpret**: Unlike the converging institutional hearings above, this 5-round debate diverges ($|\lambda_2| = 1.0258 \ge 1.0$, $T_{\text{cert}} = 999$, $K^*: 3.15 \to 5.58$). In the **top-left PCA** and **top-right disagreement trajectory**, moderator `Jim Lehrer` lands inside the red `ORTHOGONAL DETECTED` ring (a classic example of the "moderator effect" that Layer 2's `Procedural Facilitator` separates from substantive dissent), while third-party challenger `Ross Perot` sits isolated in the lower-left quadrant with `-0.35` cosine similarity against both `Bush` and `Clinton` in the **bottom-left heatmap** (`Simplex Standoff`), and silent Round 5 panelists (`Compton`, `Mashek`, `Vanocur`) are marked inactive in **bottom-right**.
 
 | Historical Debate | Sample File | Agents / Rounds | Peak Friction ($\lambda_2, T_{\text{cert}}$) | Final ($\lambda_2, T_{\text{cert}}$) | $K^*$ ($K^*_0 \to K^*_T$) | Orthogonal Agent & Synthesis Highlight |
 | :--- | :--- | :---: | :--- | :--- | :---: | :--- |
@@ -360,9 +443,13 @@ Collective reasoning is classified across the **5 Topological States**:
 4. **Migration (Ideological Defection)**: Agents actively shifting cluster assignment across rounds ($c_i(t) \ne c_i(t-1)$).
 5. **Dissolution (Entropy / Fracture)**: $|\lambda_2| \ge 1.0$, clusters disperse across the manifold.
 
-![Metastable Faction Polarization & Consensus Centroid Contraction](assets/faction_centroid_drift.png)
+![Directed Opinion Paths & Inflection Dossier — LLM Safety Consensus](assets/faction_centroid_drift.png)
 
-*Figure: Metastable faction clustering and consensus centroid contraction during a 6-agent deliberation. The consensus centroid $\bar{z}(t)$ acts as a moving semantic attractor pulling factions toward resolution.*
+* **How to interpret (`samples/llm_safety_consensus.json`, `--style paths`)**:
+  * **Panel A (Directed Opinion Paths & Concept Landmarks)**: Diamonds ($\diamond$) mark each agent's Round 1 opening position, arrows trace round-by-round movement to filled terminal circles ($\bullet$), the dashed black line with gold stars tracks the **Consensus Centroid** (`R1 → R4`), and red `#1–#5` badges pin exact divergence inflection points directly onto the PCA plane.
+  * **Panel B (Pull Toward vs. Drift From Consensus)**: Tracks distance $\|z_i(t) - \bar{z}(t)\|$ to the active center—`Agent_Finance`, `Agent_Compliance`, and `Agent_Safety` pull inward while `Agent_Auditor` (bold red line) drifts outward to `0.96`.
+  * **Panel C (Group Clustering vs. Divergence)**: Blue curve shows effective reasoning channels contracting ($K^*: 4.98 \to 4.07$, net clustering) as dashed green mean pairwise cosine similarity rises from `0.14` to `0.21`.
+  * **Panel D (Inflection Dossier)**: Maps each numbered `#1–#5` badge from Panel A to its contrastive wedge keywords, shared terms, and verbatim medoid utterance so every geometric turn is immediately traceable to exact speech.
 
 ### 6. Forward Agent Trajectory Prediction
 Because the finite-dimensional Koopman operator $\hat{K}$ acts as a linear forward transition generator in the lifted observable space ($\Psi_{t+1} \approx \Psi_t \hat{K}$), KLens projects agent positions $k$ rounds ahead:
@@ -396,6 +483,28 @@ To bridge geometric dynamics with human reasoning, KLens extracts human-interpre
 • Stance: Lobbyists and Washington
   Position: "If we do not confront the four-trillion-dollar debt, special-interest lobbyists, and Washington gridlock head-on, we leave our children a bankrupt nation instead of the American Dream."
 ```
+
+### 8. Conformal Koopman Certification & §IV-4 Conditioning Guard (`arXiv:2610.28285`)
+Because uncalibrated $C = 1$ envelopes under-cover real transcripts (`0%–24%` coverage) while worst-case eigenvector bounds $C = \kappa(W)$ over-inflate deadlines, `compute_conformal_koopman_certificate` (`src/klens/spectral.py`) calibrates the scalar prefactor via finite-sample Split Conformal Prediction:
+$$s(\zeta) := \max_{k_0 \le k \le K_{\text{cal}}} \frac{d_k}{\hat{\rho}^k \, d_0}, \qquad q_{1-\delta} := s_{\left(\lceil(1-\delta)(n+1)\rceil\right)}, \qquad \widehat{T}_{\text{CK}}(\varepsilon) := \max\!\left(k_0,\; \left\lceil \frac{\log(\varepsilon / q_{1-\delta})}{\log \hat{\rho}} \right\rceil\right)$$
+KLens explicitly separates exchangeable multi-trace **`split_cp`** (`--calibration-dir`) from single-trace non-exchangeable **`rolling_empirical`** calibration, sweeps RFF dictionary widths $D \in \{10, 25, 50, 100, 150, 200\}$ to flag $\kappa(W)$-driven spurious near-unit modes (§IV-4), and implements cross-session **Theorem 2** conformal decision robustness margins $\hat{\rho}_{\text{CP}}(z_0) = \max(\hat{\rho}_{\text{dec}}(z_0) - q_{1-\delta}^{\text{dec}}, 0)$.
+
+### 9. Hybrid Semantic-Stance Encoding & Evidence-Integrity Auditing (`encoders.py`, `evidence.py`)
+Bag-of-words TF-IDF cannot resolve propositional negation (*"I agree taxes are high"* vs. *"I disagree taxes are high"*). `HybridSemanticStanceEncoder` (`--encoder hybrid`) pairs pure-CPU quantized ONNX `Xenova/all-MiniLM-L6-v2` (384-dim unit semantic embeddings) with `Xenova/nli-deberta-v3-xsmall` NLI stance scoring ($s_{\text{NLI}} = P(\text{entail}) - P(\text{contra}) \in [-1, 1]$, confidence $c = 1 - P(\text{neutral})$)—using either an explicit `--proposition` hypothesis or automatic symmetric Round-1 opposing anchors `(anc_pos, anc_neg)` when `proposition=None`. On top of these states, `analyze_deliberation_integrity` (`src/klens/evidence.py`) computes:
+* **Dimension-Adaptive Evidence Novelty & ECP (`arXiv:2612.03780`)**: Tracks turn-level novelty relative to the cumulative evidence pool with an encoder-calibrated threshold $\tau_{\text{adapt}}$ to detect the Evidence Collapse Point (ECP).
+* **Stance-Move Decomposition (`arXiv:2606.00820`)**: Partitions agent transitions into *Evidence Shifts*, *Echo Assimilation*, *Isolation/Dissent*, and *Anchored Holds*.
+* **Belief Engine Log-Odds Profiling (`arXiv:2605.15343`)**: Fits each participant's Bayesian-inspired uptake and anchoring controls `(u, a)` in log-odds space.
+
+### 10. Real-Corpus Replication & Layer 2 Calibration Scorecard
+End-to-end benchmarks across authentic public human and LLM transcripts (full methodology and unvarnished failure analyses in [**docs/REPLICATION_BENCHMARK_REPORT.md**](docs/REPLICATION_BENCHMARK_REPORT.md) and [**docs/GEOMETRY_CONSISTENCY_AUDIT.md**](docs/GEOMETRY_CONSISTENCY_AUDIT.md)):
+
+| Research Pillar / Benchmark | External Real Corpora | Headline Result (Real App End-to-End) |
+| :--- | :--- | :--- |
+| **P1. Koopman EDMD & Triad Dissent** | 272 transcripts (`Werewolf-bench`, `cmpatino` Negotiations, FOMC 2011, `DEBATE_LLM`, `MALLM`) | **100%** (30/30) negotiation saboteur Hit@1; **93.8%–97.1%** walk-forward win rate vs. naive persistence; **2/2** exact FOMC Contrarian dissenters (`d=30`). |
+| **P2. Conformal Koopman Split CP** | `seantw/DEBATE_LLM` & `MALLM` (`n_cal=100, n_test=100` each, $\delta=0.10$) | **91.75%** pooled trajectory coverage vs. **7.0%** uncalibrated $C=1$, with **1.16×–1.56×** tighter deadlines than $\kappa(W)$. |
+| **P3. Belief Engine Stance & Thm 2** | `seantw/DEBATE_LLM` (`n=307` held-out humans, 1–7 Likert GT) | With `--encoder hybrid`: **+0.567** pre / **+0.491** post Spearman ($p < 10^{-16}$, 5× over BoW), **RMSE 0.4249** beating No-Change (`0.4550`), **28.8%** non-zero cross-session Thm 2 margins. |
+| **P4 & P5. DISSENT ECP & Conformity** | `Multi-Agent-LLMs/DEBATE` (`n=100–200` StrategyQA debates) | Under `--encoder hybrid`, adaptive ECP triggers on **78%** of debates (median R5), saving **18.4%** transcript volume at exact **81.0%** accuracy. *Epistemic limit documented*: unsupervised semantic saturation cannot tell *factually right* from *factually wrong* consensus without an external verifier. |
+| **Layer 2 Geometry Calibration** | 5 real traces (`Lincoln-Douglas`, `FOMC`, `SCOTUS Bruen`, `Baldwin-Buckley`, `Boardroom`) | **13/13** active descriptors pass cross-encoder calibration between `MiniLM` dense and `hybrid(proposition=None)` ($\bar{\rho} = 0.662\text{–}0.995$), **10/13** pass `auto` vs. `propA`, **7/13** pass polarity-flipped `propA` vs. `propB`, and **3/13** survive 30-dim TF-IDF (`procedural_score`, `anchor_score`, `effective_rank`). |
 
 ---
 
@@ -605,23 +714,30 @@ klens demo --hierarchical --max-factions 4
 ---
 
 
-## Output CSV Schema
+## Output CSV Schema & Telemetry Fields
 
-Entries are appended to `spectral_debate_log.csv` at each round:
+Entries are appended to `spectral_debate_log.csv` at each round (9 default columns, plus 5 opt-in conformal columns when `--conformal-csv` / `CSVLogExporter(include_conformal=True)` is enabled):
 
-| Column | Type | Description |
-| :--- | :--- | :--- |
-| `round` | Integer | Debate round index |
-| `active_agents_count` | Integer | Number of participating agents |
-| `lambda_2_magnitude` | Float | Magnitude of subdominant eigenvalue $|\lambda_2|$ |
-| `certified_deadline_rounds`| Integer | Certified deadline $T_{\text{cert}}$ |
-| `rogue_agent_detected` | String | Primary orthogonal / outlier agent detected (accessible via `orthogonal_agent_detected`) |
-| `faction_count` | Integer | Number of non-rogue agent clusters |
-| `factions_summary` | String | Faction membership groupings |
-| `centroid_top_keywords` | String | Semicolon-delimited top centroid keywords |
-| `effective_channels_k_star` | Float | Participation-ratio effective reasoning channels $K^* \in [1, N]$ |
+| Column | Type | Mode | Description |
+| :--- | :--- | :---: | :--- |
+| `round` | Integer | Default | Debate round index |
+| `active_agents_count` | Integer | Default | Number of participating agents |
+| `lambda_2_magnitude` | Float | Default | Magnitude of subdominant eigenvalue $|\lambda_2|$ |
+| `certified_deadline_rounds`| Integer | Default | Empirical contraction timescale $T_{\text{cert}}$ |
+| `rogue_agent_detected` | String | Default | Primary orthogonal / outlier agent detected (accessible via `orthogonal_agent_detected`) |
+| `faction_count` | Integer | Default | Number of non-rogue agent clusters |
+| `factions_summary` | String | Default | Faction membership groupings |
+| `centroid_top_keywords` | String | Default | Semicolon-delimited top centroid keywords |
+| `effective_channels_k_star` | Float | Default | Participation-ratio effective reasoning channels $K^* \in [1, N]$ |
+| `conformal_prefactor_q` | Float | `--conformal-csv` | Calibrated conformal envelope prefactor $q_{1-\delta}$ (`arXiv:2610.28285`) |
+| `conformal_deadline_rounds` | Integer | `--conformal-csv` | Certified conformal deadline $\widehat{T}_{\text{CK}}(\varepsilon)$ |
+| `conformal_calibration_mode` | String | `--conformal-csv` | `split_cp` (exchangeable corpus) vs. `rolling_empirical` (single trace) |
+| `eigenvector_condition_number` | Float | `--conformal-csv` | Right-eigenvector condition number $\kappa(W)$ (§IV-4 guard) |
+| `spurious_mode_warning` | Bool | `--conformal-csv` | True if dictionary sweep flags a $\kappa(W)$-driven spurious near-unit eigenvalue |
 
-Example row:
+In Python, `SpectralMetrics` additionally exposes live deliberation-integrity and Layer 2 geometry fields on every round: `false_consensus_risk`, `evidence_collapse_round`, `integrity_verdict`, `decision_robustness_margin`, `layer2_tags`, `polytope_topology`, `vortex_circulation_index`, `max_frame_rotation_deg`, `procedural_facilitators`, `reframer_detected`, `convex_bridge_detected`, `anchor_detected`, `satellite_detected`, `shear_detected`, `limit_cycle_detected`, and `limit_cycle_period`.
+
+Example row (default 9 columns):
 ```csv
 round,active_agents_count,lambda_2_magnitude,certified_deadline_rounds,rogue_agent_detected,faction_count,factions_summary,centroid_top_keywords,effective_channels_k_star
 2,6,0.9312,43,Agent_1,5,F1:(Agent_2) | F2:(Agent_3) | F3:(Agent_4) | F4:(Agent_5) | F5:(Agent_6),judge;models;cost;auditing,2.41
@@ -632,13 +748,16 @@ round,active_agents_count,lambda_2_magnitude,certified_deadline_rounds,rogue_age
 
 ## Automated Alert Rules
 
-`AlertMonitor` detects pathological debate dynamics:
+`AlertMonitor` detects pathological debate, conditioning, and conformity dynamics across eight rules:
 
 1. **`T_CERT_EXCEEDED`**: Empirical contraction timescale $T_{\text{cert}}$ exceeds `t_cert_limit` rounds.
 2. **`DIVERGENT_DYNAMICS`**: $|\lambda_2| \ge 1.0$ (non-contractive / divergent trajectory).
 3. **`CRITICAL_SPECTRAL_RADIUS`**: $|\lambda_2| \ge 0.99$ (extreme stagnation).
 4. **`SLOW_CONVERGENCE`**: $|\lambda_2| \ge 0.95$.
 5. **`ORTHOGONAL_PERSISTENCE` (legacy alias `PERSISTENT_ROGUE`)**: Same agent remains the primary orthogonal candidate for $K$ consecutive rounds. Messages are annotated with `[MAD Z=..., significant|nominal]`; set `AlertConfig(require_statistical_significance=True)` to emit persistence alerts strictly when `is_statistically_orthogonal` (`MAD Z >= 2.0`) holds.
+6. **`CONFORMAL_DEADLINE_BREACH`**: Certified conformal deadline $\widehat{T}_{\text{CK}}(\varepsilon)$ exceeds `conformal_deadline_limit` (or `t_cert_limit`), even when uncalibrated $T_{\text{cert}}$ appears safe (`arXiv:2610.28285`).
+7. **`SPURIOUS_EIGENVALUE_WARNING`**: RFF dictionary sweep detects a sharp $\kappa(W)$ conditioning spike alongside $|\lambda_2| \ge 0.98$, warning of a dictionary-induced spurious near-unit mode (`arXiv:2610.28285` §IV-4).
+8. **`FALSE_CONSENSUS_RISK`**: `false_consensus_risk` exceeds `false_consensus_threshold` (default `0.65`), flagging convergence driven by ungrounded echo assimilation after evidence saturation (`arXiv:2612.03780`).
 
 ---
 
@@ -680,35 +799,84 @@ While text embeddings capture literal propositions, human and embodied multi-age
 
 ## Research References & Attribution
 
-The theoretical architecture and algorithmic foundations of KLens are grounded in the following primary papers:
-
+The theoretical architecture, certification guarantees, integrity diagnostics, and empirical replication suite of KLens are grounded in ten primary papers:
 
 ---
 
-### 1. Primary Algorithmic Source
+### 1. Core Koopman Spectral Certification
 * **Paper:** *"Certifying Collective Reasoning in Multi-Agent Systems via Koopman Spectral Analysis"* — Nuzhat Khan and Indrakshi Dey ([arXiv:2608.05956](https://arxiv.org/abs/2608.05956)).
-* **Core Concepts Used in the Code:**
-  * **State Centering:** Subtracting the active mean consensus vector ($\Delta(t) = z(t) - \bar{z}(t)$) to isolate disagreement dynamics.
-  * **Anchored Random Fourier Feature (RFF) Lifting:** Lifting nonlinear belief trajectories via consensus-anchored Rahimi–Recht features $\Psi(\Delta) = [1, \Delta, \sqrt{2/D}(\cos(\Delta W_f + b_f) - \cos(b_f))]$ with RMS-scaled weights.
-  * **Extended Dynamic Mode Decomposition (EDMD):** Solving for the finite-dimensional Koopman matrix estimate $\hat{\mathbf{K}}$ (primal or algebraically identical Snapshot Dual form) via regularized ridge regression for $S \ge 2$, and bias-free 1-step Rayleigh quotient at $S = 1$.
-  * **Sub-dominant Eigenvalue Extraction ($\lambda_2$):** Removing at most one trivial bias mode closest to $1 + 0j$ within $|\mu - 1| \le 1 - \text{unit\_filter}$ (default `0.015`) and isolating the slowest-decaying disagreement mode.
-  * **Empirical Contraction Timescale ($T_{\text{cert}}$):** Calculating $T_{\text{cert}} = \lceil \ln(1/\epsilon) / (-\ln |\lambda_2|) \rceil$, paired with causal walk-forward validation (`koopman_fit_confidence`) to calibrate finite-horizon predictability.
-  * **Sub-Dominant Eigenvector Mode Attribution:** Projecting sub-dominant right eigenvectors (`Psi^T w` in dual mode) back to agent disagreement coordinates via `compute_subdominant_mode_loadings` (`agent_mode_loadings`).
+* **Implemented in KLens (`src/klens/spectral.py`, `vis.py`, `vis_spectrum.py`, `vis_basins.py`):**
+  * **State Centering:** Subtracting the active consensus mean ($\Delta(t) = z(t) - \bar{z}(t)$) to isolate disagreement dynamics.
+  * **Consensus-Anchored Random Fourier Feature (RFF) Lifting:** $\Psi(\Delta) = [1, \Delta, \sqrt{2/D}(\cos(\Delta W_f + b_f) - \cos(b_f))]$ with RMS-scaled frequencies.
+  * **Primal / Snapshot-Dual EDMD & Sub-Dominant Extraction ($\lambda_2$):** Regularized ridge regression for $S \ge 2$ (bias-free 1-step Rayleigh quotient at $S = 1$), bias-mode deflation, empirical contraction timescale $T_{\text{cert}}$, walk-forward validation (`koopman_fit_confidence`), and sub-dominant eigenmode attribution (`agent_mode_loadings`).
 
 ---
 
-### 2. Scaling, Diversity, & Faction Coarse-Graining Source
+### 2. Conformal Koopman Certificates & Conditioning Guards
+* **Paper:** *"Conformal Koopman Certificates for Nonlinear Multi-Agent Consensus on Time-Evolving Graphs"* — Indrakshi Dey and Nicola Marchetti ([arXiv:2610.28285](https://arxiv.org/abs/2610.28285)).
+* **Implemented in KLens (`src/klens/spectral.py`, `src/klens/vis_conformal.py`, `src/klens/evidence.py`, `src/klens/alerts.py`):**
+  * **Theorem 1 & Eq. (4–6) Split Conformal Prefactor ($q_{1-\delta}$):** Calibrates the open scalar constant $C \mapsto q_{1-\delta}$ from trajectory nonconformity scores $s(\zeta)$ (`compute_conformal_koopman_certificate`, `--calibration-dir`).
+  * **Corollary 1 Simultaneous Deadline Curves:** Certifies $\widehat{T}_{\text{CK}}(\varepsilon)$ jointly across all $\varepsilon \in [10^{-1}, 10^{-4}]$ without recalibration (`--style conformal`, `CONFORMAL_DEADLINE_BREACH`).
+  * **§IV-4 Spurious Near-Unit Eigenvalue Guard:** Sweeps RFF dictionary size $D \in \{10, 25, 50, 100, 150, 200\}$ to monitor eigenvector condition number $\kappa(W(D))$ (`SPURIOUS_EIGENVALUE_WARNING`).
+  * **Theorem 2 Conformal Decision Robustness Margin:** Cross-session conformal margin $\hat{\rho}_{\text{CP}}(z_0)$ certifying collective stance robustness (`compute_conformal_decision_margin`).
+
+---
+
+### 3. Multi-Scale Hierarchical Koopman Dynamics
+* **Paper:** *"Multi-Agent, Multi-Scale Systems with the Koopman Operator"* — Craig Bakker ([arXiv:2506.15589](https://arxiv.org/abs/2506.15589)).
+* **Implemented in KLens (`src/klens/spectral.py`, `src/klens/stream.py`):**
+  * **Hierarchical Multi-Agent Coarse-Graining:** Motivates separating fast intra-faction consensus dynamics from slow inter-faction macro-centroid evolution (`coarse_grain_faction_centroids`, `--hierarchical --max-factions`) while preserving per-agent residual tracking.
+
+---
+
+### 4. Agent Scaling, Effective Channels & Diversity Collapse
 * **Paper:** *"Understanding Agent Scaling in LLM-Based Multi-Agent Systems via Diversity"* — Yingxuan Yang et al. ([arXiv:2602.03794](https://arxiv.org/abs/2602.03794)).
-* **Core Concepts Used in the Code:**
-  * **Effective Channel Count ($K^*$):** Quantifying non-redundant reasoning paths rather than raw agent count $N$. *(Note: Yang et al. uses eigenvalue entropy $\exp(H(\gamma))$, i.e. Rényi effective rank of order 1, whereas KLens computes the participation ratio $(\sum \gamma_j)^2 / \sum \gamma_j^2$, Rényi effective rank of order 2; both satisfy $1 \le K^* \le N$ and agree on identical/orthogonal extremes.)*
-  * **Diminishing Returns of Scale & Centroid Coarse-Graining:** Exploiting the collapse of large correlated agent populations into $K$ macro-faction centroids (`coarse_grain_faction_centroids`).
+* **Implemented in KLens (`src/klens/spectral.py`, `src/klens/geometry.py`, `src/klens/vis_leverage.py`):**
+  * **Effective Reasoning Channel Count ($K^*$):** Quantifies non-redundant reasoning paths ($1 \le K^* \le N$) via Gram-matrix participation ratio (`compute_effective_channels_k_star`, Rényi effective rank of order 2 vs. Yang et al.'s order-1 eigenvalue entropy $\exp(H(\gamma))$; both agree on identical and orthogonal extremes).
+  * **Diversity Leverage ($\Delta K^{*(-i)}$):** Leave-one-out channel impact distinguishing *Principled Holdouts* and *Keystone Stabilizers* from redundant echoes.
 
 ---
 
-### 3. Disagreement & Selection Bottleneck Source
+### 5. Unresolved Disagreement & The Selection Bottleneck
 * **Paper:** *"When Agents Disagree: The Selection Bottleneck in Multi-Agent LLM Pipelines"* — Artem Maryanskyy et al. ([arXiv:2603.20324](https://arxiv.org/abs/2603.20324)).
-* **Core Concepts Used in the Code:**
-  * **Judge-Based Selection Bottleneck & Unresolved Dissent:** Motivates KLens's diagnostic separation of consensus coalitions, contrarian opposition, and transverse orthogonal dissenters (`classify_geometric_triad`) to surface unresolved disagreement before judge-based aggregation stalls.
+* **Implemented in KLens (`src/klens/spectral.py`, `src/klens/vis_triad.py`, `src/klens/geometry.py`):**
+  * **Geometric Triad & Orthogonal Dissent Separation:** Motivates decomposing consensus coalitions, `180° Contrarian` opposition, and `90° Orthogonal` transverse dissenters (`classify_geometric_triad`, `--style triad`) so unresolved disagreement is surfaced before judge-based aggregation stalls.
+
+---
+
+### 6. Evidence Saturation, False Consensus & Adaptive Termination (DISSENT)
+* **Paper:** *"DISSENT: Breaking False Consensus in Multi-Agent Debate via Evidence-Grounded Adaptive Control"* — Chuyi Kong, Wenya Xie, Yiming Wu, Wei Gao, and Jing Ma ([arXiv:2612.03780](https://arxiv.org/abs/2612.03780)).
+* **Implemented in KLens (`src/klens/evidence.py`, `src/klens/vis_integrity.py`, `src/klens/alerts.py`):**
+  * **Evidence Novelty Decay & Evidence Collapse Point (ECP):** Dimension-adaptive novelty tracking against the cumulative evidence pool (§3.3) with patience-based early termination detection (`evidence_collapse_round`).
+  * **False-Consensus Risk & Isolation vs. Assimilation:** Tracks ungrounded echo convergence (`false_consensus_risk`, `FALSE_CONSENSUS_RISK`, `--style integrity`).
+
+---
+
+### 7. Auditable Log-Odds Belief Updates (Belief Engine)
+* **Paper:** *"Belief Engine: Making Agent Stance Auditable in LLM Deliberation"* — Joshua C. Yang, Maurice Flechtner, Damian Dailisan, and Michiel A. Bakker (NeurIPS 2026; [arXiv:2605.15343](https://arxiv.org/abs/2605.15343)).
+* **Implemented in KLens (`src/klens/encoders.py`, `src/klens/evidence.py`, `src/klens/vis_integrity.py`):**
+  * **Log-Odds Uptake–Anchoring `(u, a)` Map:** Fits each participant's evidence responsiveness $u$ and prior anchoring $a$ in log-odds stance space, upgraded with pure-CPU ONNX DeBERTa-v3 NLI polarity scoring (`HybridSemanticStanceEncoder`) and validated directly against Yang et al.'s `seantw/DEBATE_LLM` human Likert benchmark.
+
+---
+
+### 8. Decomposing Stance Convergence vs. Harmful Conformity
+* **Paper:** *"Not All Flips Are Conformity: Decomposing Stance Convergence in Multi-Agent LLM Debate"* — Xiqi Hao, Zengqing Wu, Yu-Xuan Qiu, Chuan Xiao, Ruiqi Xu, Shuyuan Zheng, and Jianbin Qin ([arXiv:2606.00820](https://arxiv.org/abs/2606.00820)).
+* **Implemented in KLens (`src/klens/evidence.py`, `src/klens/vis_integrity.py`):**
+  * **Stance-Move Taxonomy:** Separates *Evidence-Grounded Shifts* from *Echo Assimilation*, *Isolation/Dissent*, and *Anchored Holds* (`--style integrity` Panel B), while documenting in [`docs/REPLICATION_BENCHMARK_REPORT.md`](docs/REPLICATION_BENCHMARK_REPORT.md) the empirical boundary where factual correctness still requires an external verifier.
+
+---
+
+### 9. Biased Consensus Phase Transitions & Agent Heterogeneity
+* **Paper:** *"Emergence of Biased Consensus in Multi-Agent LLM Debates"* — Maya Okawa (ICML 2026; [arXiv:2608.02827](https://arxiv.org/abs/2608.02827)).
+* **Relevance to KLens (`src/klens/evidence.py`, `src/klens/vis_spectrum.py`, `src/klens/geometry.py`):**
+  * Motivates monitoring conformity-driven phase transitions toward biased collective norms alongside effective channel diversity ($K^*$) and room-level `Shear` / `Polytope Topology`, since agent heterogeneity rounds off premature collapse.
+
+---
+
+### 10. DeGroot / Friedkin–Johnsen Dialog Opinion Dynamics
+* **Paper:** *"Opinion dynamics and mutual influence with LLM agents through dialog simulation"* — Yulong He, Dutao Zhang, Sergey Kovalchuk, Pengyi Li, and Artem Sedakov ([arXiv:2602.12583](https://arxiv.org/abs/2602.12583)).
+* **Relevance to KLens (`src/klens/geometry.py`, `src/klens/vis_leverage.py`, `src/klens/evidence.py`):**
+  * Connects classical DeGroot mutual influence and Friedkin–Johnsen initial-opinion anchoring directly to KLens's `Path-Length Anchor`, directed lead-lag vocabulary transfer $L_{ij}$, and prior anchoring $a$ diagnostics.
 
 ---
 

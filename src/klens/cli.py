@@ -103,9 +103,14 @@ def format_semantic_synthesis_summary(m: SpectralMetrics) -> str:
         fac_str = ", ".join(m.procedural_facilitators) if m.procedural_facilitators else "None"
         ref_str = m.reframer_detected or "None"
         br_str = m.convex_bridge_detected or "None"
+        anc_str = m.anchor_detected or "None"
+        sat_str = m.satellite_detected or "None"
+        sh_str = "YES" if m.shear_detected else "NO"
+        cyc_str = f"T={m.limit_cycle_period:.1f}r" if m.limit_cycle_detected and m.limit_cycle_period else "None"
         lines.append(
             f"• Geometric Relationships: Polytope={m.polytope_topology} | Max Frame Rotation={m.max_frame_rotation_deg:.1f}° "
-            f"| Vortex={m.vortex_circulation_index:.2f} | Reframer={ref_str} | Bridge={br_str} | Facilitators=[{fac_str}]"
+            f"| Vortex={m.vortex_circulation_index:.2f} | Shear={sh_str} | LimitCycle={cyc_str} "
+            f"| Reframer={ref_str} | Bridge={br_str} | Anchor={anc_str} | Satellite={sat_str} | Facilitators=[{fac_str}]"
         )
     lines.extend([
         f"• Center of Disagreement: {synth.center_of_disagreement}",
