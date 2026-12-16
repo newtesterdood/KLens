@@ -106,7 +106,15 @@ def load_trace(path: str) -> Tuple[List[TranscriptTurn], List[int], List[str], D
     return records, rounds, speakers, text_grid, spoken_mask
 
 
-def run_geometry_for_encoder(encoder, records, rounds, speakers, text_grid, spoken_mask) -> Dict[str, object]:
+def run_geometry_for_encoder(
+    encoder,
+    records,
+    rounds,
+    speakers,
+    text_grid,
+    spoken_mask,
+    threshold_mode: str = "adaptive",
+) -> Dict[str, object]:
     Z_raw, _ = encoder.encode_grid(text_grid, rounds, speakers)
     Z_cf, appeared_mask = apply_silent_speaker_carry_forward(Z_raw, spoken_mask=spoken_mask)
     return analyze_geometric_relationships(
@@ -117,6 +125,7 @@ def run_geometry_for_encoder(encoder, records, rounds, speakers, text_grid, spok
         active_mask=appeared_mask,
         spoken_mask=spoken_mask,
         seed=42,
+        threshold_mode=threshold_mode,
     )
 
 
@@ -278,10 +287,15 @@ def main() -> int:
         }
 
         raw_audits[tid] = {}
+        fixed_audits_tid: Dict[str, Dict[str, object]] = {}
         for ename, enc in encoders.items():
             raw_audits[tid][ename] = run_geometry_for_encoder(
-                enc, records, rounds, speakers, text_grid, spoken_mask
+                enc, records, rounds, speakers, text_grid, spoken_mask, threshold_mode="adaptive"
             )
+            fixed_audits_tid[ename] = run_geometry_for_encoder(
+                enc, records, rounds, speakers, text_grid, spoken_mask, threshold_mode="fixed"
+            )
+        raw_audits[tid]["__fixed__"] = fixed_audits_tid
 
         pair_comparisons[tid] = {}
         for pname, ea, eb in comparisons:
@@ -301,12 +315,17 @@ def main() -> int:
     tag_firing_counts: Dict[str, Dict[str, int]] = {
         ename: {} for ename in ("tfidf", "dense", "hybrid_auto", "hybrid_propA", "hybrid_propB")
     }
+    tag_firing_counts_fixed: Dict[str, Dict[str, int]] = {
+        ename: {} for ename in ("tfidf", "dense", "hybrid_auto", "hybrid_propA", "hybrid_propB")
+    }
     total_speaker_slots = 0
     for spec in TRACES:
         tid = spec["id"]
         room_level[tid] = {}
         total_speaker_slots += len(raw_audits[tid]["tfidf"]["speakers"])
-        for ename, audit in raw_audits[tid].items():
+        for ename in ("tfidf", "dense", "hybrid_auto", "hybrid_propA", "hybrid_propB"):
+            audit = raw_audits[tid][ename]
+            audit_f = raw_audits[tid]["__fixed__"][ename]
             room_level[tid][ename] = {
                 "polytope": audit["polytope_topology"]["label"],
                 "factions": audit["polytope_topology"]["faction_count"],
@@ -330,6 +349,9 @@ def main() -> int:
             for spk, tags in audit["layer2_tags"].items():
                 for tag in tags:
                     tag_firing_counts[ename][tag] = tag_firing_counts[ename].get(tag, 0) + 1
+            for spk, tags in audit_f["layer2_tags"].items():
+                for tag in tags:
+                    tag_firing_counts_fixed[ename][tag] = tag_firing_counts_fixed[ename].get(tag, 0) + 1
 
     payload = {
         "elapsed_seconds": round(time.perf_counter() - t0, 2),
@@ -338,6 +360,7 @@ def main() -> int:
         "summaries": summaries,
         "room_level": room_level,
         "tag_firing_counts": tag_firing_counts,
+        "tag_firing_counts_fixed": tag_firing_counts_fixed,
     }
 
     out_path = "research/replication_data/geometry_consistency.json"
@@ -359,16 +382,20 @@ def main() -> int:
             )
         print()
 
-    print("=== Tag firing counts across all 53 speaker slots (5 traces) ===")
-    all_tags = sorted({t for counts in tag_firing_counts.values() for t in counts})
-    print(f"{'Tag':<24} {'tfidf':>6} {'dense':>6} {'hyb_auto':>9} {'hyb_A':>6} {'hyb_B':>6}")
+    print("=== Tag firing counts across all 53 speaker slots (ADAPTIVE vs FIXED on hybrid_auto) ===")
+    all_tags = sorted(
+        {t for counts in tag_firing_counts.values() for t in counts}
+        | {t for counts in tag_firing_counts_fixed.values() for t in counts}
+    )
+    print(f"{'Tag':<24} {'hyb_adapt':>9} {'hyb_fixed':>9} {'tfidf_ad':>9} {'dense_ad':>9} {'hybA_ad':>8} {'hybB_ad':>8}")
     for tag in all_tags:
         print(
-            f"{tag:<24} {tag_firing_counts['tfidf'].get(tag, 0):>6} "
-            f"{tag_firing_counts['dense'].get(tag, 0):>6} "
-            f"{tag_firing_counts['hybrid_auto'].get(tag, 0):>9} "
-            f"{tag_firing_counts['hybrid_propA'].get(tag, 0):>6} "
-            f"{tag_firing_counts['hybrid_propB'].get(tag, 0):>6}"
+            f"{tag:<24} {tag_firing_counts['hybrid_auto'].get(tag, 0):>9} "
+            f"{tag_firing_counts_fixed['hybrid_auto'].get(tag, 0):>9} "
+            f"{tag_firing_counts['tfidf'].get(tag, 0):>9} "
+            f"{tag_firing_counts['dense'].get(tag, 0):>9} "
+            f"{tag_firing_counts['hybrid_propA'].get(tag, 0):>8} "
+            f"{tag_firing_counts['hybrid_propB'].get(tag, 0):>8}"
         )
 
     print("\n=== Room-level comparison across encoders ===")

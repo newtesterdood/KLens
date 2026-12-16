@@ -2,10 +2,12 @@
 
 Beyond static embedding coordinates, KLens models multi-agent deliberations through a **two-layer geometric stack**:
 
-- **Layer 1 — Static Position Triad (`180° Contrarian`, `90° Orthogonal`, `Radial Outlier`, `Consensus`)**: Implemented in [`src/klens/spectral.py`](../src/klens/spectral.py) (`classify_geometric_triad`) and left untouched by Layer 2.
-- **Layer 2 — Unified Motion, Interiority & Room-Topology Descriptors (15 Primitives)**: Implemented in [`src/klens/geometry.py`](../src/klens/geometry.py) (`analyze_geometric_relationships`), exposing **non-mutually-exclusive `layer2_tags`**, **continuous scores**, and **per-round series** (`per_round`) for every speaker, plus room-level topology (`polytope_topology`, `shear`, `limit_cycle`). Surfaced live on every round in `LiveTranscriptStreamProcessor` and rendered via `--style geometry` ([`src/klens/vis_geometry.py`](../src/klens/vis_geometry.py)).
-- **Terminology separation**: Counterfactual spectral leverage in [`src/klens/vis_leverage.py`](../src/klens/vis_leverage.py) uses **`Keystone Stabilizer`** (leave-one-out $\Delta|\lambda_2| > 0$, $\Delta K^* \le 0$), keeping **`Convex Bridge`** strictly reserved for positional hull interiority in `geometry.py`.
-- **Empirical Calibration & Proposition-Sensitivity Audit**: See [`docs/GEOMETRY_CONSISTENCY_AUDIT.md`](GEOMETRY_CONSISTENCY_AUDIT.md) for the full 5-trace cross-encoder (`tfidf` vs. `dense` vs. `hybrid`) and proposition-rewording calibration report.
+- **Layer 1 — Static Position Triad (`180° Contrarian`, `90° Orthogonal`, `Radial Outlier`, `Consensus`)**: Implemented in [`src/klens/spectral.py`](../src/klens/spectral.py) (`classify_geometric_triad`), supporting `threshold_mode="adaptive"` (default: MAD-calibrated Contrarian cosine floor clamped to `[-0.60, -0.35]`) and `threshold_mode="fixed"` (`-0.60` static cutoff for exact replication).
+- **Layer 2 — Unified Motion, Interiority & Room-Topology Descriptors (15 Primitives)**: Implemented in [`src/klens/geometry.py`](../src/klens/geometry.py) (`analyze_geometric_relationships`), exposing **non-mutually-exclusive `layer2_tags`**, **continuous scores**, **within-trace `score_percentiles` / `mad_z_scores` / round-shuffled `null_z_scores`**, and **per-round series** (`per_round`) for every speaker, plus room-level topology (`polytope_topology`, `shear`, `limit_cycle`). All 15 primitives gate on observed `spoken_mask` transitions to prevent silent-speaker carry-forward contamination. Surfaced live on every round in `LiveTranscriptStreamProcessor` and rendered via `--style geometry` ([`src/klens/vis_geometry.py`](../src/klens/vis_geometry.py)).
+- **Self-Calibrating vs. Fixed Thresholds (`--threshold-mode adaptive|fixed`)**: Every deliberation shifts the underlying null geometry (encoder dimension $d$, group size $N$, horizon $T$, spherical curvature). `adaptive` (default) combines **within-trace round-shuffled null $Z$-scores** ($B=40$ permutations) for temporal/motion descriptors with **top-decile / MAD $Z$ + empirical floor** for structural descriptors (`Anchor`, `Convex Bridge`, `Satellite`, `Procedural Facilitator`). Pass `--threshold-mode fixed` (or `threshold_mode="fixed"`) to retain static cutoffs for exact replication.
+- **Lexical vs. Semantic Geometry & Proposition Framing**: `--encoder tfidf` / `tfidf-300` runs fast **lexical geometry** (only `procedural_score`, `anchor_score`, and `effective_rank` survive crossing from TF-IDF to semantic space); use `--encoder dense` or `--encoder hybrid` for full semantic Layer 2 geometry (`12/13` active descriptors pass cross-encoder consistency). Choosing an explicit `--proposition` chooses an asymmetric NLI frame (7/13 descriptors move under contested rewording); omitting `--proposition` uses symmetric Round-1 opposing anchors as the neutral default.
+- **Terminology separation**: Counterfactual spectral leverage in [`src/klens/vis_leverage.py`](../src/klens/vis_leverage.py) uses **`Keystone Stabilizer`** (leave-one-out $\Delta|\lambda_2| < 0$), keeping **`Convex Bridge`** strictly reserved for positional hull interiority in `geometry.py`.
+- **Empirical Calibration & Proposition-Sensitivity Audit**: See [`docs/GEOMETRY_CONSISTENCY_AUDIT.md`](GEOMETRY_CONSISTENCY_AUDIT.md) for the full 5-trace cross-encoder, proposition-rewording, carry-forward, and `adaptive` vs. `fixed` calibration report.
 
 ---
 
@@ -42,14 +44,22 @@ Beyond static embedding coordinates, KLens models multi-agent deliberations thro
 ## CLI & Python Usage
 
 ```bash
-# Render the 4-panel Extended Geometric Relationships Atlas
+# Render the 4-panel Extended Geometric Relationships Atlas (default self-calibrating adaptive mode)
 klens plot samples/debate_bush_clinton_perot_1992.json \
   --style geometry \
   --output assets/vis/bush_1992_geometry.png
 
+# Semantic geometry with neutral auto-anchors (--encoder hybrid) or legacy fixed replication thresholds
 klens plot samples/scotus_trump_v_us_2024.json \
   --style geometry \
+  --encoder hybrid \
+  --threshold-mode adaptive \
   --output assets/vis/scotus_trump_geometry.png
+
+klens plot samples/scotus_trump_v_us_2024.json \
+  --style geometry \
+  --threshold-mode fixed \
+  --output out/scotus_trump_geometry_fixed.png
 ```
 
 ```python
@@ -61,10 +71,13 @@ from klens import (
 
 # Available automatically on processor.latest_metrics and processor.latest_geometry_audit
 audit = processor.latest_geometry_audit
+print("Threshold mode:", audit["threshold_mode"], audit["calibration_summary"])
 print(audit["polytope_topology"])
 print(audit["shear"], audit["limit_cycle"])
 print(audit["layer2_tags"])  # Non-mutually-exclusive multi-label tags per speaker
-print("Anchor:", audit["anchor_detected"], "| Bridge:", audit["convex_bridge_detected"], "| Satellite:", audit["satellite_detected"])
+# Inspect raw score + within-trace percentile + round-shuffled null Z-score
+for p in audit["speaker_profiles"][:3]:
+    print(p["speaker"], p["anchor_score"], p["score_percentiles"]["anchor_score"], p["null_z_scores"])
 
 render_geometric_relationships_dashboard(processor, output_path="out/geometry_atlas.png")
 ```

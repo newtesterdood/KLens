@@ -70,6 +70,7 @@ def extract_geometric_relationships_data(
     active_mask: Optional[np.ndarray] = None,
     spoken_mask: Optional[np.ndarray] = None,
     seed: int = 42,
+    threshold_mode: str = "adaptive",
 ) -> Dict[str, object]:
     return analyze_geometric_relationships(
         Z=Z,
@@ -79,6 +80,7 @@ def extract_geometric_relationships_data(
         active_mask=active_mask,
         spoken_mask=spoken_mask,
         seed=seed,
+        threshold_mode=threshold_mode,
     )
 
 
@@ -101,11 +103,13 @@ def render_geometric_relationships_dashboard(
     title: str = "Extended Geometric Relationships & Deliberation Dynamics Atlas",
     dpi: int = 200,
     seed: int = 42,
+    threshold_mode: Optional[str] = None,
 ):
     plt = _ensure_matplotlib(show=show)
     Z, resolved_speakers, resolved_rounds, records, appeared_mask, spoken_mask = _resolve_source_data(
         source, speakers, rounds
     )
+    resolved_mode = threshold_mode or getattr(source, "threshold_mode", "adaptive")
     short_labels = _short_speaker_labels(resolved_speakers, max_len=12)
     short_map = dict(zip(resolved_speakers, short_labels))
 
@@ -117,6 +121,7 @@ def render_geometric_relationships_dashboard(
         active_mask=appeared_mask,
         spoken_mask=spoken_mask,
         seed=seed,
+        threshold_mode=resolved_mode,
     )
 
     profiles: List[Dict[str, object]] = list(data["speaker_profiles"])
@@ -180,11 +185,12 @@ def render_geometric_relationships_dashboard(
     p_fc, p_ec, p_tc = poly_colors.get(str(poly["label"]), ("#f8fafc", "#64748b", "#334155"))
     shear_badge = "SHEAR" if shear.get("detected") else f"MIGS={shear.get('migration_count', 0)}"
     cyc_badge = f"CYCLE {limit_cycle['period_rounds']:.1f}r" if limit_cycle.get("detected") and limit_cycle.get("period_rounds") else f"VORTEX {vortex_idx:.2f}"
+    mode_tag = f"MODE={str(data.get('threshold_mode', 'adaptive')).upper()}"
     fig.text(
         0.940,
         0.948,
-        f"{str(poly['label']).upper()}  |  {shear_badge}  |  {cyc_badge}",
-        fontsize=8.7,
+        f"{str(poly['label']).upper()}  |  {shear_badge}  |  {cyc_badge}  |  {mode_tag}",
+        fontsize=8.3,
         fontweight="bold",
         color=p_tc,
         ha="right",

@@ -113,10 +113,14 @@ class LiveTranscriptStreamProcessor:
         encoder: Optional[TextEncoder] = None,
         sliding_window_rounds: Optional[int] = None,
         auto_init_csv: bool = True,
+        threshold_mode: str = "adaptive",
     ):
+        if threshold_mode not in {"adaptive", "fixed"}:
+            raise ValueError(f"threshold_mode must be 'adaptive' or 'fixed', got {threshold_mode!r}")
         self.csv_log_path = csv_log_path
         self.max_features = max_features
         self.sliding_window_rounds = sliding_window_rounds
+        self.threshold_mode = threshold_mode
         self.transcript_buffer: List[TranscriptTurn] = []
         self.encoder: TextEncoder = encoder or TfidfTextEncoder(max_features=max_features)
         self.alert_monitor = AlertMonitor(config=alert_config)
@@ -316,6 +320,7 @@ class LiveTranscriptStreamProcessor:
             speakers=speakers,
             seed=self.hierarchical_config.seed,
             active_mask=appeared_mask,
+            threshold_mode=self.threshold_mode,
         )
 
         conf_q: Optional[float] = None
@@ -386,6 +391,7 @@ class LiveTranscriptStreamProcessor:
             active_mask=appeared_mask,
             spoken_mask=spoken_mask,
             seed=self.hierarchical_config.seed,
+            threshold_mode=self.threshold_mode,
         )
         self.latest_geometry_audit = geometry_audit
 

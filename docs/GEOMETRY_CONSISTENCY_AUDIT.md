@@ -1,11 +1,13 @@
-# Layer 2 Geometric Descriptors — Multi-Embedding & Proposition-Sensitivity Audit
+# Layer 2 Geometric Descriptors — Multi-Embedding, Proposition-Sensitivity & Self-Calibration Audit
 
 Reproducible script: [`scripts/calibrate_geometry_consistency.py`](../scripts/calibrate_geometry_consistency.py)
 Raw data artifact: [`research/replication_data/geometry_consistency.json`](../research/replication_data/geometry_consistency.json)
 
+> **Provisional Sample-Size Caveat:** This audit spans **5 traces (`53` speaker slots)**. Several verdicts turn on a single trace; treat pass/fail labels as provisional until the trace count scales to $N \ge 50$ cached corpora, and inspect the per-trace numbers in `geometry_consistency.json` rather than summary verdicts alone.
+
 ## 1. Benchmark Design & Calibration Bar
 
-Evaluated all 14 continuous Layer 2 per-speaker descriptors (5 new motion/room primitives + 9 existing relational/topology primitives) and room-level geometry flags (`polytope_topology`, `shear`, `limit_cycle`) across **5 real multi-agent traces** (`53` total speaker slots):
+Evaluated all 14 continuous Layer 2 per-speaker descriptors and room-level geometry flags (`polytope_topology`, `shear`, `limit_cycle`) across **5 real multi-agent traces** after auditing all 15 Layer 2 primitives against silent-speaker carry-forward contamination:
 
 | Trace | File | Rounds ($T$) | Speakers ($N$) | Explicit Proposition A | Contested / Reworded Proposition B |
 | :--- | :--- | :---: | :---: | :--- | :--- |
@@ -23,25 +25,25 @@ Evaluated all 14 continuous Layer 2 per-speaker descriptors (5 new motion/room p
 
 ---
 
-## 2. Four-Way Consistency Results
+## 2. Four-Way Consistency Results (Post Carry-Forward Audit)
 
-### 2.1 TF-IDF (`d=30`) vs. Hybrid ONNX (`proposition=None`, auto-anchor)
+### 2.1 TF-IDF (`d=30`, Lexical Geometry) vs. Hybrid ONNX (`proposition=None`, Semantic Geometry)
 
 | Descriptor | Family | Verdict | $\rho \ge 0.5$ | Top-Spk Agree | Sign Agree | Mean $\rho$ | `0/0` Traces |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
 | `procedural_score` | relational | **PASS** | 5/5 | 3/5 | — | `0.896` | 0 |
 | `anchor_score` | motion | **PASS** | 4/5 | 3/5 | — | `0.639` | 0 |
 | `effective_rank` | relational | **PASS** | 4/5 | 3/5 | — | `0.603` | 0 |
-| `radial_velocity` | motion | **FAIL** | 2/5 | 3/5 | 5/5 | `0.370` | 0 |
 | `orbiter_score` | motion | **FAIL** | 2/5 | 3/5 | — | `0.467` | 0 |
-| `spiral_score` | motion | **FAIL** | 2/5 | 2/5 | 5/5 | `0.310` | 0 |
-| `shadow_score` | relational | **FAIL** | 2/5 | 3/5 | — | `0.444` | 0 |
-| `satellite_score` | motion | **FAIL** | 1/5 | 2/5 | — | `0.256` | 0 |
+| `shadow_score` | relational | **FAIL** | 2/5 | 3/5 | — | `0.406` | 0 |
+| `spiral_score` | motion | **FAIL** | 2/5 | 1/5 | 5/5 | `0.383` | 0 |
+| `radial_velocity` | motion | **FAIL** | 1/5 | 1/5 | 5/5 | `0.377` | 0 |
+| `satellite_score` | motion | **FAIL** | 1/5 | 3/5 | — | `0.348` | 0 |
+| `vortex_score` | relational | **FAIL** | 2/5 | 1/5 | — | `0.263` | 0 |
 | `pendulum_score` | relational | **FAIL** | 1/5 | 3/5 | — | `0.220` | 0 |
-| `bridge_score` | relational | **FAIL** | 2/5 | 1/5 | — | `-0.013` | 0 |
-| `reframer_score` | relational | **FAIL** | 0/5 | 2/5 | — | `-0.008` | 0 |
+| `bridge_score` | relational | **FAIL** | 2/5 | 1/5 | — | `0.063` | 0 |
 | `wedge_score` | relational | **FAIL** | 0/5 | 0/5 | — | `-0.042` | 0 |
-| `vortex_score` | relational | **FAIL** | 0/5 | 1/5 | — | `-0.160` | 0 |
+| `reframer_score` | relational | **FAIL** | 1/5 | 1/5 | — | `-0.072` | 0 |
 | `goalpost_score` | relational | **SPARSE_INACTIVE** | 0/5 | 0/5 | — | `n/a` | 5 |
 
 ### 2.2 Dense ONNX (`MiniLM-384`) vs. Hybrid ONNX (`proposition=None`, auto-anchor)
@@ -51,19 +53,19 @@ Evaluated all 14 continuous Layer 2 per-speaker descriptors (5 new motion/room p
 | `procedural_score` | relational | **PASS** | 5/5 | 5/5 | — | `0.995` | 0 |
 | `effective_rank` | relational | **PASS** | 5/5 | 5/5 | — | `0.994` | 0 |
 | `orbiter_score` | motion | **PASS** | 5/5 | 5/5 | — | `0.971` | 0 |
-| `bridge_score` | relational | **PASS** | 5/5 | 5/5 | — | `0.945` | 0 |
+| `bridge_score` | relational | **PASS** | 5/5 | 5/5 | — | `0.948` | 0 |
 | `anchor_score` | motion | **PASS** | 5/5 | 5/5 | — | `0.933` | 0 |
-| `radial_velocity` | motion | **PASS** | 5/5 | 4/5 | 5/5 | `0.834` | 0 |
-| `spiral_score` | motion | **PASS** | 5/5 | 4/5 | 5/5 | `0.834` | 0 |
+| `radial_velocity` | motion | **PASS** | 5/5 | 5/5 | 5/5 | `0.863` | 0 |
+| `spiral_score` | motion | **PASS** | 5/5 | 5/5 | 5/5 | `0.863` | 0 |
+| `reframer_score` | relational | **PASS** | 4/5 | 4/5 | — | `0.835` | 0 |
 | `pendulum_score` | relational | **PASS** | 4/5 | 4/5 | — | `0.822` | 0 |
 | `satellite_score` | motion | **PASS** | 4/5 | 4/5 | — | `0.806` | 0 |
 | `wedge_score` | relational | **PASS** | 4/5 | 4/5 | — | `0.770` | 0 |
-| `reframer_score` | relational | **PASS** | 4/5 | 3/5 | — | `0.742` | 0 |
-| `vortex_score` | relational | **PASS** | 4/5 | 5/5 | — | `0.724` | 0 |
-| `shadow_score` | relational | **PASS** | 4/5 | 4/5 | — | `0.662` | 0 |
+| `shadow_score` | relational | **PASS** | 4/5 | 4/5 | — | `0.542` | 0 |
+| `vortex_score` | relational | **FAIL** | 3/5 | 4/5 | — | `0.515` | 0 |
 | `goalpost_score` | relational | **SPARSE_INACTIVE** | 0/5 | 0/5 | — | `n/a` | 5 |
 
-**Takeaway 1 (TF-IDF is the limiting factor):** Every single one of the **13 active descriptors** passes the strict bar between `OnnxDenseTextEncoder` and `HybridSemanticStanceEncoder(proposition=None)` ($\bar{\rho} = 0.662$ to $0.995$), whereas only **3/13** (`procedural_score`, `anchor_score`, `effective_rank`) survive crossing into 30-dim bag-of-words TF-IDF. Subspace rotations, convex-hull interiority, within-faction residuals, and tangential/vortex motion are semantic/stance properties that sparse 30-term lexical vectors cannot preserve.
+**Takeaway 1 (Lexical vs. Semantic Geometry):** **12/13** active descriptors pass cleanly between `OnnxDenseTextEncoder` and `HybridSemanticStanceEncoder(proposition=None)` ($\bar{\rho} = 0.542$ to $0.995$; `vortex_score` sits at `3/5` $\rho$, `4/5` top-speaker after restricting 2D angular momentum strictly to spoken rounds), whereas only **3/13** (`procedural_score`, `anchor_score`, `effective_rank`) survive crossing into 30-dim TF-IDF. Accordingly, KLens labels `--encoder tfidf` / `tfidf-300` geometry output explicitly as **lexical geometry** in docs and CLI help; use `--encoder dense` or `--encoder hybrid` for semantic Layer 2 geometry.
 
 ### 2.3 Proposition Sensitivity: `hybrid_auto (None)` vs. `hybrid_propA`, and `hybrid_propA` vs. `hybrid_propB`
 
@@ -72,48 +74,56 @@ Evaluated all 14 continuous Layer 2 per-speaker descriptors (5 new motion/room p
 | `procedural_score` | **PASS** | 5/5 · 5/5 · `0.974` | **PASS** | 5/5 · 4/5 · `0.964` |
 | `effective_rank` | **PASS** | 5/5 · 4/5 · `0.901` | **PASS** | 4/5 · 3/5 · `0.813` |
 | `anchor_score` | **PASS** | 5/5 · 4/5 · `0.792` | **PASS** | 5/5 · 4/5 · `0.775` |
-| `radial_velocity` | **PASS** | 4/5 · 3/5 · `0.679` (sign 4/5) | **PASS** | 5/5 · 3/5 · `0.713` (sign 4/5) |
-| `spiral_score` | **PASS** | 4/5 · 3/5 · `0.646` (sign 4/5) | **PASS** | 4/5 · 3/5 · `0.667` (sign 4/5) |
+| `bridge_score` | **PASS** | 5/5 · 5/5 · `0.785` | **PASS** | 4/5 · 4/5 · `0.743` |
 | `pendulum_score` | **PASS** | 4/5 · 4/5 · `0.554` | **PASS** | 4/5 · 3/5 · `0.680` |
-| `vortex_score` | **PASS** | 4/5 · 3/5 · `0.527` | **PASS** | 4/5 · 4/5 · `0.624` |
+| `radial_velocity` | **PASS** | 4/5 · 3/5 · `0.696` (sign 4/5) | **PASS** | 4/5 · 5/5 · `0.525` (sign 4/5) |
 | `orbiter_score` | **PASS** | 4/5 · 5/5 · `0.814` | **FAIL** | 4/5 · **2/5** · `0.562` |
-| `bridge_score` | **PASS** | 4/5 · 5/5 · `0.754` | **FAIL** | **3/5** · 4/5 · `0.689` |
+| `spiral_score` | **PASS** | 4/5 · 3/5 · `0.672` (sign 4/5) | **FAIL** | **3/5** · 4/5 · `0.462` (sign 4/5) |
 | `wedge_score` | **PASS** | 4/5 · 3/5 · `0.745` | **FAIL** | **3/5** · **2/5** · `0.460` |
-| `shadow_score` | **FAIL** | **3/5** · 4/5 · `0.425` | **FAIL** | **3/5** · **2/5** · `0.487` |
-| `reframer_score` | **FAIL** | **3/5** · 3/5 · `0.424` | **FAIL** | **3/5** · **2/5** · `0.452` |
-| `satellite_score` | **FAIL** | **3/5** · 3/5 · `0.459` | **FAIL** | **2/5** · **2/5** · `0.281` |
+| `vortex_score` | **PASS** | 4/5 · 4/5 · `0.594` | **FAIL** | **2/5** · **1/5** · `0.316` |
+| `reframer_score` | **FAIL** | **3/5** · 3/5 · `0.482` | **FAIL** | **3/5** · 4/5 · `0.564` |
+| `shadow_score` | **FAIL** | **3/5** · 3/5 · `0.401` | **FAIL** | **3/5** · **1/5** · `0.482` |
+| `satellite_score` | **FAIL** | **3/5** · 3/5 · `0.588` | **FAIL** | **2/5** · 3/5 · `0.390` |
 | `goalpost_score` | **SPARSE_INACTIVE** | 0/0 (all 5 traces) | **SPARSE_INACTIVE** | 0/0 (all 5 traces) |
 
-**Takeaway 2 (Proposition sensitivity answer):** A fixed-proposition calibration assumption is **not safe** for cluster- and subspace-sensitive descriptors when the proposition is contested or polarity-flipped. Because `HybridSemanticStanceEncoder` appends `0.75 * s_NLI` (~36% of total vector energy) and DeBERTa-v3 NLI entailment/contradiction is asymmetric under polarity reversal (`propA` vs. `propB`), **6/13** active descriptors fail under contested rewording (`orbiter_score`, `bridge_score`, `wedge_score`, `shadow_score`, `reframer_score`, `satellite_score`), while **7/13** survive cleanly (`procedural_score`, `effective_rank`, `anchor_score`, `radial_velocity`, `spiral_score`, `pendulum_score`, `vortex_score`). Conversely, `proposition=None` (automatic opposing Round-1 anchors `(anc_pos, anc_neg)` using symmetric difference `0.5 * (s_pos - s_neg)`) passes **13/13** against pure MiniLM dense embeddings and **10/13** against explicit `propA`, making `proposition=None` the recommended baseline for emergent or contested debates—with explicit proposition rewording retained as a permanent perturbation check.
+**Takeaway 2 (Proposition Framing Asymmetry):** Choosing `--proposition` chooses a framing with measurable geometric consequences. Because `HybridSemanticStanceEncoder` appends `0.75 * s_NLI` (~36% of vector energy) and DeBERTa-v3 NLI entailment/contradiction is asymmetric under polarity reversal (`propA` vs. `propB`), **7/13** active descriptors fail under contested rewording (`orbiter_score`, `spiral_score`, `wedge_score`, `vortex_score`, `reframer_score`, `shadow_score`, `satellite_score`), while **6/13** pass cleanly—including `bridge_score` (`4/5` $\rho$, `4/5` top, $\bar{\rho} = 0.743$) once silent 1-turn carry-forward ghosts were removed. Conversely, `proposition=None` (symmetric Round-1 opposing anchors `0.5 * (s_pos - s_neg)`) passes **12/13** against pure MiniLM dense and **10/13** against `propA`, making `proposition=None` the neutral default baseline for emergent/contested debates.
+
+**Takeaway 3 (`goalpost_score` Calibration Caveat):** `goalpost_score` was `0/0` (`SPARSE_INACTIVE`) across all 5 sample traces. Either these five transcripts contain no genuine goalpost-shifting behavior or the detector requires a known positive real-world trace before it can be calibrated beyond synthetic planted unit tests (`test_moving_goalposts_overton_shadow_and_pendulum`).
 
 ---
 
-## 3. Root-Cause Defects Caught & Fixed During Calibration
+## 3. Silent Carry-Forward Audit & Root-Cause Fixes
 
-Running the first calibration sweep exposed three concrete defects that were fixed at the root in [`src/klens/geometry.py`](../src/klens/geometry.py) before generating the final tables above:
+All 15 Layer 2 primitives in [`src/klens/geometry.py`](../src/klens/geometry.py) were audited against `apply_silent_speaker_carry_forward` contamination and locked behind regression test `test_silent_carry_forward_speaker_not_anchor`:
 
-1. **Silent-speaker carry-forward Anchor false positives:** `apply_silent_speaker_carry_forward` holds a silent speaker's last embedding constant, producing `speaker_path_length = 0.0` and awarding `anchor_score = 1.0` to one-turn speakers (`Luecke`, `Reifschneider`, `Smith` on FOMC; `Brian H. Fletcher` on SCOTUS; `Cambridge Union President` on Baldwin-Buckley). Fixed by measuring per-step path length across observed `spoken_mask` transitions and gating `anchor_score` on `spoken_rounds >= max(2, ceil(0.5 * T))` (verified by `test_silent_carry_forward_speaker_not_anchor`).
-2. **Unit-sphere tangential saturation on `Orbiter`:** In $d \in [30, 385]$, nearly any step between near-unit vectors has `tangential_share ~ 0.72–0.87`, causing the initial `orbiter_score >= 0.60` display tag to fire on **48/53** speaker slots (91%). Fixed by keeping continuous `orbiter_score` untouched while gating the display `Orbiter` tag on sustained circulation at stable radius (`orbiter_score >= 0.80`, `|radial_velocity| <= 0.12`, `vortex_score >= 0.35`), reducing tag firings to **3/53** (`hybrid_auto`).
-3. **High-dimensional cosine fragmentation on `Convex Bridge` / `Shear`:** Fixed `similarity_threshold=0.65` in `cluster_factions` shattered the 2-faction 8-speaker `boardroom_deadlock` trace into 7–8 singletons (`mm=0/1`). Fixed by sourcing multi-member poles from `compute_multi_cluster_residuals` (silhouette-selected clustering), which cleanly recovers the 4-vs-4 boardroom factions (`mm=2`), 5 FOMC blocs (`mm=5`), 3 SCOTUS coalitions (`mm=3`), and 2 Baldwin-Buckley sides (`mm=2`), while correctly returning `bridge_status="not_applicable"` on 3-speaker Lincoln-Douglas (`mm=0`).
+1. **Observed-speech gating across all motion & dynamic descriptors:** Silent carry-forward holds frozen round vectors constant while peers move, which previously fabricated `anchor_score=1.0` for 1-turn speakers (`Luecke` on FOMC, `Brian H. Fletcher` on SCOTUS), fake `radial_velocity`, fake `satellite_slope`, stale `reframer_score` credit, and 1-turn `bridge_score` winners. All motion/dynamic transitions (`anchor`, `radial_velocity`, `orbiter`, `spiral`, `satellite`, `bridge`, `reframer`, `shadow`, `vortex`) now gate strictly on observed `spoken_mask` transitions (`>= 2` spoken rounds).
+2. **Unit-sphere tangential baseline on `Orbiter`:** Gating display `Orbiter` on sustained angular circulation + stable radius (and round-shuffled null $Z_{\text{null}} \ge 1.65$ in `adaptive` mode) eliminated the 91% (`48/53`) spherical false-positive saturation.
+3. **Adaptive multi-cluster poles for `Convex Bridge` / `Shear`:** Sourcing multi-member poles from `compute_multi_cluster_residuals` recovered the 4-vs-4 `boardroom_deadlock` split (`mm=2`), 5 FOMC blocs (`mm=5`), and 3 SCOTUS coalitions (`mm=3`) while returning `bridge_status="not_applicable"` on 3-speaker Lincoln-Douglas (`mm=0`).
 
 ---
 
-## 4. Tag Firing Rates (53 Total Speaker Slots Across 5 Traces)
+## 4. Self-Calibrating (`adaptive`) vs. Legacy (`fixed`) Display Thresholds
 
-| Layer 2 Display Tag | `tfidf` | `dense` | `hybrid_auto` | `hybrid_propA` | `hybrid_propB` |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| `Procedural Facilitator` | 1 | 1 | 1 | 1 | 1 |
-| `Agenda Reframer` | 3 | 2 | 1 | 3 | 1 |
-| `Wedge Splitter` | 1 | 3 | 3 | 2 | 3 |
-| `Converger` | 0 | 1 | 2 | 3 | 1 |
-| `Diverger` | 6 | 6 | 5 | 4 | 4 |
-| `Orbiter` | 7 | 3 | 3 | 1 | 5 |
-| `Spiral In` | 0 | 1 | 3 | 3 | 1 |
-| `Spiral Out` | 7 | 7 | 5 | 5 | 4 |
-| `Satellite` | 1 | 2 | 3 | 1 | 1 |
-| `Overton Shadow` | 5 | 1 | 1 | 3 | 2 |
-| `Convex Bridge` | 1 | 0 | 0 | 0 | 0 |
-| `Pendulum` | 1 | 0 | 0 | 0 | 0 |
-| `Anchor` *(active $\ge 50\%$ rounds)* | 0 | 0 | 0 | 0 | 0 |
+KLens defaults to `threshold_mode="adaptive"` (retaining `--threshold-mode fixed` for exact static-threshold replication). Every speaker profile reports raw continuous scores alongside within-trace `score_percentiles`, `mad_z_scores`, and `null_z_scores` (40 round-order permutations on the same state tensor $Z$).
 
-*(Note on `Anchor` and `Convex Bridge` display rates: continuous `anchor_score` and `bridge_score` rank speakers reliably across semantic encoders—$\bar{\rho}=0.933$ and $0.945$—while their conservative display thresholds `0.55` / `0.50` did not fire false positives on natural transcripts where active speakers paraphrase across rounds and room centroids average out individual lexical variance.)*
+### Tag Firing Rates Across All 53 Speaker Slots (5 Traces)
+
+| Layer 2 Display Tag | `hybrid_auto` (`adaptive`) | `hybrid_auto` (`fixed`) | `tfidf` (`adaptive`) | `dense` (`adaptive`) | `propA` (`adaptive`) | `propB` (`adaptive`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `Anchor` | **3** | 0 | 5 | 3 | 2 | 2 |
+| `Convex Bridge` | **4** | 0 | 4 | 4 | 3 | 3 |
+| `Satellite` | **8** | 4 | 6 | 5 | 5 | 3 |
+| `Procedural Facilitator` | **6** | 1 | 5 | 6 | 6 | 6 |
+| `Converger` | **4** | 3 | 2 | 3 | 5 | 3 |
+| `Diverger` | **8** | 8 | 10 | 9 | 6 | 6 |
+| `Orbiter` | **11** | 4 | 9 | 9 | 5 | 11 |
+| `Spiral In` | **5** | 4 | 3 | 3 | 5 | 3 |
+| `Spiral Out` | **8** | 8 | 10 | 10 | 7 | 6 |
+| `Agenda Reframer` | **11** | 1 | 10 | 10 | 10 | 10 |
+| `Wedge Splitter` | **6** | 3 | 7 | 6 | 6 | 6 |
+| `Overton Shadow` | **10** | 2 | 11 | 12 | 13 | 8 |
+| `Pendulum` | **1** | 0 | 4 | 1 | 0 | 1 |
+
+**Why `adaptive` (top-decile/null + empirical floor) works on real transcripts:**
+- Pure `fixed` synthetic cutoffs stayed silent (`0/53`) on `Anchor` and `Convex Bridge` across all 5 real transcripts even though continuous rankings agreed at $\bar{\rho} = 0.933$ and $0.948$.
+- `adaptive` cleanly recovers historically legible room leaders—`Anchor`: **Abraham Lincoln** (Lincoln-Douglas), **Sonia Sotomayor** (all 4 semantic SCOTUS runs), **Mr. Heycock** (all 5 Baldwin-Buckley runs); `Convex Bridge`: **Williams** (FOMC) and **Stephen G. Breyer** (SCOTUS)—while the empirical floor prevents false positives on flat/high-movement rooms (`boardroom_deadlock` returns `Anchor: None` across all 4 semantic runs).

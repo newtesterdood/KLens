@@ -377,6 +377,7 @@ def classify_geometric_triad(
     speakers: Sequence[str],
     seed: int = 42,
     active_mask: Optional[np.ndarray] = None,
+    threshold_mode: str = "adaptive",
 ) -> Tuple[dict[str, str], Optional[str]]:
     T, N, d = Z.shape
     if N == 0:
@@ -485,11 +486,23 @@ def classify_geometric_triad(
     mu_g = float(np.mean(sub_dg))
     sd_g = float(np.std(sub_dg))
 
+    if threshold_mode == "adaptive" and len(substantive_idx) >= 4:
+        sub_cos = axis_cos[substantive_idx]
+        med_c = float(np.median(sub_cos))
+        mad_c = float(np.median(np.abs(sub_cos - med_c)))
+        scale_c = (mad_c / 0.6745) if mad_c > 1e-12 else float(np.std(sub_cos))
+        if scale_c > 1e-12:
+            contrarian_cos_thresh = float(np.clip(med_c - 1.5 * scale_c, -0.60, -0.35))
+        else:
+            contrarian_cos_thresh = -0.60
+    else:
+        contrarian_cos_thresh = -0.60
+
     roles: dict[str, str] = {}
     contrarian_candidates: List[Tuple[float, str]] = []
 
     for i, spk in enumerate(speakers):
-        is_contrarian = (axis_cos[i] <= -0.60) and (d_global[i] >= max(mu_g * 0.85, 1e-6))
+        is_contrarian = (axis_cos[i] <= contrarian_cos_thresh) and (d_global[i] >= max(mu_g * 0.85, 1e-6))
         is_outlier = (sd_g > 1e-12) and (d_global[i] > mu_g + 1.5 * sd_g)
 
         if ortho_flags[i]:

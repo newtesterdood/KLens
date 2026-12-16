@@ -224,6 +224,7 @@ def run_file(
     include_conformal_csv: bool = False,
     encoder_mode: str = "tfidf",
     proposition: Optional[str] = None,
+    threshold_mode: str = "adaptive",
 ) -> int:
     if not os.path.exists(transcript_file):
         print(f"Error: file not found: {transcript_file}", file=sys.stderr)
@@ -257,6 +258,7 @@ def run_file(
         calibration_traces=calibration_traces,
         include_conformal_csv=include_conformal_csv,
         encoder=encoder,
+        threshold_mode=threshold_mode,
     )
 
     processor.add_alert_callback(
@@ -478,12 +480,18 @@ def main(argv: Optional[List[str]] = None) -> int:
         "--encoder",
         choices=["tfidf", "tfidf-300", "dense", "hybrid"],
         default="tfidf",
-        help="Text encoder backend: tfidf (30-dim default), tfidf-300, dense (ONNX MiniLM), or hybrid (ONNX MiniLM + DeBERTa NLI stance)",
+        help="Text encoder backend: tfidf/tfidf-300 (fast lexical geometry baseline; see docs/GEOMETRY_CONSISTENCY_AUDIT.md), dense (ONNX MiniLM semantic geometry), or hybrid (ONNX MiniLM + DeBERTa NLI stance)",
     )
     run_parser.add_argument(
         "--proposition",
         default=None,
-        help="Optional debate proposition / claim hypothesis for NLI stance scoring (--encoder hybrid)",
+        help="Optional debate proposition / claim hypothesis for NLI stance scoring (--encoder hybrid; omit for neutral symmetric Round-1 opposing anchors)",
+    )
+    run_parser.add_argument(
+        "--threshold-mode",
+        choices=["adaptive", "fixed"],
+        default="adaptive",
+        help="Thresholding regime for Layer 1 Contrarian & Layer 2 tags: adaptive (within-trace round-shuffled null + top-decile/MAD with empirical floor, default) or fixed (legacy static cutoffs for exact replication)",
     )
     run_parser.add_argument(
         "--show",
@@ -564,12 +572,18 @@ def main(argv: Optional[List[str]] = None) -> int:
         "--encoder",
         choices=["tfidf", "tfidf-300", "dense", "hybrid"],
         default="tfidf",
-        help="Text encoder backend: tfidf (30-dim default), tfidf-300, dense (ONNX MiniLM), or hybrid (ONNX MiniLM + DeBERTa NLI stance)",
+        help="Text encoder backend: tfidf/tfidf-300 (fast lexical geometry baseline; see docs/GEOMETRY_CONSISTENCY_AUDIT.md), dense (ONNX MiniLM semantic geometry), or hybrid (ONNX MiniLM + DeBERTa NLI stance)",
     )
     plot_parser.add_argument(
         "--proposition",
         default=None,
-        help="Optional debate proposition / claim hypothesis for NLI stance scoring (--encoder hybrid)",
+        help="Optional debate proposition / claim hypothesis for NLI stance scoring (--encoder hybrid; omit for neutral symmetric Round-1 opposing anchors)",
+    )
+    plot_parser.add_argument(
+        "--threshold-mode",
+        choices=["adaptive", "fixed"],
+        default="adaptive",
+        help="Thresholding regime for Layer 1 Contrarian & Layer 2 tags: adaptive (within-trace round-shuffled null + top-decile/MAD with empirical floor, default) or fixed (legacy static cutoffs for exact replication)",
     )
     plot_parser.add_argument(
         "--solver",
@@ -607,6 +621,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             include_conformal_csv=args.conformal_csv,
             encoder_mode=args.encoder,
             proposition=args.proposition,
+            threshold_mode=args.threshold_mode,
         )
     elif args.command == "plot":
         temp_csv = args.csv or os.path.join("out", f"_tmp_{os.path.basename(args.transcript)}.csv")
@@ -664,6 +679,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             include_conformal_csv=args.conformal_csv,
             encoder_mode=args.encoder,
             proposition=args.proposition,
+            threshold_mode=args.threshold_mode,
         )
         if args.csv is None and os.path.exists(temp_csv):
             try:

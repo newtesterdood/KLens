@@ -292,19 +292,93 @@ def test_planted_satellite_shear_limit_cycle_and_multilabel_bridge():
 
 
 def test_silent_carry_forward_speaker_not_anchor():
-    Z = np.zeros((5, 4, 3), dtype=float)
-    spoken = np.ones((5, 4), dtype=bool)
+    Z = np.zeros((5, 5, 3), dtype=float)
+    spoken = np.ones((5, 5), dtype=bool)
     spoken[1:, 0] = False
     for t in range(5):
         drift = 0.6 * t
-        Z[t, 0] = [0.0, 0.0, 1.0] if t == 0 else [0.0, 0.0, 0.0]
-        Z[t, 1] = [drift + 1.0, 0.2, 0.0]
-        Z[t, 2] = [drift + 1.0, -0.2, 0.0]
-        Z[t, 3] = [drift + 1.2, 0.0, 0.1]
-    res = analyze_geometric_relationships(Z, speakers=["SilentOne", "D1", "D2", "D3"], spoken_mask=spoken)
-    profs = {p["speaker"]: p for p in res["speaker_profiles"]}
-    assert profs["SilentOne"]["anchor_score"] == 0.0
-    assert "Anchor" not in profs["SilentOne"]["layer2_tags"]
+        Z[t, 0] = [0.5, 0.5, 1.0] if t == 0 else [0.0, 0.0, 0.0]
+        Z[t, 1] = [drift + 1.0, 0.05, 0.0]
+        Z[t, 2] = [drift + 0.98, -0.05, 0.0]
+        Z[t, 3] = [drift + 0.05, 1.0, 0.0]
+        Z[t, 4] = [drift - 0.05, 0.98, 0.0]
+    for mode in ("adaptive", "fixed"):
+        res = analyze_geometric_relationships(
+            Z,
+            speakers=["SilentOne", "A1", "A2", "B1", "B2"],
+            spoken_mask=spoken,
+            threshold_mode=mode,
+        )
+        profs = {p["speaker"]: p for p in res["speaker_profiles"]}
+        so = profs["SilentOne"]
+        for key in (
+            "radial_velocity",
+            "anchor_score",
+            "orbiter_score",
+            "spiral_score",
+            "satellite_score",
+            "bridge_score",
+            "wedge_score",
+            "reframer_score",
+            "goalpost_score",
+            "shadow_score",
+            "pendulum_score",
+            "vortex_score",
+        ):
+            assert so[key] == 0.0, f"SilentOne contaminated {key}={so[key]} in mode={mode}"
+        assert so["layer2_tags"] == []
+
+
+def test_adaptive_vs_fixed_threshold_modes_and_percentiles():
+    import pytest
+
+    with pytest.raises(ValueError):
+        analyze_geometric_relationships(np.ones((3, 3, 2)), threshold_mode="invalid")
+
+    # Realistic attenuated Anchor: Anchor moves modestly (path ~ 0.60 * peer_path) so anchor_score ~ 0.35-0.45
+    T = 6
+    Z_att = np.zeros((T, 5, 3), dtype=float)
+    for t in range(T):
+        drift = 0.5 * t
+        Z_att[t, 0] = [0.28 * t, 0.0, 1.0]
+        Z_att[t, 1] = [drift + 1.0, 0.2, 0.0]
+        Z_att[t, 2] = [drift + 1.0, -0.2, 0.0]
+        Z_att[t, 3] = [drift + 1.1, 0.1, 0.0]
+        Z_att[t, 4] = [drift + 0.9, -0.1, 0.0]
+
+    res_adapt = analyze_geometric_relationships(
+        Z_att, speakers=["QuietAnchor", "D1", "D2", "D3", "D4"], threshold_mode="adaptive"
+    )
+    res_fixed = analyze_geometric_relationships(
+        Z_att, speakers=["QuietAnchor", "D1", "D2", "D3", "D4"], threshold_mode="fixed"
+    )
+    pa = {p["speaker"]: p for p in res_adapt["speaker_profiles"]}["QuietAnchor"]
+    pf = {p["speaker"]: p for p in res_fixed["speaker_profiles"]}["QuietAnchor"]
+    assert 0.25 <= pa["anchor_score"] < 0.55
+    assert pa["score_percentiles"]["anchor_score"] == 1.0
+    assert "Anchor" in pa["layer2_tags"]
+    assert res_adapt["anchor_detected"] == "QuietAnchor"
+    assert "Anchor" not in pf["layer2_tags"]
+    assert res_fixed["anchor_detected"] is None
+    assert res_adapt["calibration_summary"]["n_null_shuffles"] == 40
+    assert "radial_velocity" in pa["null_z_scores"]
+
+    # Flat uniform drift room: everyone moves identically -> adaptive must NOT fabricate an Anchor
+    Z_flat = np.zeros((5, 4, 3), dtype=float)
+    for t in range(5):
+        for i in range(4):
+            Z_flat[t, i] = [0.5 * t + 0.1 * i, 0.2 * (i % 2), 0.0]
+    res_flat = analyze_geometric_relationships(Z_flat, threshold_mode="adaptive")
+    assert res_flat["anchor_detected"] is None
+    for p in res_flat["speaker_profiles"]:
+        assert "Anchor" not in p["layer2_tags"]
+
+    # CLI --threshold-mode fixed and adaptive both run cleanly
+    bush_file = os.path.join(SAMPLES_DIR, "debate_bush_clinton_perot_1992.json")
+    with tempfile.TemporaryDirectory() as tmpdir:
+        out_f = os.path.join(tmpdir, "bush_fixed.png")
+        assert main(["plot", bush_file, "--style", "geometry", "--threshold-mode", "fixed", "--output", out_f]) == 0
+        assert os.path.getsize(out_f) > 20000
 
 
 def test_layer1_triad_invariance():
@@ -313,7 +387,8 @@ def test_layer1_triad_invariance():
     rng = np.random.RandomState(11)
     Z = rng.randn(5, 6, 8)
     speakers = [f"S{i}" for i in range(6)]
-    triad_direct, contra_direct = classify_geometric_triad(Z, speakers=speakers, seed=42)
-    res = analyze_geometric_relationships(Z, speakers=speakers, seed=42)
-    assert res["triad_roles"] == triad_direct
-    assert res["contrarian_detected"] == contra_direct
+    for mode in ("adaptive", "fixed"):
+        triad_direct, contra_direct = classify_geometric_triad(Z, speakers=speakers, seed=42, threshold_mode=mode)
+        res = analyze_geometric_relationships(Z, speakers=speakers, seed=42, threshold_mode=mode)
+        assert res["triad_roles"] == triad_direct
+        assert res["contrarian_detected"] == contra_direct
