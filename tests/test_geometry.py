@@ -261,7 +261,13 @@ def test_planted_satellite_shear_limit_cycle_and_multilabel_bridge():
     res_3 = analyze_geometric_relationships(Z_3spk, speakers=["P1", "P2", "Mid"])
     assert res_3["bridge_applicable"] is False
     assert res_3["bridge_status"] == "not_applicable"
+    assert res_3["bridge_na_reason"] == "lt_4_speakers"
     assert res_3["convex_bridge_detected"] is None
+    for prof in res_3["speaker_profiles"]:
+        assert prof["bridge_score"] == 0.0
+        assert prof["bridge_applicable"] is False
+        assert prof["bridge_status"] == "not_applicable"
+        assert all(v == 0.0 for v in prof["per_round"]["bridge_score"])
 
     # 3. Multi-label co-occurrence: Anchor + Convex Bridge simultaneously
     # Room drifts in z from 1.0 -> 0.0 toward SteadyBridge waiting at [0.5, 0.5, 0.0]

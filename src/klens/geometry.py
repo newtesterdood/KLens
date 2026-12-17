@@ -7,7 +7,10 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 from scipy.optimize import nnls
+from sklearn.cluster import KMeans
+from sklearn.metrics import silhouette_score
 
+from klens.calibration.descriptors import get_descriptor_tiers
 from klens.models import TranscriptTurn
 from klens.spectral import (
     _compute_centered_delta,
@@ -18,6 +21,7 @@ from klens.spectral import (
     compute_multi_cluster_residuals,
     detect_cluster_migrations,
 )
+from klens.state import InteractionState
 from klens.vis_spectrum import _solve_prefix_operator
 
 _PROCEDURAL_PATTERNS = re.compile(
@@ -369,8 +373,85 @@ def _compute_round_shuffled_null(
     }
 
 
+def _discover_centered_delta_poles(
+    Delta_term: np.ndarray,
+    term_active: np.ndarray,
+    speakers: Sequence[str],
+    seed: int = 42,
+    min_cosine_silhouette: float = 0.15,
+) -> Tuple[List[np.ndarray], List[set[str]], Optional[str]]:
+    """Discover multi-member faction poles in centroid-centered Delta space so narrow-cone
+    embedding backbones do not collapse opposing factions into a single cosine cluster."""
+    n_act = len(term_active)
+    if n_act < 4:
+        return [], [], "lt_4_speakers"
+
+    td = Delta_term[term_active]
+    norms = np.linalg.norm(td, axis=1)
+    if float(np.mean(norms)) <= 1e-6:
+        return [], [], "faction_collapse"
+
+    U = td / np.maximum(norms[:, np.newaxis], 1e-12)
+    best_labels: Optional[np.ndarray] = None
+    best_sil = -1.0
+    for k in (2, 3):
+        if n_act < 2 * k:
+            continue
+        if len(np.unique(np.round(U, 6), axis=0)) < k:
+            continue
+        km = KMeans(n_clusters=k, random_state=seed, n_init="auto").fit(U)
+        lbls = km.labels_
+        if int(np.sum(np.bincount(lbls, minlength=k) >= 2)) < 2:
+            continue
+        if len(set(lbls)) >= 2 and n_act > len(set(lbls)):
+            sil = float(silhouette_score(U, lbls, metric="cosine"))
+            if sil > best_sil:
+                best_sil = sil
+                best_labels = lbls
+
+    if best_labels is None or best_sil < min_cosine_silhouette:
+        return [], [], "lt_2_multi_member_factions"
+
+    poles: List[np.ndarray] = []
+    pole_members: List[set[str]] = []
+    for cid in sorted(set(int(x) for x in best_labels)):
+        idxs = [int(term_active[j]) for j, lbl in enumerate(best_labels) if int(lbl) == cid]
+        if len(idxs) >= 2:
+            poles.append(Delta_term[idxs].mean(axis=0))
+            pole_members.append({str(speakers[idx]) for idx in idxs})
+
+    if len(poles) < 2:
+        return [], [], "lt_2_multi_member_factions"
+    return poles, pole_members, None
+
+
+def _simplex_convex_bridge_eval(
+    peer_delta_poles: Sequence[np.ndarray],
+    delta_vec: np.ndarray,
+) -> Tuple[float, float]:
+    """Affine-invariant simplex projection min_{w>=0, sum(w)=1} ||P_norm w - y_norm||_2."""
+    k_p = len(peer_delta_poles)
+    if k_p < 2:
+        return 0.0, 1.0
+    pole_scale = max(float(np.mean([float(np.linalg.norm(p)) for p in peer_delta_poles])), 1e-6)
+    P_norm = np.column_stack(peer_delta_poles) / pole_scale
+    y_norm = delta_vec / pole_scale
+    A = np.vstack([P_norm, np.full((1, k_p), 50.0, dtype=float)])
+    b = np.append(y_norm, 50.0)
+    w_nnls, _ = nnls(A, b)
+    w_sum = float(np.sum(w_nnls))
+    if w_sum <= 1e-9:
+        return 0.0, 1.0
+    w_norm = w_nnls / w_sum
+    res = float(np.linalg.norm(P_norm @ w_norm - y_norm))
+    interiority = float(np.clip((1.0 - float(np.max(w_norm))) / max(1e-6, 1.0 - 1.0 / k_p), 0.0, 1.0))
+    hull_fit = float(np.clip(1.0 - res, 0.0, 1.0))
+    score = float(np.clip(hull_fit * interiority * 1.35, 0.0, 1.0))
+    return score, float(np.clip(res, 0.0, 1.0))
+
+
 def analyze_geometric_relationships(
-    Z: np.ndarray,
+    Z: Optional[np.ndarray] = None,
     speakers: Optional[Sequence[str]] = None,
     rounds: Optional[Sequence[int]] = None,
     records: Optional[Sequence[TranscriptTurn]] = None,
@@ -379,30 +460,46 @@ def analyze_geometric_relationships(
     seed: int = 42,
     threshold_mode: str = "adaptive",
     n_null_shuffles: int = 40,
+    state: Optional[InteractionState] = None,
 ) -> Dict[str, object]:
     if threshold_mode not in {"adaptive", "fixed"}:
         raise ValueError(f"threshold_mode must be 'adaptive' or 'fixed', got {threshold_mode!r}")
-    Z_arr = np.asarray(Z, dtype=float)
-    if Z_arr.ndim != 3:
-        raise ValueError(f"Expected 3D state array (T, N, d), got shape {Z_arr.shape}")
-    T, N, d = Z_arr.shape
-    if T < 2 or N < 2:
-        raise ValueError(f"Insufficient dimensions for geometric analysis: T={T}, N={N} (need >= 2).")
 
-    resolved_speakers = [f"Agent_{i + 1}" for i in range(N)] if speakers is None else list(speakers)
-    resolved_rounds = list(range(1, T + 1)) if rounds is None else [int(r) for r in rounds]
-
-    raw_spoken = np.linalg.norm(Z_arr, axis=2) > 1e-12
-    resolved_spoken = np.asarray(spoken_mask, dtype=bool) if spoken_mask is not None else raw_spoken
-
-    if active_mask is None:
-        Z_cf, appeared_mask = apply_silent_speaker_carry_forward(Z_arr, spoken_mask=resolved_spoken)
+    if state is not None:
+        Z_cf = state.Z_cf
+        T, N, d = Z_cf.shape
+        if T < 2 or N < 2:
+            raise ValueError(f"Insufficient dimensions for geometric analysis: T={T}, N={N} (need >= 2).")
+        resolved_speakers = list(state.speakers) if speakers is None else list(speakers)
+        resolved_rounds = list(state.rounds) if rounds is None else [int(r) for r in rounds]
+        appeared_mask = np.asarray(state.present_mask, dtype=bool)
+        resolved_spoken = np.asarray(state.ego_mask(), dtype=bool)
+        Delta_3d, Z_mean = state.room_field()
+        Delta_flat = Delta_3d.reshape(T, N * d)
     else:
-        Z_cf = Z_arr
-        appeared_mask = np.asarray(active_mask, dtype=bool)
+        if Z is None:
+            raise ValueError("Must supply either `Z` or `state`.")
+        Z_arr = np.asarray(Z, dtype=float)
+        if Z_arr.ndim != 3:
+            raise ValueError(f"Expected 3D state array (T, N, d), got shape {Z_arr.shape}")
+        T, N, d = Z_arr.shape
+        if T < 2 or N < 2:
+            raise ValueError(f"Insufficient dimensions for geometric analysis: T={T}, N={N} (need >= 2).")
 
-    Delta_flat, Z_mean = _compute_centered_delta(Z_cf, active_mask=appeared_mask)
-    Delta_3d = Delta_flat.reshape(T, N, d)
+        resolved_speakers = [f"Agent_{i + 1}" for i in range(N)] if speakers is None else list(speakers)
+        resolved_rounds = list(range(1, T + 1)) if rounds is None else [int(r) for r in rounds]
+
+        raw_spoken = np.linalg.norm(Z_arr, axis=2) > 1e-12
+        resolved_spoken = np.asarray(spoken_mask, dtype=bool) if spoken_mask is not None else raw_spoken
+
+        if active_mask is None:
+            Z_cf, appeared_mask = apply_silent_speaker_carry_forward(Z_arr, spoken_mask=resolved_spoken)
+        else:
+            Z_cf = Z_arr
+            appeared_mask = np.asarray(active_mask, dtype=bool)
+
+        Delta_flat, Z_mean = _compute_centered_delta(Z_cf, active_mask=appeared_mask)
+        Delta_3d = Delta_flat.reshape(T, N, d)
 
     triad_roles, contrarian_detected = classify_geometric_triad(
         Z=Z_cf,
@@ -482,8 +579,8 @@ def analyze_geometric_relationships(
     else:
         polytope_label = "Diffuse Multi-Pole"
 
-    # Build adaptive multi-cluster poles for Convex Bridge & Shear so high-dim dense embeddings
-    # are not shattered into singletons by a fixed 0.65 cosine cutoff.
+    # Build affine-invariant centered-delta multi-member poles for Convex Bridge so narrow
+    # embedding cones do not collapse opposing factions into one cosine cluster.
     cluster_groups: Dict[int, List[int]] = {}
     for i in range(N):
         cid = int(cluster_assignments[-1, i])
@@ -496,62 +593,40 @@ def analyze_geometric_relationships(
         if float(np.linalg.norm(c_vec)) > 1e-12:
             adaptive_poles.append((c_vec, {resolved_speakers[i] for i in idxs}))
 
-    adaptive_mm = [pm for _, pm in adaptive_poles if len(pm) >= 2]
-    cos_mm = [set(f.members) for f in factions if len(f.members) >= 2]
-    if len(adaptive_mm) >= 2:
-        pole_vecs = [pv for pv, _ in adaptive_poles]
-        pole_members = [pm for _, pm in adaptive_poles]
-        multi_member_count = len(adaptive_mm)
-    else:
-        pole_vecs = [c_vec for c_vec in faction_centroids if float(np.linalg.norm(c_vec)) > 1e-12]
-        pole_members = [set(fac.members) for fac, c_vec in zip(factions, faction_centroids) if float(np.linalg.norm(c_vec)) > 1e-12]
-        multi_member_count = len(cos_mm)
-
+    pole_delta_vecs, pole_members, bridge_na_reason = _discover_centered_delta_poles(
+        Delta_3d[-1],
+        term_active,
+        resolved_speakers,
+        seed=seed,
+        min_cosine_silhouette=0.15,
+    )
+    multi_member_count = len(pole_delta_vecs)
     bridge_applicable = multi_member_count >= 2
+
     bridge_scores: Dict[str, float] = {s: 0.0 for s in resolved_speakers}
     bridge_residuals: Dict[str, float] = {s: 1.0 for s in resolved_speakers}
     bridge_series: Dict[str, List[float]] = {s: [] for s in resolved_speakers}
 
-    if len(pole_vecs) >= 2:
+    if bridge_applicable and len(pole_delta_vecs) >= 2:
         for i, spk in enumerate(resolved_speakers):
             sp_ts_i = np.where(resolved_spoken[:, i])[0]
-            peer_poles = [pv for pv, pm in zip(pole_vecs, pole_members) if pm != {spk}]
+            peer_poles = [pv for pv, pm in zip(pole_delta_vecs, pole_members) if pm != {spk}]
             if len(peer_poles) < 2 or len(sp_ts_i) < 2:
                 bridge_series[spk] = [0.0] * T
                 continue
-            P_unit = np.column_stack([_unit_vec(pv)[0] for pv in peer_poles])
-            k_p = len(peer_poles)
             round_b: List[float] = []
             for t in range(T):
-                u_it, n_it = _unit_vec(Z_cf[t, i])
-                if not resolved_spoken[t, i] or n_it <= 1e-12:
+                if not resolved_spoken[t, i]:
                     round_b.append(0.0)
                     continue
-                w_t, r_t = nnls(P_unit, u_it)
-                ws_t = float(np.sum(w_t))
-                if ws_t > 1e-9:
-                    wn_t = w_t / ws_t
-                    inter_t = float(np.clip((1.0 - float(np.max(wn_t))) / max(1e-6, 1.0 - 1.0 / k_p), 0.0, 1.0))
-                    fit_t = float(np.clip(1.0 - r_t, 0.0, 1.0))
-                    round_b.append(round(float(np.clip(fit_t * inter_t * 1.35, 0.0, 1.0)), 4))
-                else:
-                    round_b.append(0.0)
+                sc_t, _ = _simplex_convex_bridge_eval(peer_poles, Delta_3d[t, i])
+                round_b.append(round(sc_t, 4))
             bridge_series[spk] = round_b
 
-            z_i = Z_cf[int(sp_ts_i[-1]), i]
-            u_i, n_i = _unit_vec(z_i)
-            if n_i > 1e-12:
-                w_nnls, res = nnls(P_unit, u_i)
-                w_sum = float(np.sum(w_nnls))
-                bridge_residuals[spk] = round(float(np.clip(res, 0.0, 1.0)), 4)
-                if w_sum > 1e-9:
-                    w_norm = w_nnls / w_sum
-                    top_w = float(np.max(w_norm))
-                    interiority = float(np.clip((1.0 - top_w) / max(1e-6, 1.0 - 1.0 / k_p), 0.0, 1.0))
-                    hull_fit = float(np.clip(1.0 - res, 0.0, 1.0))
-                    base_b = float(np.clip(hull_fit * interiority * 1.35, 0.0, 1.0))
-                    osc_bonus = 0.15 * migration_oscillation[spk]
-                    bridge_scores[spk] = round(float(np.clip(base_b + osc_bonus, 0.0, 1.0)), 4)
+            base_b, res = _simplex_convex_bridge_eval(peer_poles, Delta_3d[int(sp_ts_i[-1]), i])
+            bridge_residuals[spk] = round(res, 4)
+            osc_bonus = 0.15 * migration_oscillation[spk]
+            bridge_scores[spk] = round(float(np.clip(base_b + osc_bonus, 0.0, 1.0)), 4)
     else:
         for spk in resolved_speakers:
             bridge_series[spk] = [0.0] * T
@@ -598,9 +673,13 @@ def analyze_geometric_relationships(
         if delta_k_star > 0.05:
             k_gain = float(np.clip(delta_k_star / 1.0, 0.0, 1.0))
             for i, spk in enumerate(resolved_speakers):
-                if not (appeared_mask[t, i] and appeared_mask[t - 1, i]):
+                if not resolved_spoken[t, i]:
                     continue
-                move_i = Z_cf[t, i] - Z_cf[t - 1, i]
+                prev_sp_w = np.where(resolved_spoken[:t, i])[0]
+                if len(prev_sp_w) == 0:
+                    continue
+                t_prev_w = int(prev_sp_w[-1])
+                move_i = Z_cf[t, i] - Z_cf[t_prev_w, i]
                 u_m, nm = _unit_vec(move_i)
                 if nm <= 1e-6:
                     continue
@@ -679,6 +758,10 @@ def analyze_geometric_relationships(
     vortex_vals: List[float] = []
     radial_vel_vals: List[float] = []
     spiral_vals: List[float] = []
+    total_gp_opportunities = 0
+    pendulum_eligible_speakers = 0
+    vortex_eligible_speakers = 0
+    motion_eligible_speakers = 0
 
     for i, spk in enumerate(resolved_speakers):
         act_t = np.where(appeared_mask[:, i])[0]
@@ -711,6 +794,7 @@ def analyze_geometric_relationships(
         gp_series: List[Optional[float]] = [None]
         gp_opportunities = 0
         offset_series: List[float] = []
+        vel_prev_rounds: List[int] = []
 
         for t in range(1, T):
             if not (appeared_mask[t, i] and appeared_mask[t - 1, i]):
@@ -723,20 +807,24 @@ def analyze_geometric_relationships(
                 v_par_series.append(None)
                 gp_series.append(None)
                 continue
-            v_i = Z_cf[t, i] - Z_cf[t - 1, i]
+            prev_sp = [int(rt) for rt in spk_spoken_t if rt < t]
+            if not prev_sp:
+                tan_series.append(None)
+                v_par_series.append(None)
+                gp_series.append(None)
+                continue
+            t_prev_sp = prev_sp[-1]
+            v_i = Z_cf[t, i] - Z_cf[t_prev_sp, i]
             v_grp = Z_mean[t] - Z_mean[t - 1]
             u_vi, n_vi = _unit_vec(v_i)
             u_vg, n_vg = _unit_vec(v_grp)
 
-            prev_sp = [int(rt) for rt in spk_spoken_t if rt < t]
-            if prev_sp:
-                t_prev_sp = prev_sp[-1]
-                dr_t = float(all_offsets[t, i] - all_offsets[t_prev_sp, i]) / float(max(1, t - t_prev_sp))
-                raw_dr_steps.append(dr_t)
-                dr_round_map[t] = dr_t
+            dr_t = float(all_offsets[t, i] - all_offsets[t_prev_sp, i]) / float(max(1, t - t_prev_sp))
+            raw_dr_steps.append(dr_t)
+            dr_round_map[t] = dr_t
             offset_series.append(float(all_offsets[t, i]))
 
-            u_rad, r_prev = _unit_vec(Delta_3d[t - 1, i])
+            u_rad, r_prev = _unit_vec(Delta_3d[t_prev_sp, i])
             if n_vi > 1e-6 and r_prev > 1e-6:
                 v_rad_comp = float(np.dot(v_i, u_rad))
                 v_tan_norm = math.sqrt(max(0.0, n_vi * n_vi - v_rad_comp * v_rad_comp))
@@ -751,6 +839,7 @@ def analyze_geometric_relationships(
             if n_vi > 1e-6:
                 vels.append(u_vi)
                 vel_rounds.append(t)
+                vel_prev_rounds.append(t_prev_sp)
                 if n_vg > 1e-6:
                     vp_t = float(np.clip(np.dot(u_vi, u_vg), -1.0, 1.0))
                     v_par_list.append(vp_t)
@@ -761,11 +850,11 @@ def analyze_geometric_relationships(
                 v_par_series.append(0.0)
 
             gp_val_t = 0.0
-            peers = [j for j in range(N) if j != i and appeared_mask[t, j] and appeared_mask[t - 1, j]]
+            peers = [j for j in range(N) if j != i and appeared_mask[t, j] and appeared_mask[t_prev_sp, j]]
             if peers:
-                p_prev = Z_cf[t - 1, peers].mean(axis=0)
+                p_prev = Z_cf[t_prev_sp, peers].mean(axis=0)
                 p_curr = Z_cf[t, peers].mean(axis=0)
-                sep_prev = Z_cf[t - 1, i] - p_prev
+                sep_prev = Z_cf[t_prev_sp, i] - p_prev
                 sep_curr = Z_cf[t, i] - p_curr
                 u_sep, d_prev = _unit_vec(sep_prev)
                 d_curr = float(np.linalg.norm(sep_curr))
@@ -867,12 +956,13 @@ def analyze_geometric_relationships(
             autocorrs.append(ac)
             t_curr = vel_rounds[k]
             t_prev = vel_rounds[k - 1]
+            t_prev_origin = vel_prev_rounds[k - 1]
             if t_curr == t_prev + 1 and t_prev >= 1:
                 excess_neg = max(0.0, (-ac - 0.50) / 0.50)
-                d_ret = float(np.linalg.norm(Z_cf[t_curr, i] - Z_cf[t_prev - 1, i]))
+                d_ret = float(np.linalg.norm(Z_cf[t_curr, i] - Z_cf[t_prev_origin, i]))
                 d_path = (
                     float(np.linalg.norm(Z_cf[t_curr, i] - Z_cf[t_prev, i]))
-                    + float(np.linalg.norm(Z_cf[t_prev, i] - Z_cf[t_prev - 1, i]))
+                    + float(np.linalg.norm(Z_cf[t_prev, i] - Z_cf[t_prev_origin, i]))
                 )
                 return_closeness = max(0.0, 1.0 - d_ret / max(d_path, 1e-6))
                 rev_scores.append(excess_neg * return_closeness)
@@ -901,6 +991,17 @@ def analyze_geometric_relationships(
         br_sc = bridge_scores[spk]
         wg_sc = wedge_scores[spk]
         rf_sc = reframer_scores[spk]
+
+        if len(spk_spoken_t) >= 2:
+            motion_eligible_speakers += 1
+        if len(spk_spoken_t) >= 3 and Q_2d is not None and Q_2d.shape[1] >= 2:
+            vortex_eligible_speakers += 1
+        total_gp_opportunities += gp_opportunities
+        if any(
+            vel_rounds[k] == vel_rounds[k - 1] + 1 and vel_rounds[k - 1] >= 1
+            for k in range(1, len(vel_rounds))
+        ):
+            pendulum_eligible_speakers += 1
 
         rank_style = (
             "Broken Record"
@@ -1175,10 +1276,38 @@ def analyze_geometric_relationships(
     anchor_detected = _pick_detected("Anchor", "anchor_score", 0.55)
     satellite_detected = _pick_detected("Satellite", "satellite_score", 0.45)
 
+    def _app_entry(applicable: bool, reason: Optional[str]) -> Dict[str, object]:
+        return {
+            "applicable": bool(applicable),
+            "status": "applicable" if applicable else "not_applicable",
+            "reason": None if applicable else reason,
+        }
+
+    max_delta_k = max((float(r["delta_k_star"]) for r in round_rotations), default=0.0)
+    motion_ok = motion_eligible_speakers >= 1
+    descriptor_applicability: Dict[str, Dict[str, object]] = {
+        "procedural_score": _app_entry(True, None),
+        "effective_rank": _app_entry(True, None),
+        "radial_velocity": _app_entry(motion_ok, "lt_2_spoken_rounds"),
+        "anchor_score": _app_entry(centroid_path_length > 1e-5 and motion_ok, "static_centroid_or_lt_2_spoken"),
+        "orbiter_score": _app_entry(motion_ok, "lt_2_spoken_rounds"),
+        "spiral_score": _app_entry(motion_ok, "lt_2_spoken_rounds"),
+        "shadow_score": _app_entry(motion_ok, "lt_2_spoken_rounds"),
+        "satellite_score": _app_entry(motion_ok, "lt_2_spoken_rounds"),
+        "bridge_score": _app_entry(bridge_applicable, bridge_na_reason),
+        "wedge_score": _app_entry(max_delta_k > 0.05, "no_channel_expansion_gt_0.05"),
+        "reframer_score": _app_entry(max_rot_deg >= 12.0, "max_frame_rotation_lt_12deg"),
+        "pendulum_score": _app_entry(pendulum_eligible_speakers >= 1, "no_consecutive_spoken_velocity_pairs"),
+        "vortex_score": _app_entry(vortex_eligible_speakers >= 1, "lt_3_spoken_rounds_or_degenerate_2d_plane"),
+        "goalpost_score": _app_entry(total_gp_opportunities > 0, "no_peer_approach_opportunities"),
+    }
+
     return {
         "rounds": resolved_rounds,
         "speakers": resolved_speakers,
         "threshold_mode": threshold_mode,
+        "descriptor_applicability": descriptor_applicability,
+        "descriptor_tiers": get_descriptor_tiers(),
         "calibration_summary": {
             "threshold_mode": threshold_mode,
             "n_null_shuffles": int(null_stats["n_shuffles"]),
@@ -1195,6 +1324,7 @@ def analyze_geometric_relationships(
         "convex_bridge_detected": convex_bridge_detected,
         "bridge_applicable": bridge_applicable,
         "bridge_status": "applicable" if bridge_applicable else "not_applicable",
+        "bridge_na_reason": bridge_na_reason,
         "wedge_splitter_detected": wedge_detected,
         "moving_goalposts_detected": goalpost_detected,
         "anchor_detected": anchor_detected,

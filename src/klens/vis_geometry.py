@@ -258,6 +258,10 @@ def render_geometric_relationships_dashboard(
     ax_a.set_yticklabels(row_labels, fontsize=7.9, color="#1e293b")
     for r_i in range(mat.shape[0]):
         for c_i in range(mat.shape[1]):
+            col_key = cols[c_i][0]
+            if col_key == "bridge_score" and not bridge_applicable:
+                ax_a.text(c_i, r_i, "n/a", ha="center", va="center", fontsize=7.0, color="#64748b", style="italic")
+                continue
             val = float(mat[r_i, c_i])
             txt_col = "white" if val >= 0.56 else "#1e293b"
             ax_a.text(c_i, r_i, f"{val:.2f}", ha="center", va="center", fontsize=7.2, color=txt_col, fontweight="bold" if val >= 0.45 else "normal")

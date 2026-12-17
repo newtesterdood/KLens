@@ -7,22 +7,33 @@ import sys
 from typing import List, Optional
 
 from klens import __version__
+from klens.calibration import run_directory_calibration
 from klens.encoders import (
     HybridSemanticStanceEncoder,
     OnnxDenseTextEncoder,
     TfidfTextEncoder,
+    list_backbone_presets,
 )
 from klens.models import AlertConfig, ConformalConfig, HierarchicalConfig, SpectralMetrics
 from klens.stream import LiveTranscriptStreamProcessor, load_calibration_traces_from_dir
 
 
-def _build_encoder(encoder_mode: str, proposition: Optional[str] = None):
+def _build_encoder(
+    encoder_mode: str,
+    proposition: Optional[str] = None,
+    backbone: str = "minilm",
+    precision: str = "int8",
+):
     if encoder_mode == "tfidf-300":
         return TfidfTextEncoder(max_features=300)
     if encoder_mode == "dense":
-        return OnnxDenseTextEncoder()
+        return OnnxDenseTextEncoder(backbone=backbone, precision=precision)
     if encoder_mode == "hybrid":
-        return HybridSemanticStanceEncoder(proposition=proposition)
+        return HybridSemanticStanceEncoder(
+            proposition=proposition,
+            backbone=backbone,
+            precision=precision,
+        )
     return TfidfTextEncoder(max_features=30)
 
 SAMPLE_DEBATE_TURNS = [
@@ -225,12 +236,19 @@ def run_file(
     encoder_mode: str = "tfidf",
     proposition: Optional[str] = None,
     threshold_mode: str = "adaptive",
+    backbone: str = "minilm",
+    precision: str = "int8",
 ) -> int:
     if not os.path.exists(transcript_file):
         print(f"Error: file not found: {transcript_file}", file=sys.stderr)
         return 1
 
-    encoder = _build_encoder(encoder_mode, proposition=proposition)
+    encoder = _build_encoder(
+        encoder_mode,
+        proposition=proposition,
+        backbone=backbone,
+        precision=precision,
+    )
 
     calibration_traces = None
     if calibration_dir:
@@ -480,7 +498,19 @@ def main(argv: Optional[List[str]] = None) -> int:
         "--encoder",
         choices=["tfidf", "tfidf-300", "dense", "hybrid"],
         default="tfidf",
-        help="Text encoder backend: tfidf/tfidf-300 (fast lexical geometry baseline; see docs/GEOMETRY_CONSISTENCY_AUDIT.md), dense (ONNX MiniLM semantic geometry), or hybrid (ONNX MiniLM + DeBERTa NLI stance)",
+        help="Text encoder backend: tfidf/tfidf-300 (fast lexical geometry baseline; see docs/GEOMETRY_CONSISTENCY_AUDIT.md), dense (ONNX semantic geometry), or hybrid (ONNX dense + per-trace RMS-calibrated DeBERTa NLI stance)",
+    )
+    run_parser.add_argument(
+        "--backbone",
+        choices=list(list_backbone_presets()),
+        default="minilm",
+        help="Dense ONNX backbone preset for --encoder dense/hybrid: minilm (default fast & isotropic), bge-base (high-accuracy preset), e5-base, or gte-modernbert",
+    )
+    run_parser.add_argument(
+        "--precision",
+        choices=["int8", "fp32"],
+        default="int8",
+        help="ONNX dense graph precision: int8 (fast quantized default) or fp32 (strictly batch-invariant)",
     )
     run_parser.add_argument(
         "--proposition",
@@ -572,7 +602,19 @@ def main(argv: Optional[List[str]] = None) -> int:
         "--encoder",
         choices=["tfidf", "tfidf-300", "dense", "hybrid"],
         default="tfidf",
-        help="Text encoder backend: tfidf/tfidf-300 (fast lexical geometry baseline; see docs/GEOMETRY_CONSISTENCY_AUDIT.md), dense (ONNX MiniLM semantic geometry), or hybrid (ONNX MiniLM + DeBERTa NLI stance)",
+        help="Text encoder backend: tfidf/tfidf-300 (fast lexical geometry baseline; see docs/GEOMETRY_CONSISTENCY_AUDIT.md), dense (ONNX semantic geometry), or hybrid (ONNX dense + per-trace RMS-calibrated DeBERTa NLI stance)",
+    )
+    plot_parser.add_argument(
+        "--backbone",
+        choices=list(list_backbone_presets()),
+        default="minilm",
+        help="Dense ONNX backbone preset for --encoder dense/hybrid: minilm (default fast & isotropic), bge-base (high-accuracy preset), e5-base, or gte-modernbert",
+    )
+    plot_parser.add_argument(
+        "--precision",
+        choices=["int8", "fp32"],
+        default="int8",
+        help="ONNX dense graph precision: int8 (fast quantized default) or fp32 (strictly batch-invariant)",
     )
     plot_parser.add_argument(
         "--proposition",
@@ -590,6 +632,49 @@ def main(argv: Optional[List[str]] = None) -> int:
         choices=["auto", "primal", "dual"],
         default="auto",
         help="Koopman solver mode: auto, primal, or dual (default: auto)",
+    )
+
+    cal_parser = subparsers.add_parser(
+        "calibrate",
+        help="Run first-class multi-backbone consistency, applicability, and LOTO placebo calibration over a transcript directory",
+    )
+    cal_parser.add_argument("corpus_dir", help="Directory containing .json/.jsonl transcripts")
+    cal_parser.add_argument(
+        "--backbones",
+        nargs="+",
+        choices=list(list_backbone_presets()) + ["tfidf"],
+        default=["minilm"],
+        help="One or more backbones to evaluate (pass 2+ for cross-backbone dense agreement)",
+    )
+    cal_parser.add_argument(
+        "--precision",
+        choices=["int8", "fp32"],
+        default="int8",
+        help="ONNX dense graph precision (default: int8; use fp32 for strict batch invariance)",
+    )
+    cal_parser.add_argument(
+        "--no-hybrid",
+        action="store_true",
+        default=False,
+        help="Skip dense-vs-hybrid_auto NLI stance consistency pass",
+    )
+    cal_parser.add_argument(
+        "--no-placebos",
+        action="store_true",
+        default=False,
+        help="Skip LOTO causal echo/placebo & agenda provenance pass",
+    )
+    cal_parser.add_argument(
+        "--max-traces",
+        type=int,
+        default=None,
+        help="Optional cap on number of transcript files loaded",
+    )
+    cal_parser.add_argument(
+        "--output",
+        "-o",
+        default=None,
+        help="Optional path to write full JSON calibration report",
     )
 
     args = parser.parse_args(argv)
@@ -622,6 +707,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             encoder_mode=args.encoder,
             proposition=args.proposition,
             threshold_mode=args.threshold_mode,
+            backbone=args.backbone,
+            precision=args.precision,
         )
     elif args.command == "plot":
         temp_csv = args.csv or os.path.join("out", f"_tmp_{os.path.basename(args.transcript)}.csv")
@@ -680,6 +767,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             encoder_mode=args.encoder,
             proposition=args.proposition,
             threshold_mode=args.threshold_mode,
+            backbone=args.backbone,
+            precision=args.precision,
         )
         if args.csv is None and os.path.exists(temp_csv):
             try:
@@ -687,6 +776,41 @@ def main(argv: Optional[List[str]] = None) -> int:
             except OSError:
                 pass
         return ret
+    elif args.command == "calibrate":
+        report = run_directory_calibration(
+            corpus_dir=args.corpus_dir,
+            backbones=args.backbones,
+            include_hybrid=not args.no_hybrid,
+            precision=args.precision,
+            include_placebos=not args.no_placebos,
+            max_traces=args.max_traces,
+        )
+        inv = report["inventory"]
+        print(
+            f"KLens Calibration ({report['elapsed_s']}s) | "
+            f"attempted={inv['attempted']} loaded={inv['loaded']} excluded={inv['excluded']}"
+        )
+        for bb, rep in report["backbones"].items():
+            dh = rep.get("dense_vs_hybrid_auto")
+            dh_str = (
+                f"D-vs-H={dh['pass_count_13']}/13 (mean_rho={dh['mean_rho_13']}, T1={dh['tier1_pass_7']}/7)"
+                if dh
+                else "dense-only"
+            )
+            print(f"  [{bb}] {rep['elapsed_s']}s | {dh_str}")
+        for pair_k, ev in report["cross_backbone_dense"].items():
+            print(
+                f"  [cross:{pair_k}] {ev['pass_count_13']}/13 "
+                f"(mean_rho={ev['mean_rho_13']}, T1_dense={ev['tier1_dense_pass_4']}/4)"
+            )
+        if args.output:
+            out_dir = os.path.dirname(os.path.abspath(args.output))
+            if out_dir:
+                os.makedirs(out_dir, exist_ok=True)
+            with open(args.output, "w", encoding="utf-8") as fh:
+                json.dump(report, fh, indent=2)
+            print(f"Calibration report saved to: {os.path.abspath(args.output)}")
+        return 0
     else:
         parser.print_help()
         return 0

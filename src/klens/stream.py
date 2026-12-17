@@ -40,6 +40,7 @@ from klens.spectral import (
     validate_koopman_walk_forward,
 )
 from klens.semantic import synthesize_deliberation_topics
+from klens.state import ExogenousShock, InteractionState, SilencePolicy
 
 
 def load_calibration_traces_from_dir(
@@ -142,6 +143,7 @@ class LiveTranscriptStreamProcessor:
 
         self.latest_Z: Optional[np.ndarray] = None
         self.latest_raw_Z: Optional[np.ndarray] = None
+        self.latest_state: Optional[InteractionState] = None
         self.latest_stance_matrix: Optional[np.ndarray] = None
         self.latest_spoken_mask: Optional[np.ndarray] = None
         self.latest_appeared_mask: Optional[np.ndarray] = None
@@ -209,7 +211,33 @@ class LiveTranscriptStreamProcessor:
             dtype=bool,
         )
         Z_raw, feature_names = self.encoder.encode_grid(text_grid, rounds, speakers)
-        Z, appeared_mask = apply_silent_speaker_carry_forward(Z_raw, spoken_mask=spoken_mask)
+        raw_stance_enc = getattr(self.encoder, "latest_stance_matrix", None)
+        raw_conf_enc = getattr(self.encoder, "latest_stance_confidence", None)
+        interaction_state = InteractionState.from_raw(
+            Z_raw,
+            spoken_mask=spoken_mask,
+            rounds=rounds,
+            speakers=speakers,
+            feature_names=feature_names,
+            silence_policy=SilencePolicy.GATED,
+            stance_matrix=(
+                np.asarray(raw_stance_enc, dtype=float)
+                if raw_stance_enc is not None and np.asarray(raw_stance_enc).shape == (T, N)
+                else None
+            ),
+            stance_confidence=(
+                np.asarray(raw_conf_enc, dtype=float)
+                if raw_conf_enc is not None and np.asarray(raw_conf_enc).shape == (T, N)
+                else None
+            ),
+            encoder_metadata={
+                "encoder_class": type(self.encoder).__name__,
+                "backbone": getattr(self.encoder, "backbone_name", getattr(getattr(self.encoder, "dense_encoder", None), "backbone_name", None)),
+                "precision": getattr(self.encoder, "precision", getattr(getattr(self.encoder, "dense_encoder", None), "precision", None)),
+            },
+        )
+        Z = interaction_state.Z_cf
+        appeared_mask = interaction_state.present_mask
         d = len(feature_names)
 
         local_residuals, cluster_assignments, _ = compute_multi_cluster_residuals(
@@ -384,12 +412,8 @@ class LiveTranscriptStreamProcessor:
         self.latest_stance_matrix = stance_mat
 
         geometry_audit = analyze_geometric_relationships(
-            Z=Z,
-            speakers=speakers,
-            rounds=rounds,
+            state=interaction_state,
             records=records,
-            active_mask=appeared_mask,
-            spoken_mask=spoken_mask,
             seed=self.hierarchical_config.seed,
             threshold_mode=self.threshold_mode,
         )
@@ -459,6 +483,7 @@ class LiveTranscriptStreamProcessor:
 
         self.latest_Z = Z
         self.latest_raw_Z = Z_raw
+        self.latest_state = interaction_state
         self.latest_spoken_mask = spoken_mask
         self.latest_appeared_mask = appeared_mask
         self.latest_rounds = rounds
