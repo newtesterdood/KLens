@@ -19,6 +19,7 @@ class DenseBackboneSpec:
     prefix: str = ""
     int8_file: str = "onnx/model_quantized.onnx"
     fp32_file: str = "onnx/model.onnx"
+    multilingual: bool = False
     description: str = ""
 
 
@@ -31,7 +32,8 @@ BACKBONE_PRESETS: Dict[str, DenseBackboneSpec] = {
         pad_id=0,
         pad_token="[PAD]",
         prefix="",
-        description="Default fast CPU backbone (384d, mean pooling, most isotropic raw cone)",
+        multilingual=False,
+        description="Default fast CPU English backbone (384d, mean pooling, most isotropic raw cone)",
     ),
     "bge-base": DenseBackboneSpec(
         name="bge-base",
@@ -41,7 +43,8 @@ BACKBONE_PRESETS: Dict[str, DenseBackboneSpec] = {
         pad_id=0,
         pad_token="[PAD]",
         prefix="",
-        description="High-accuracy preset for negotiation & cross-backbone verification (768d, CLS pooling)",
+        multilingual=False,
+        description="High-accuracy English preset for negotiation & cross-backbone verification (768d, CLS pooling)",
     ),
     "e5-base": DenseBackboneSpec(
         name="e5-base",
@@ -51,7 +54,8 @@ BACKBONE_PRESETS: Dict[str, DenseBackboneSpec] = {
         pad_id=0,
         pad_token="[PAD]",
         prefix="passage: ",
-        description="Asymmetric passage backbone (768d, mean pooling, 'passage: ' prefix; narrow raw cone)",
+        multilingual=False,
+        description="Asymmetric English passage backbone (768d, mean pooling, 'passage: ' prefix; narrow raw cone)",
     ),
     "gte-modernbert": DenseBackboneSpec(
         name="gte-modernbert",
@@ -61,7 +65,44 @@ BACKBONE_PRESETS: Dict[str, DenseBackboneSpec] = {
         pad_id=50283,
         pad_token="[PAD]",
         prefix="",
-        description="Long-context ModernBERT backbone (768d, CLS pooling, pad_id=50283)",
+        multilingual=False,
+        description="Long-context English ModernBERT backbone (768d, CLS pooling, pad_id=50283)",
+    ),
+    "me5-base": DenseBackboneSpec(
+        name="me5-base",
+        repo_id="Xenova/multilingual-e5-base",
+        dim=768,
+        pooling="mean",
+        pad_id=1,
+        pad_token="<pad>",
+        prefix="passage: ",
+        int8_file="onnx/model_int8.onnx",
+        multilingual=True,
+        description="Multilingual XLM-R backbone (768d); top cross-lingual RDM Mantel invariance and near-zero CJK penalty",
+    ),
+    "pm-mpnet": DenseBackboneSpec(
+        name="pm-mpnet",
+        repo_id="Xenova/paraphrase-multilingual-mpnet-base-v2",
+        dim=768,
+        pooling="mean",
+        pad_id=1,
+        pad_token="<pad>",
+        prefix="",
+        int8_file="onnx/model_int8.onnx",
+        multilingual=True,
+        description="Multilingual paraphrase MPNet backbone (768d); top centered directional step alignment and K* recovery",
+    ),
+    "pm-minilm": DenseBackboneSpec(
+        name="pm-minilm",
+        repo_id="Xenova/paraphrase-multilingual-MiniLM-L12-v2",
+        dim=384,
+        pooling="mean",
+        pad_id=1,
+        pad_token="<pad>",
+        prefix="",
+        int8_file="onnx/model_int8.onnx",
+        multilingual=True,
+        description="Fast multilingual MiniLM-L12 backbone (384d, mean pooling)",
     ),
 }
 

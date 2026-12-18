@@ -129,7 +129,7 @@ def test_hybrid_per_trace_rms_damps_flat_stance_via_floor():
 
 def test_backbone_presets_pooling_prefix_fp32_and_reference_mean():
     presets = list_backbone_presets()
-    assert presets == ("minilm", "bge-base", "e5-base", "gte-modernbert")
+    assert presets == ("minilm", "bge-base", "e5-base", "gte-modernbert", "me5-base", "pm-mpnet", "pm-minilm")
     assert get_backbone_spec("bge_base").pooling == "cls"
     assert get_backbone_spec("e5-base").prefix == "passage: "
     assert get_backbone_spec("gte-modernbert").pad_id == 50283

@@ -146,6 +146,66 @@ def _extract_innovation_echoes(
     return {"mag_by_lag": mag_by_lag, "by_origin": by_origin, "innov_bank": innov_bank}
 
 
+Q7_POSITIVE_CONTROL_CALIBRATION: Dict[str, Any] = {
+    "mde_alpha_p05": 0.05,
+    "mde_alpha_p01": 0.05,
+    "calibrated_horizons": (15, 30, 60),
+    "drev_per_unit_alpha_slope": {"T=15": 0.0799, "T=30": 0.1957, "T=60": 0.1923},
+    "null_false_positive_rate_p05": 0.0,
+    "calibration_scope_caveat": (
+        "Semi-synthetic AR(1) walk on the empirical 48-dim philosophical manifold calibrates "
+        "KLens harness sensitivity, not human conversational uptake mechanisms."
+    ),
+    "short_trace_saturation_caveat": (
+        "At T <= 15 rounds, directed uptake above alpha = 0.40 saturates directionality "
+        "(slope 0.080 vs 0.196 at T = 30) because rapid convergence elevates reverse similarity."
+    ),
+}
+
+
+def classify_echo_two_axis(
+    cohesion: Dict[str, Any],
+    directionality: Dict[str, Any],
+    alpha_threshold: float = 0.05,
+    calibration_slope: float = 0.1957,
+) -> Dict[str, Any]:
+    """Classify lag-1 echo into two separate axes: temporal cohesion (fwd - cross_placebo)
+    and causal directionality (fwd - rev), returning a calibrated regime label and implied
+    95% upper bound on directed peer uptake weight alpha."""
+    c_diff = cohesion.get("diff")
+    c_p = cohesion.get("p_boot")
+    d_diff = directionality.get("diff")
+    d_p = directionality.get("p_boot")
+    d_ci = directionality.get("ci95")
+
+    cohesion_sig = (c_diff is not None) and (c_diff > 0.0) and (c_p is not None) and (c_p < alpha_threshold)
+    directionality_sig = (d_diff is not None) and (d_diff > 0.0) and (d_p is not None) and (d_p < alpha_threshold)
+
+    if directionality_sig:
+        regime = "directed_peer_uptake"
+    elif cohesion_sig:
+        regime = "local_topic_autocorrelation"
+    else:
+        regime = "no_lag1_structure"
+
+    implied_ub = None
+    if d_ci is not None and len(d_ci) == 2 and calibration_slope > 0.0:
+        implied_ub = round(max(0.0, float(d_ci[1])) / float(calibration_slope), 4)
+    elif d_diff is not None and calibration_slope > 0.0:
+        implied_ub = round(max(0.0, float(d_diff)) / float(calibration_slope), 4)
+
+    return {
+        "cohesion": cohesion,
+        "directionality": directionality,
+        "cohesion_significant": bool(cohesion_sig),
+        "directionality_significant": bool(directionality_sig),
+        "regime_label": regime,
+        "causal_language_licensed": bool(directionality_sig),
+        "implied_alpha_95_upper_bound": implied_ub,
+        "calibration_reference": Q7_POSITIVE_CONTROL_CALIBRATION,
+    }
+
+
 def evaluate_causal_echo_and_placebos(
     records: Sequence[CausalTraceRecord],
     min_residual_norm: float = 0.15,
@@ -155,7 +215,8 @@ def evaluate_causal_echo_and_placebos(
     apply_loto_centering: bool = True,
 ) -> Dict[str, Any]:
     """Evaluate magnitude-weighted orthogonal innovation echo against time-reversed and
-    cross-trace placebos with trace-cluster block bootstrap CIs and origin-round stratification."""
+    cross-trace placebos with trace-cluster block bootstrap CIs, two-axis cohesion vs
+    directionality classification, and origin-round stratification."""
     for rec in records:
         rec.state.assert_causal_safe()
 
@@ -232,15 +293,25 @@ def evaluate_causal_echo_and_placebos(
         f_all = [v for s in fl for v in s]
         r_all = [v for s in rl for v in s]
         c_all = [v for s in cl for v in s]
+        f_minus_r = _boot_diff(fl, rl)
+        f_minus_c = _boot_diff(fl, cl)
         lags_out[str(lag)] = {
             "n_utt": len(f_all),
             "n_traces": sum(1 for s in fl if s),
             "fwd_mean": round(float(np.mean(f_all)), 4) if f_all else None,
             "rev_mean": round(float(np.mean(r_all)), 4) if r_all else None,
             "cross_placebo_mean": round(float(np.mean(c_all)), 4) if c_all else None,
-            "fwd_minus_rev": _boot_diff(fl, rl),
-            "fwd_minus_cross_placebo": _boot_diff(fl, cl),
+            "fwd_minus_rev": f_minus_r,
+            "fwd_minus_cross_placebo": f_minus_c,
+            "cohesion": f_minus_c,
+            "directionality": f_minus_r,
         }
+
+    lag1 = lags_out.get("1", {})
+    two_axis = classify_echo_two_axis(
+        cohesion=lag1.get("cohesion", {}),
+        directionality=lag1.get("directionality", {}),
+    )
 
     origin_strat: Dict[str, Dict[str, float]] = {}
     for t_orig in (1, 2, 3, 4):
@@ -256,6 +327,7 @@ def evaluate_causal_echo_and_placebos(
         "n_traces": M,
         "centering": "loto_global" if (apply_loto_centering and M >= 2) else "raw",
         "same_topic_donor_frac": round(same_topic_donors / float(max(total_donors, 1)), 4),
+        "two_axis_summary": two_axis,
         "by_lag": lags_out,
         "origin_round_stratified": origin_strat,
     }

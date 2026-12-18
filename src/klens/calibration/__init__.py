@@ -1,5 +1,21 @@
 from __future__ import annotations
 
+from klens.calibration.congruence import (
+    CONGRUENCE_MIN_ALIGNMENT_RATE,
+    CONGRUENCE_MIN_MASK_JACCARD,
+    DEFAULT_MASK_NULL_SEEDS,
+    EditionSensitivityTier,
+    compute_mask_immune_trajectory_metrics,
+    compute_mask_jaccard,
+    compute_mask_null_excess,
+    compute_participation_telemetry,
+    evaluate_congruence_gate,
+    generate_mask_null_state,
+    perturb_drop_narrator_cues,
+    perturb_merge_adjacent_rounds,
+    perturb_shift_boundary_one_sentence,
+    perturb_split_long_turns,
+)
 from klens.calibration.descriptors import (
     ACTIVE_13_KEYS,
     DESCRIPTOR_BY_KEY,
@@ -11,8 +27,10 @@ from klens.calibration.descriptors import (
     get_descriptor_tiers,
 )
 from klens.calibration.placebos import (
+    Q7_POSITIVE_CONTROL_CALIBRATION,
     CausalTraceRecord,
     analyze_agenda_provenance,
+    classify_echo_two_axis,
     compute_loto_centered_states,
     compute_reference_mean,
     evaluate_causal_echo_and_placebos,
@@ -25,19 +43,35 @@ from klens.calibration.runner import (
 
 __all__ = [
     "ACTIVE_13_KEYS",
+    "CONGRUENCE_MIN_ALIGNMENT_RATE",
+    "CONGRUENCE_MIN_MASK_JACCARD",
     "CausalTraceRecord",
+    "DEFAULT_MASK_NULL_SEEDS",
     "DESCRIPTOR_BY_KEY",
     "DESCRIPTOR_REGISTRY",
     "DescriptorSpec",
+    "EditionSensitivityTier",
+    "Q7_POSITIVE_CONTROL_CALIBRATION",
     "TIER1_PURE_DENSE_KEYS",
     "TIER1_SHARED_STANCE_KEYS",
     "analyze_agenda_provenance",
+    "classify_echo_two_axis",
     "compute_loto_centered_states",
+    "compute_mask_immune_trajectory_metrics",
+    "compute_mask_jaccard",
+    "compute_mask_null_excess",
+    "compute_participation_telemetry",
     "compute_reference_mean",
     "evaluate_causal_echo_and_placebos",
+    "evaluate_congruence_gate",
     "evaluate_descriptor_pair",
+    "generate_mask_null_state",
     "get_descriptor_tiers",
     "load_transcript_turns",
+    "perturb_drop_narrator_cues",
+    "perturb_merge_adjacent_rounds",
+    "perturb_shift_boundary_one_sentence",
+    "perturb_split_long_turns",
     "run_directory_calibration",
     "turns_to_grid",
 ]
