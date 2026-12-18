@@ -12,6 +12,7 @@ from klens.models import TranscriptTurn
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_FULL_CORPUS_DIR = str(REPO_ROOT / "research" / "replication_data" / "full_corpus")
 DEFAULT_SILENCE_OUT_DIR = str(REPO_ROOT / "research" / "replication_data" / "silence_ablation")
+DEFAULT_PHILOSOPHICAL_DIR = str(REPO_ROOT / "research" / "replication_data" / "philosophical_discourse")
 
 BACKBONE_KEY_TO_PRESET: Dict[str, str] = {
     "minilm": "minilm",
