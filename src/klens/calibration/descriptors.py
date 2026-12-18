@@ -64,7 +64,7 @@ DESCRIPTOR_REGISTRY: Tuple[DescriptorSpec, ...] = (
         tier="tier1_hybrid_core",
         pure_dense_invariant=False,
         shared_stance_invariant=True,
-        notes="Signed convergence/divergence velocity; Tier-1 invariant with shared stance channel.",
+        notes="Signed convergence/divergence velocity; within-backbone Tier-1 invariant across [0.15, 0.266] per-trace RMS.",
     ),
     DescriptorSpec(
         key="spiral_score",
@@ -73,7 +73,7 @@ DESCRIPTOR_REGISTRY: Tuple[DescriptorSpec, ...] = (
         tier="tier1_hybrid_core",
         pure_dense_invariant=False,
         shared_stance_invariant=True,
-        notes="Signed orbiter * radial velocity; Tier-1 invariant with shared stance channel.",
+        notes="Signed orbiter * radial velocity; within-backbone Tier-1 invariant across [0.15, 0.266] per-trace RMS.",
     ),
     DescriptorSpec(
         key="shadow_score",
@@ -82,7 +82,7 @@ DESCRIPTOR_REGISTRY: Tuple[DescriptorSpec, ...] = (
         tier="tier1_hybrid_core",
         pure_dense_invariant=False,
         shared_stance_invariant=True,
-        notes="Overton shadow parallel tracking; Tier-1 invariant with shared stance channel.",
+        notes="Overton shadow parallel tracking; within-backbone Tier-1 invariant across [0.15, 0.266] per-trace RMS.",
     ),
     DescriptorSpec(
         key="pendulum_score",

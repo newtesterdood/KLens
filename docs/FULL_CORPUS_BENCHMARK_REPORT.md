@@ -17,10 +17,10 @@ Scaling from the 25-trace sparse-participation pilot and 293-trace Suite A subse
 2. **Scale Reversal #1 — Static corpus `w_st` breaks proposition-rewording invariance (`hybrid_propA_vs_propB`) on `seantw_human` (`N=4`) and `mallm_llm` (`N=3`), pulling pooled PASS from `7/13` down to `3–4/13`:**
    - On `institutional_human` (`10–11/13`, MiniLM T1 `7/7`, `+0.884`) and `negotiation` (`7–9/13`, T1 `7/7`, `+0.842–+0.886`), proposition invariance still holds strongly.
    - On `seantw_human` (673 traces, 69% of corpus), Tier-1 drops to **`3/7`** (`3–4/13` overall, `+0.589–+0.603`) because (a) corpus-level `w_st` calibrated to `hybrid_auto` (`std=0.262`) under-normalizes explicit `propA`/`propB` stance variance (`std=0.453`, inflating actual leverage to `~0.41`), (b) DeBERTa NLI negation is asymmetric (`corr(propA, propB) = -0.414`, not `-1.0`), and (c) `N=4` (and `N=3` on `mallm_llm`) sharply quantizes Spearman $\rho$.
-   - **Resolved post-benchmark:** Switching to per-trace adaptive RMS scaling (`target_stance_ratio=0.266`, `stance_std_floor=0.05`, `max_stance_scale=2.5`) rescues pooled `hybrid_propA_vs_propB` back to **Tier-1 `7/7` PASS** (`8/13 +0.761` on MiniLM, `9/13 +0.756` on BGE; see Section 8).
+   - **Resolved post-benchmark:** Switching to per-trace adaptive RMS scaling (`target_stance_ratio=0.266`, `stance_std_floor=0.05`, `max_stance_scale=2.5`) rescues pooled `hybrid_propA_vs_propB` back to **Tier-1 `7/7` PASS** on the canonical shipped code (`8/13 +0.749` on MiniLM, `8/13 +0.743` on BGE; pre-hardening geometry ablation was `8/13 +0.761` / `9/13 +0.756` before centered-delta `bridge_score` expanded BGE applicability 4.4×; see Section 8).
 3. **Scale Reversal #2 — Pure dense cross-backbone agreement (`minilm vs bge_base`) drops to `4/13` (`4/7` Tier-1, `+0.540` raw / `+0.583` LOTO) pooled across 975 traces:**
    - `procedural_score (+0.965)`, `effective_rank (+0.736)`, `orbiter_score (+0.707)`, and `anchor_score (+0.677)` pass raw; `shadow_score (+0.666)`, `spiral_score (+0.641)`, and `radial_velocity (+0.635)` miss the 80% $\rho \ge 0.5$ threshold on pure dense embeddings (dragged by `N=3` `mallm_llm` at `+0.46–+0.48`).
-   - Sharing the matched-leverage NLI stance column (`hybrid_propA_matched_lev`) restores **Tier-1 to `7/7` PASS (`+0.781`)** while keeping **Tier-2/3 at `0/6` (`+0.450`)**.
+   - Sharing the static-weight `hybrid_propA_matched_lev` stance column lifted cross-backbone Tier-1 to `7/7 (+0.781)` while keeping Tier-2/3 at `0/6 (+0.450)` — **however**, our post-hardening sensitivity sweep (Section 8.2) proved that `7/7` cross-backbone jump came from the `~0.41–0.45` static-weight overshoot on `seantw_human`. At calibrated per-trace RMS `r = 0.266`, cross-backbone `minilm vs bge_base` holds **`4/7` Tier-1 (`+0.736`)** (`6/7` on `negotiation`), reaching `7/7 (+0.783)` only at `r = 0.45` where `pA vs pB` collapses to `2–3/13`.
    - LOTO global cone-centering beats both raw and per-trace centering on cross-backbone agreement (`+0.583` vs `+0.540` / `+0.540`) and rescues raw-cone `bridge_score` applicability (`e5_base`: `0.8% -> 22.9%`; `minilm vs bge_base` bridge $\rho$: `+0.128 -> +0.454`).
 4. **Scale Reversal #3 — At matched leverage across all 975 traces, `bge_base` no longer outperforms `minilm` overall:**
    - `bge_base` retains its edge on `negotiation` (`+0.844` vs `+0.828` on `D vs H_auto`; `+0.777` vs `+0.747` on `pA vs pB`), but `minilm` edges `bge_base` on `institutional_human`, `seantw_human`, and pooled (`+0.818` vs `+0.810` and `+0.613` vs `+0.607`), while running **5.28× faster** (`125.3s` vs `661.8s`), using **4.8× less memory/storage** (`23 MB` vs `110 MB`), and collapsing factions nearly **2× less often** (`25.2%` vs `39.9%`).
@@ -594,7 +594,7 @@ Every trace across all 5 library sources was attempted (**984 attempted**). Exac
 ## 6. Honest Negatives: Everything That Failed, Weakened, or Reversed at Full Scale
 
 1. **Static-weight proposition-rewording invariance (`hybrid_propA_vs_propB`) fails at full scale (`3–4/13` pooled vs. `7/13` on 25 traces)** — rescued by per-trace adaptive RMS scaling (Section 8).
-2. **Pure dense cross-backbone agreement (`minilm vs bge_base`) misses the 7/7 Tier-1 bar at full scale (`4/13` pooled; `4/7` Tier-1 raw & LOTO).** Only 4 descriptors (`procedural_score`, `effective_rank`, `orbiter_score`, `anchor_score`) form the pure-dense cross-backbone core; full `7/7` Tier-1 requires a shared matched-leverage stance channel.
+2. **Cross-backbone agreement (`minilm vs bge_base`) holds `4/7` Tier-1 at calibrated leverage (`r = 0.0` AND `r = 0.266`), revealing a fundamental leverage tradeoff:** Only 4 descriptors (`procedural_score`, `effective_rank`, `orbiter_score`, `anchor_score`) form the cross-backbone Tier-1 core on pooled 975 traces (`4/13`, `+0.561` dense / `+0.572` at `r = 0.266`). Pushing `target_stance_ratio` to `0.45` forces cross-backbone to `7/7 (+0.783)` ONLY by letting the shared 1-D stance column overpower dense embeddings, which simultaneously collapses within-backbone `pA vs pB` to `2–3/13`.
 3. **Calibrated `bge_base` does NOT beat `minilm` overall at full corpus scale** (`minilm` slightly edges `bge_base` pooled while running `5.28×` faster and collapsing factions nearly `2×` less often).
 4. **Clean room-field weighting `trueAB_070` delivers zero net benefit over `gated` at full scale** (pooled `Δ rho = -0.001` to `-0.003`; retired in favor of `SilencePolicy.GATED`).
 5. **Pre-hardening `bridge_score` was starved on 85%–99% of raw traces AND suffered a singleton-pole leakage bug (`584/975` leaks on MiniLM)** — fixed in `src/klens/geometry.py` via centered-delta simplex projection + `cosine_silhouette >= 0.15` (Section 8).
@@ -608,47 +608,68 @@ Every trace across all 5 library sources was attempted (**984 attempted**). Exac
 
 | Stage / Component | Scope | Wall Time | Throughput | Artifact Size |
 | :--- | :--- | :---: | :---: | :---: |
-| **Stage 1: Corpus Inventory & Dedup** | 984 attempted → 975 loaded | `0.3s` | — | cached |
-| **Stage 2a: Dense `minilm`** | 19,334 uniq texts (`384d`) | **`125.2s`** (2.1m) | 154.4 texts/s | cached |
-| **Stage 2a: Dense `bge_base`** | 19,334 uniq texts (`768d`) | **`661.8s`** (11.0m) | 29.2 texts/s | cached |
+| **Stage 1: Corpus Inventory & Dedup** | 984 attempted → 975 loaded | `0.3s` | — | 16.5 MB |
+| **Stage 2a: Dense `minilm`** | 19,334 uniq texts (`384d`) | **`125.2s`** (2.1m) | 154.4 texts/s | 35.5 MB |
+| **Stage 2a: Dense `bge_base`** | 19,334 uniq texts (`768d`) | **`661.8s`** (11.0m) | 29.2 texts/s | 70.9 MB |
 | **Stage 2a: Dense `e5_base`** | 19,334 uniq texts (`768d`) | **`689.8s`** (11.5m) | 28.0 texts/s | cached |
 | **Stage 2a: Dense `gte_modernbert`** | 19,334 uniq texts (`768d`) | **`1057.6s`** (17.6m) | 18.3 texts/s | cached |
-| **Stage 2b: Shared DeBERTa NLI Pass** | 77,992 uniq pairs | **`3059.6s`** (51.0m) | 26.0 pairs/s | cached |
+| **Stage 2b: Shared DeBERTa NLI Pass** | 77,992 uniq pairs | **`3059.6s`** (51.0m) | 26.0 pairs/s | 0.8 MB |
 | **Stage 3: Suite B Geometry & Agreement** | 39,000 geometry runs | **`676.6s`** (11.3m) | 57.6 runs/s | ~40 MB |
 | **Stage 4: Suite A Echo, Placebos, OLS** | 974 traces × 4 BBs × 3 centerings | **`113.4s`** (1.9m) | 103.0 tr-arms/s | 1.4 MB |
 | **GRAND TOTAL (Cold 4-Backbone Run)** | **All 4 BBs + Full NLI + A & B** | **`6384.4s`** (**106.4 min**) | — | **\$0 API cost** |
 
 ---
 
-## 8. Post-Hardening Verification Addendum (Per-Trace RMS, Centered-Delta `bridge_score`, & FP32 Batch Invariance)
+## 8. Post-Hardening Canonical Verification & `target_stance_ratio` Sensitivity Sweep
 
-Following this benchmark, the KLens codebase was hardened across `src/klens/state.py`, `src/klens/encoders.py`, `src/klens/geometry.py`, and `src/klens/calibration/`. Re-verifying the shipped code on all **975 traces** (`python3 -m scripts.benchmarks.verify_per_trace_rms --mode both`) confirmed:
+Following the pre-hardening benchmark (Sections 1–7), KLens was hardened in commit `04c8f52` across `src/klens/state.py`, `src/klens/encoders.py`, `src/klens/geometry.py`, and `src/klens/calibration/`. **The shipped-code numbers in Section 8.2 are canonical for KLens**; Section 8.1 preserves the pre-hardening geometry ablation (`per_trace_rms_ablation.json`) for exact provenance.
 
-### 8.1 Per-Trace Adaptive RMS Scaling (`target_stance_ratio = 0.266`, `stance_std_floor = 0.05`, `max_stance_scale = 2.5`)
+### 8.1 Pre-Hardening Geometry Ablation (`per_trace_rms_ablation.json` — Prior to Centered-Delta `bridge_score` & `t_prev_sp`)
 
-| Backbone | Cohort (`M`) | Static Corpus `w_st` `pA vs pB` | Per-Trace RMS `0.266` `pA vs pB` (Tier-1) | Per-Trace RMS `0.200` `pA vs pB` (Tier-1) | Achieved `r_pA` (`0.266`) |
+> **Record reconciliation:** This table ran on pre-`04c8f52` `geometry.py`, where BGE's `bridge_score` passed (`+0.792`) over only `~61` non-collapsed raw traces (`7.1%`), yielding `9/13 (+0.756)` on BGE and `8/13 (+0.761)` on MiniLM. On shipped `04c8f52`, centered-delta `bridge_score` expanded BGE applicability **4.4×** (`69 -> 303` traces) and MiniLM **2.3×** (`144 -> 337`), pulling `bridge_score` `pA vs pB` below the 80% bar on that wider pool (`9/13 -> 8/13` on BGE) and shifting the 13-descriptor mean to the canonical shipped **`8/13 (+0.749)`** MiniLM / **`8/13 (+0.743)`** BGE (both `T1 7/7`).
+
+| Backbone | Cohort (`M`) | Static Corpus `w_st` `pA vs pB` | Pre-Ship Per-Trace RMS `0.266` `pA vs pB` (Tier-1) | Pre-Ship Per-Trace RMS `0.200` `pA vs pB` (Tier-1) | Achieved `r_pA` (`0.266`) |
 | :--- | :--- | :---: | :---: | :---: | :---: |
-| `minilm` | `institutional_human` (16) | 10/13 (+0.765) | **9/13** (+0.740, T1 **7/7** +0.842) | 11/13 (+0.822, T1 7/7) | `0.263` |
-|  | `negotiation` (79) | 8/13 (+0.747) | **11/13** (+0.864, T1 **7/7** +0.934) | 12/13 (+0.916, T1 7/7) | `0.085` |
-|  | `seantw_human` (673) | 4/13 (+0.603) | **9/13** (+0.753, T1 **7/7** +0.876) | 9/13 (+0.835, T1 7/7) | `0.262` |
-|  | `mallm_llm` (200) | 5/13 (+0.584) | **11/13** (+0.771, T1 **7/7** +0.833) | 12/13 (+0.853, T1 7/7) | `0.265` |
-|  | `pooled_all_975` (975) | 3/13 (+0.613) | **8/13** (+0.760, T1 **7/7** +0.871) | 10/13 (+0.841, T1 7/7) | `0.248` |
-| `bge_base` | `institutional_human` (16) | 11/13 (+0.753) | **9/13** (+0.745, T1 **7/7** +0.810) | 12/13 (+0.831, T1 7/7) | `0.266` |
-|  | `negotiation` (79) | 8/13 (+0.777) | **10/13** (+0.869, T1 **7/7** +0.944) | 12/13 (+0.922, T1 7/7) | `0.087` |
-|  | `seantw_human` (673) | 3/13 (+0.599) | **8/13** (+0.751, T1 **7/7** +0.868) | 10/13 (+0.838, T1 7/7) | `0.262` |
-|  | `mallm_llm` (200) | 5/13 (+0.560) | **10/13** (+0.746, T1 **7/7** +0.814) | 12/13 (+0.829, T1 7/7) | `0.265` |
-|  | `pooled_all_975` (975) | 3/13 (+0.607) | **9/13** (+0.756, T1 **7/7** +0.861) | 10/13 (+0.841, T1 7/7) | `0.249` |
+| `minilm` | `institutional_human` (16) | 10/13 (+0.765) | 9/13 (+0.740, T1 7/7 +0.842) | 11/13 (+0.822, T1 7/7) | `0.263` |
+|  | `negotiation` (79) | 8/13 (+0.747) | 11/13 (+0.864, T1 7/7 +0.934) | 12/13 (+0.916, T1 7/7) | `0.085` |
+|  | `seantw_human` (673) | 4/13 (+0.603) | 9/13 (+0.753, T1 7/7 +0.876) | 9/13 (+0.835, T1 7/7) | `0.262` |
+|  | `mallm_llm` (200) | 5/13 (+0.584) | 11/13 (+0.771, T1 7/7 +0.833) | 12/13 (+0.853, T1 7/7) | `0.265` |
+|  | `pooled_all_975` (975) | 3/13 (+0.613) | 8/13 (+0.760, T1 7/7 +0.871) | 10/13 (+0.841, T1 7/7) | `0.248` |
+| `bge_base` | `institutional_human` (16) | 11/13 (+0.753) | 9/13 (+0.745, T1 7/7 +0.810) | 12/13 (+0.831, T1 7/7) | `0.266` |
+|  | `negotiation` (79) | 8/13 (+0.777) | 10/13 (+0.869, T1 7/7 +0.944) | 12/13 (+0.922, T1 7/7) | `0.087` |
+|  | `seantw_human` (673) | 3/13 (+0.599) | 8/13 (+0.751, T1 7/7 +0.868) | 10/13 (+0.838, T1 7/7) | `0.262` |
+|  | `mallm_llm` (200) | 5/13 (+0.560) | 10/13 (+0.746, T1 7/7 +0.814) | 12/13 (+0.829, T1 7/7) | `0.265` |
+|  | `pooled_all_975` (975) | 3/13 (+0.607) | 9/13 (+0.756, T1 7/7 +0.861) | 10/13 (+0.841, T1 7/7) | `0.249` |
 
-### 8.2 Shipped Code Verification on All 975 Traces (`InteractionState` + Centered-Delta `bridge_score` + Per-Trace RMS)
+### 8.2 Canonical Shipped (`04c8f52`) Verification & `target_stance_ratio` Sensitivity Sweep (All 975 Traces)
 
-| Verification Check | Pre-Hardening Baseline | Shipped Code Result |
+Sweeping `target_stance_ratio` across `{0.000, 0.150, 0.200, 0.266, 0.350, 0.450}` on the **shipped `InteractionState` + centered-delta `bridge_score` + `klens.calibration.evaluate_descriptor_pair` code path** (`python3 -m scripts.benchmarks.verify_per_trace_rms --mode sweep`, `425.8s`, `0/975` bridge leaks on both backbones) establishes both the plateau stability around `0.266` (carried from MiniLM's pre-existing `stance_weight=0.75` on the 25-trace pilot, never tuned on 975 traces) and the exact stance-signal vs. invariance Pareto curve:
+
+| `target_stance_ratio` | `minilm` `D vs H` (T1) | `minilm` `pA vs pB` (T1) | `bge` `D vs H` (T1) | `bge` `pA vs pB` (T1) | Cross-BB `minilm vs bge` `pA` (T1) | Stance Var% | `PC1 |corr|` (`Δ` vs dense) | `Spk |ρ|` (`Δ`) |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `0.000` *(pure dense)* | — | — | — | — | 4/13 (+0.561, T1 4/7 +0.718) | `0.0%` | `0.3063` (`+0.000`) | `0.5599` (`+0.000`) |
+| `0.150` | 13/13 (+0.925, T1 7/7) | 13/13 (+0.896, T1 7/7) | 13/13 (+0.927, T1 7/7) | 13/13 (+0.901, T1 7/7) | 4/13 (+0.562, T1 4/7 +0.722) | `2.0%` | `0.3408` (`+0.0345`) | `0.5818` (`+0.0219`) |
+| `0.200` | 12/13 (+0.876, T1 7/7) | 9/13 (+0.833, T1 7/7) | 12/13 (+0.875, T1 7/7) | 9/13 (+0.830, T1 7/7) | 4/13 (+0.566, T1 4/7 +0.723) | `3.6%` | `0.3711` (`+0.0648`) | `0.5950` (`+0.0351`) |
+| **`0.266`** | **10/13 (+0.810, T1 7/7)** | **8/13 (+0.749, T1 7/7)** | **10/13 (+0.799, T1 7/7)** | **8/13 (+0.743, T1 7/7)** | 4/13 (+0.572, T1 4/7 +0.736) | `6.1%` | `0.4345` (`+0.1282`) | `0.6310` (`+0.0711`) |
+| `0.350` | 6/13 (+0.727, T1 5/7) | 7/13 (+0.644, T1 7/7) | 6/13 (+0.717, T1 5/7) | 6/13 (+0.646, T1 6/7) | 6/13 (+0.599, T1 6/7 +0.751) | `10.0%` | `0.5473` (`+0.2410`) | `0.6987` (`+0.1388`) |
+| `0.450` | 6/13 (+0.646, T1 5/7) | 3/13 (+0.552, T1 3/7) | 4/13 (+0.633, T1 4/7) | 2/13 (+0.553, T1 2/7) | 7/13 (+0.632, T1 7/7 +0.783) | `15.4%` | `0.6723` (`+0.3660`) | `0.7743` (`+0.2144`) |
+
+**Three findings settled by the shipped sensitivity sweep:**
+1. **Broad plateau `[0.150, 0.266]`, sharp cliff at `0.350`:** Across `[0.150, 0.266]`, BOTH `D vs H_auto` and `pA vs pB` hold `7/7` Tier-1 simultaneously on both `minilm` and `bge_base`. At `0.350`, `D vs H_auto` immediately drops to `5/7` Tier-1 (`6/13`) on both backbones and `seantw_human` `pA vs pB` breaks to `4/7`; at `0.450`, `pA vs pB` collapses to `2–3/13` (reproducing the pre-RMS static-weight overshoot failure). **`0.266` sits at the upper knee of the safe plateau**, delivering `+0.128` pooled PC1 stance alignment (`+0.307` on `institutional_human`: `0.265 -> 0.572`) while preserving `7/7` pooled Tier-1 invariance. (`0.200` is a clean conservative alternative with `9/13` `pA vs pB` and `7/7` Tier-1 on every individual cohort including `institutional_human`, at half the institutional PC1 lift: `+0.112`.)
+2. **No simultaneous `7/7` within-backbone AND `7/7` cross-backbone operating point exists:** At calibrated `r = 0.266`, cross-backbone `minilm vs bge_base` (`hybrid_propA`) holds **`4/7` Tier-1 (`+0.736`)** pooled (`6/7` on `negotiation`), matching the `4` pure-dense core descriptors (`procedural_score`, `effective_rank`, `anchor_score`, `orbiter_score`). Cross-backbone only hits `7/7 (+0.783)` at `r = 0.450` overshoot — confirming that the earlier static-weight `7/7 (+0.781)` cross-backbone jump came from overscaled stance dominance (`~0.41–0.45`) on `seantw_human`, not calibrated leverage.
+3. **Evaluator note (`top-1` strictness on `N > 8`):** `klens.calibration.evaluate_descriptor_pair` checks strict `top-1` (`argmax`) speaker agreement for all `N` (stricter than legacy `stage3_suite_b`'s `top-2` rule for `N > 8`), which affects only `institutional_human` (`N=10..25`, `16/975` traces) while matching `stage3_suite_b` to within `±0.005` on pooled `975` traces.
+
+### 8.3 Pre-Hardening vs. Canonical Shipped (`04c8f52`) Summary Checklist
+
+| Verification Check | Pre-Hardening Baseline | Canonical Shipped (`04c8f52`) |
 | :--- | :---: | :---: |
 | `bridge_score` singleton-pole leaks when `bridge_applicable == False` (`minilm` / `bge_base`) | `584/975` / `509/975` | **`0/975` / `0/975`** |
 | `bridge_score` applicability rate on raw dense embeddings (`minilm` / `bge_base`) | `144/975` (14.8%) / `69/975` (7.1%) | **`337/975` (34.6%) / `303/975` (31.1%)** |
-| `minilm` `dense_vs_hybrid_auto` (975 traces, shipped) | `10/13 (+0.818, T1 7/7)` | **`10/13 (+0.810, T1 7/7)`** (`bridge`: PASS `+0.782`) |
-| `minilm` `hybrid_propA_vs_propB` (975 traces, shipped) | `3/13 (+0.613, T1 3/7)` | **`8/13 (+0.749, T1 7/7)`** |
-| `bge_base` `dense_vs_hybrid_auto` (975 traces, shipped) | `10/13 (+0.810, T1 7/7)` | **`10/13 (+0.799, T1 7/7)`** (`bridge`: PASS `+0.794`) |
-| `bge_base` `hybrid_propA_vs_propB` (975 traces, shipped) | `3/13 (+0.607, T1 3/7)` | **`8/13 (+0.743, T1 7/7)`** |
+| `minilm` `dense_vs_hybrid_auto` (975 traces, `r = 0.266`) | `10/13 (+0.818, T1 7/7)` | **`10/13 (+0.810, T1 7/7)`** (`bridge`: PASS `+0.782`) |
+| `minilm` `hybrid_propA_vs_propB` (975 traces, `r = 0.266`) | `3/13 (+0.613, T1 3/7)` | **`8/13 (+0.749, T1 7/7)`** |
+| `bge_base` `dense_vs_hybrid_auto` (975 traces, `r = 0.266`) | `10/13 (+0.810, T1 7/7)` | **`10/13 (+0.799, T1 7/7)`** (`bridge`: PASS `+0.794`) |
+| `bge_base` `hybrid_propA_vs_propB` (975 traces, `r = 0.266`) | `3/13 (+0.607, T1 3/7)` | **`8/13 (+0.743, T1 7/7)`** |
+| Cross-backbone `minilm vs bge_base` (`dense` / `hybrid_propA` at `r = 0.266`) | `4/13 (+0.540, T1 4/7)` / `7/13*` *(overshoot)* | **`4/13 (+0.561, T1 4/7)` / `4/13 (+0.572, T1 4/7)`** |
 | Cross-backbone `minilm vs bge_base` raw dense `bridge_score` | `+0.128` (`n=25`) | **`+0.403`** (`n=212`, strict) |
 | ONNX `OnnxDenseTextEncoder(backbone='minilm', precision='fp32')` batch invariance | `int8` padding jitter `~1e-3` | **`max_diff = 0.00e+00`, `cos = 1.00000000`** |
 
