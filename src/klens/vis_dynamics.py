@@ -69,6 +69,10 @@ _STOPWORDS = frozenset(
         "minutes", "seconds", "second", "respond", "rebuttal", "statement", "remarks",
         "expert", "specialist", "physicist", "governor", "senator", "president", "mr", "ms",
         "aiming", "proposing", "proposed", "proposal", "proposals", "suggesting", "appreciate",
+        "thou", "thee", "thy", "thine", "hath", "doth", "hast", "art", "unto", "thereof",
+        "wherein", "whereas", "thus", "hence", "nay", "yea", "truly", "indeed", "answered",
+        "replied", "saying", "spoke", "objection", "reply", "article", "contrary", "seem",
+        "master", "rabbi", "rav", "rabban", "sage", "said", "says", "man", "men", "person",
     }
 )
 
@@ -466,6 +470,7 @@ def _classify_and_forecast_prefix(
     calibration_traces: Optional[Sequence[np.ndarray]],
     terrain: Dict[str, object],
     seed: int = 42,
+    is_final: bool = True,
 ) -> Dict[str, object]:
     T_p = Z_prefix.shape[0]
     d0 = max(float(spreads_prefix[0]), 1e-6)
@@ -541,6 +546,7 @@ def _classify_and_forecast_prefix(
                 calibration_traces=calibration_traces,
                 active_mask=active_prefix,
                 seed=seed,
+                dictionary_sweep=(10, 25, 50, 100, 150, 200) if is_final else (100,),
             )
             q_plot = float(cert.get("q_primary_plot", 1.35))
             q_med = float(cert.get("q_median", 1.0))
@@ -970,6 +976,7 @@ def extract_dynamics_manifold_data(
             calibration_traces=resolved_cal,
             terrain=terrain,
             seed=seed,
+            is_final=(t == T - 1),
         )
 
         act_indices = [i for i in range(N) if active_mask[t, i]]
@@ -2643,6 +2650,8 @@ function rebuildSceneForRound(tFloat) {{
   centroidAura.material.color.copy(regColor);
 
   const pathPts = sampleCentroidPoints(clamped);
+  const longHorizonStride = T > 20 ? Math.max(2, Math.round(T / 14)) : 1;
+  const tubeRadius = T > 24 ? 0.052 : 0.075;
   if (pathPts.length >= 2) {{
     for (let s = 0; s < pathPts.length - 1; s++) {{
       const pA = pathPts[s];
@@ -2651,7 +2660,7 @@ function rebuildSceneForRound(tFloat) {{
       const segRound = Math.min(T - 1, s + 1);
       const segCol = rateToColor(ROUNDS[segRound].rate);
       const segCurve = new THREE.LineCurve3(pA, pB);
-      const tubeGeo = new THREE.TubeGeometry(segCurve, 6, 0.075, 10, false);
+      const tubeGeo = new THREE.TubeGeometry(segCurve, 6, tubeRadius, 10, false);
       const tubeMat = new THREE.MeshStandardMaterial({{
         color: segCol,
         emissive: segCol,
@@ -2663,9 +2672,9 @@ function rebuildSceneForRound(tFloat) {{
 
       const dir = new THREE.Vector3().subVectors(pB, pA);
       const len = dir.length();
-      if (len > 0.28) {{
+      if (len > 0.28 && (s % longHorizonStride === 0 || s === pathPts.length - 2)) {{
         const cone = new THREE.Mesh(
-          new THREE.ConeGeometry(0.13, 0.28, 12),
+          new THREE.ConeGeometry(T > 24 ? 0.10 : 0.13, T > 24 ? 0.22 : 0.28, 12),
           new THREE.MeshStandardMaterial({{
             color: segCol,
             emissive: segCol,
@@ -2684,16 +2693,18 @@ function rebuildSceneForRound(tFloat) {{
     const rt = ROUNDS[t];
     const cl = liftPoint(rt.centroid_3d, rt.centroid_surface_y);
     const cp = new THREE.Vector3(cl[0], cl[1], cl[2]);
-    const bead = new THREE.Mesh(
-      new THREE.SphereGeometry(t === 0 ? 0.13 : 0.095, 14, 14),
-      new THREE.MeshStandardMaterial({{
-        color: t === 0 ? 0x38bdf8 : 0xf8fafc,
-        emissive: t === 0 ? 0x0284c7 : 0x64748b,
-        emissiveIntensity: 0.5,
-      }})
-    );
-    bead.position.copy(cp);
-    ribbonGroup.add(bead);
+    if (t === 0 || t === idx0 || rt.is_pivot || t % longHorizonStride === 0) {{
+      const bead = new THREE.Mesh(
+        new THREE.SphereGeometry(t === 0 ? 0.13 : T > 24 ? 0.07 : 0.095, 14, 14),
+        new THREE.MeshStandardMaterial({{
+          color: t === 0 ? 0x38bdf8 : 0xf8fafc,
+          emissive: t === 0 ? 0x0284c7 : 0x64748b,
+          emissiveIntensity: 0.5,
+        }})
+      );
+      bead.position.copy(cp);
+      ribbonGroup.add(bead);
+    }}
 
     if (rt.is_pivot) {{
       const torus = new THREE.Mesh(
@@ -2963,7 +2974,8 @@ function renderRateChart(activeIdx) {{
   const maxAbs = Math.max(0.06, ...vals.map(v => Math.abs(v))) * 1.18;
   const yZero = pad.t + ph * 0.5;
   const yScale = (ph * 0.45) / maxAbs;
-  const barW = Math.max(8, Math.min(28, (pw / Math.max(T, 1)) * 0.56));
+  const barW = Math.max(2.2, Math.min(28, (pw / Math.max(T, 1)) * 0.62));
+  const tickStep = Math.max(1, Math.ceil(T / 9));
 
   let bars = "";
   ROUNDS.forEach((r, idx) => {{
@@ -2973,11 +2985,12 @@ function renderRateChart(activeIdx) {{
     const by = v >= 0 ? yZero - bh : yZero;
     const col = idx === 0 ? "#475569" : v >= 0.008 ? "#10b981" : v <= -0.008 ? "#f43f5e" : "#f59e0b";
     const op = idx <= activeIdx ? 0.92 : 0.24;
-    bars += `<rect x="${{(cx - barW * 0.5).toFixed(1)}}" y="${{by.toFixed(1)}}" width="${{barW.toFixed(1)}}" height="${{Math.max(2, bh).toFixed(1)}}" rx="2.5" fill="${{col}}" opacity="${{op}}"/>`;
+    bars += `<rect x="${{(cx - barW * 0.5).toFixed(1)}}" y="${{by.toFixed(1)}}" width="${{barW.toFixed(1)}}" height="${{Math.max(2, bh).toFixed(1)}}" rx="${{barW > 5 ? 2.5 : 1}}" fill="${{col}}" opacity="${{op}}"/>`;
     if (idx === activeIdx) {{
       bars += `<line x1="${{cx.toFixed(1)}}" y1="${{pad.t}}" x2="${{cx.toFixed(1)}}" y2="${{H - pad.b}}" stroke="#38bdf8" stroke-width="1.3" stroke-dasharray="3 2"/>`;
     }}
-    if (T <= 12 || idx % 2 === 0 || idx === T - 1) {{
+    const showTick = idx === 0 || idx === T - 1 || (idx % tickStep === 0 && (T - 1 - idx) >= Math.ceil(tickStep * 0.55));
+    if (showTick) {{
       bars += `<text x="${{cx.toFixed(1)}}" y="${{H - 6}}" text-anchor="middle" fill="${{idx === activeIdx ? '#f8fafc' : '#64748b'}}" font-size="9.5" font-family="monospace">R${{r.round_id}}</text>`;
     }}
   }});
