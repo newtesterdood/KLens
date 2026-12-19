@@ -1504,6 +1504,18 @@ def render_spectral_dashboard(
             title=title or "Extended Geometric Relationships & Deliberation Dynamics Atlas",
             dpi=dpi,
         )
+    elif style == "dynamics":
+        from klens.vis_dynamics import render_dynamics_dashboard
+
+        return render_dynamics_dashboard(
+            source=source,
+            speakers=speakers,
+            rounds=rounds,
+            output_path=output_path,
+            show=show,
+            title=title or "KLens Concept Manifold & Deliberation Dynamics",
+            dpi=dpi,
+        )
 
     # 'telemetry' style
     plt = _ensure_matplotlib(show=show)

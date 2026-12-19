@@ -344,16 +344,28 @@ def run_file(
             print(f"Spectral telemetry dashboard saved to: {os.path.abspath(resolved_plot)}")
 
     if html_path is not None:
-        from klens.vis import export_interactive_timeline_html
-        resolved_html = html_path if len(html_path) > 0 else os.path.join(
-            "out", f"{os.path.splitext(os.path.basename(transcript_file))[0]}_interactive.html"
-        )
-        out_html = export_interactive_timeline_html(
-            processor,
-            output_path=resolved_html,
-            title=f"KLens Interactive Evolution: {os.path.basename(transcript_file)}",
-        )
-        print(f"Interactive timeline HTML exported to: {out_html}")
+        if plot_style == "dynamics":
+            from klens.vis_dynamics import export_dynamics_threejs_html
+            resolved_html = html_path if len(html_path) > 0 else os.path.join(
+                "out", f"{os.path.splitext(os.path.basename(transcript_file))[0]}_dynamics_3d.html"
+            )
+            out_html = export_dynamics_threejs_html(
+                processor,
+                output_path=resolved_html,
+                title=f"KLens 3D Dynamics: {os.path.basename(transcript_file)}",
+            )
+            print(f"Interactive 3D Dynamics HTML exported to: {out_html}")
+        else:
+            from klens.vis import export_interactive_timeline_html
+            resolved_html = html_path if len(html_path) > 0 else os.path.join(
+                "out", f"{os.path.splitext(os.path.basename(transcript_file))[0]}_interactive.html"
+            )
+            out_html = export_interactive_timeline_html(
+                processor,
+                output_path=resolved_html,
+                title=f"KLens Interactive Evolution: {os.path.basename(transcript_file)}",
+            )
+            print(f"Interactive timeline HTML exported to: {out_html}")
 
     if video_path is not None:
         from klens.vis import render_concept_fields_video
@@ -465,9 +477,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     run_parser.add_argument(
         "--style",
-        choices=["telemetry", "diagnostic", "evolution", "shortcut", "paths", "flow", "narrative", "rigor", "fields", "envelopes", "footprints", "ribbons", "triad", "leverage", "basins", "spectrum", "conformal", "integrity", "geometry"],
+        choices=["telemetry", "diagnostic", "evolution", "shortcut", "paths", "flow", "narrative", "rigor", "fields", "envelopes", "footprints", "ribbons", "triad", "leverage", "basins", "spectrum", "conformal", "integrity", "geometry", "dynamics"],
         default="telemetry",
-        help="Plot style: telemetry, diagnostic, evolution, shortcut, paths, flow, narrative, rigor, fields, envelopes, footprints, ribbons, triad, leverage, basins, spectrum, conformal, integrity, or geometry (default: telemetry)",
+        help="Plot style: telemetry, diagnostic, evolution, shortcut, paths, flow, narrative, rigor, fields, envelopes, footprints, ribbons, triad, leverage, basins, spectrum, conformal, integrity, geometry, or dynamics (default: telemetry)",
     )
     run_parser.add_argument(
         "--html",
@@ -540,9 +552,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     plot_parser.add_argument(
         "--style",
-        choices=["telemetry", "diagnostic", "evolution", "shortcut", "paths", "flow", "narrative", "rigor", "fields", "envelopes", "footprints", "ribbons", "triad", "leverage", "basins", "spectrum", "conformal", "integrity", "geometry"],
+        choices=["telemetry", "diagnostic", "evolution", "shortcut", "paths", "flow", "narrative", "rigor", "fields", "envelopes", "footprints", "ribbons", "triad", "leverage", "basins", "spectrum", "conformal", "integrity", "geometry", "dynamics"],
         default="telemetry",
-        help="Plot style: telemetry, diagnostic, evolution, shortcut, paths, flow, narrative, rigor, fields, envelopes, footprints, ribbons, triad, leverage, basins, spectrum, conformal, integrity, or geometry (default: telemetry)",
+        help="Plot style: telemetry, diagnostic, evolution, shortcut, paths, flow, narrative, rigor, fields, envelopes, footprints, ribbons, triad, leverage, basins, spectrum, conformal, integrity, geometry, or dynamics (default: telemetry)",
     )
     plot_parser.add_argument(
         "--html",
@@ -747,6 +759,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 suffix = "_integrity.png"
             elif args.style == "geometry":
                 suffix = "_geometry.png"
+            elif args.style == "dynamics":
+                suffix = "_dynamics.png"
             else:
                 suffix = "_telemetry.png"
             plot_target = os.path.join("out", f"{base}{suffix}")

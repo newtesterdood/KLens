@@ -102,6 +102,11 @@ from klens.vis import (
 )
 from klens.vis_basins import extract_koopman_basins_data, render_koopman_basins_dashboard
 from klens.vis_conformal import extract_conformal_koopman_data, render_conformal_koopman_dashboard
+from klens.vis_dynamics import (
+    export_dynamics_threejs_html,
+    extract_dynamics_manifold_data,
+    render_dynamics_dashboard,
+)
 from klens.vis_geometry import extract_geometric_relationships_data, render_geometric_relationships_dashboard
 from klens.vis_integrity import extract_deliberation_integrity_data, render_deliberation_integrity_dashboard
 from klens.vis_leverage import extract_spectral_leverage_data, render_spectral_leverage_dashboard
@@ -172,9 +177,12 @@ __all__ = [
     "evaluate_causal_echo_and_placebos",
     "evaluate_congruence_gate",
     "evaluate_descriptor_pair",
+    "export_dynamics_threejs_html",
+    "export_interactive_timeline_html",
     "extract_centroid_keywords",
     "extract_conformal_koopman_data",
     "extract_deliberation_integrity_data",
+    "extract_dynamics_manifold_data",
     "extract_geometric_relationships_data",
     "extract_koopman_basins_data",
     "extract_last_active_states",
@@ -201,6 +209,7 @@ __all__ = [
     "render_concept_flow_dashboard",
     "render_conformal_koopman_dashboard",
     "render_deliberation_integrity_dashboard",
+    "render_dynamics_dashboard",
     "render_geometric_relationships_dashboard",
     "render_koopman_basins_dashboard",
     "render_multimode_spectrum_dashboard",
