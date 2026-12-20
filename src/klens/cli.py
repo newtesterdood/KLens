@@ -491,9 +491,9 @@ def run_file(
             resolved_plot = os.path.join("out", f"{base}{suffix}")
 
     try:
-        from klens.render_svg import TIER_A_STYLES, has_js_runtime, render_lens_file
+        from klens.render_svg import ALL_SVG_STYLES, has_js_runtime, render_lens_file
     except ImportError:
-        TIER_A_STYLES = frozenset()
+        ALL_SVG_STYLES = frozenset()
         has_js_runtime = None
         render_lens_file = None
 
@@ -501,7 +501,7 @@ def run_file(
         resolved_plot
         and not show_plot
         and not legacy_mpl
-        and plot_style in TIER_A_STYLES
+        and plot_style in ALL_SVG_STYLES
         and has_js_runtime is not None
         and render_lens_file is not None
         and os.path.splitext(resolved_plot)[1].lower() in {".svg", ".png", ".pdf"}
@@ -737,9 +737,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run_parser.add_argument(
         "--style",
-        choices=["telemetry", "diagnostic", "evolution", "shortcut", "paths", "flow", "narrative", "rigor", "fields", "envelopes", "footprints", "ribbons", "triad", "leverage", "basins", "spectrum", "conformal", "integrity", "geometry", "dynamics"],
+        choices=["telemetry", "diagnostic", "evolution", "shortcut", "paths", "flow", "narrative", "rigor", "fields", "envelopes", "footprints", "ribbons", "triad", "leverage", "basins", "spectrum", "conformal", "integrity", "geometry", "dynamics", "applicability", "placebos", "congruence", "encoder", "provenance"],
         default="telemetry",
-        help="Plot style: telemetry, diagnostic, evolution, shortcut, paths, flow, narrative, rigor, fields, envelopes, footprints, ribbons, triad, leverage, basins, spectrum, conformal, integrity, geometry, or dynamics (default: telemetry)",
+        help="Plot style: 20 deliberation lenses plus C1-C5 epistemic bedrock plates (applicability, placebos, congruence, encoder, provenance) (default: telemetry)",
     )
     run_parser.add_argument(
         "--html",
@@ -852,9 +852,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     plot_parser.add_argument(
         "--style",
-        choices=["telemetry", "diagnostic", "evolution", "shortcut", "paths", "flow", "narrative", "rigor", "fields", "envelopes", "footprints", "ribbons", "triad", "leverage", "basins", "spectrum", "conformal", "integrity", "geometry", "dynamics"],
+        choices=["telemetry", "diagnostic", "evolution", "shortcut", "paths", "flow", "narrative", "rigor", "fields", "envelopes", "footprints", "ribbons", "triad", "leverage", "basins", "spectrum", "conformal", "integrity", "geometry", "dynamics", "applicability", "placebos", "congruence", "encoder", "provenance"],
         default="telemetry",
-        help="Plot style: telemetry, diagnostic, evolution, shortcut, paths, flow, narrative, rigor, fields, envelopes, footprints, ribbons, triad, leverage, basins, spectrum, conformal, integrity, geometry, or dynamics (default: telemetry)",
+        help="Plot style: 20 deliberation lenses plus C1-C5 epistemic bedrock plates (applicability, placebos, congruence, encoder, provenance) (default: telemetry)",
     )
     plot_parser.add_argument(
         "--html",
@@ -1028,6 +1028,72 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Optional path to write full JSON calibration report",
     )
+    cal_parser.add_argument(
+        "--plot",
+        default=None,
+        help="Optional path (.svg/.png/.pdf) to render C4 Encoder & Calibration Archival Observatory plate",
+    )
+
+    ref_parser = subparsers.add_parser(
+        "references",
+        help="List all 14 primary papers and 4 foundational lineages implemented in KLens",
+    )
+    ref_parser.add_argument(
+        "--format",
+        choices=["table", "markdown", "bibtex", "json"],
+        default="table",
+        help="Output format: table, markdown, bibtex, or json (default: table)",
+    )
+    ref_parser.add_argument("--module", default=None, help="Filter papers by KLens module name")
+    ref_parser.add_argument("--lens", default=None, help="Filter papers by KLens lens ID")
+
+    rep_parser = subparsers.add_parser(
+        "replicate",
+        help="Run deterministic replication for a paper ID (or 'all') and emit .replication.json receipt(s)",
+    )
+    rep_parser.add_argument(
+        "paper_id",
+        help="Primary paper ID (e.g. 2610.28285, 2608.05956, guo2015_echo) or 'all' for all 14 papers",
+    )
+    rep_parser.add_argument(
+        "--mode",
+        choices=["fast", "active_source", "full"],
+        default="fast",
+        help="Replication mode: fast (canonical dataset), active_source (custom transcript), or full (multi-dataset)",
+    )
+    rep_parser.add_argument(
+        "--input",
+        dest="transcript",
+        default=None,
+        help="Transcript path (required for --mode active_source)",
+    )
+    rep_parser.add_argument("--encoder", choices=["tfidf", "dense", "hybrid"], default="tfidf")
+    rep_parser.add_argument("--backbone", choices=list(list_backbone_presets()), default="minilm")
+    rep_parser.add_argument("--out-dir", default=None, help="Optional directory to write .replication.json and .klens.json")
+
+    mono_parser = subparsers.add_parser(
+        "monograph",
+        help="Compile Surface B (klens.story.v1) Archival Narrative Monograph HTML, screenshots, and/or walkthrough video",
+    )
+    mono_parser.add_argument(
+        "paper_id",
+        nargs="?",
+        default=None,
+        help="Optional primary paper ID (14-paper catalog); omit with --input to auto-author a monograph for any transcript",
+    )
+    mono_parser.add_argument(
+        "--input",
+        dest="transcript",
+        default=None,
+        help="Custom transcript JSON/JSONL/text path (overrides paper default dataset or creates custom monograph)",
+    )
+    mono_parser.add_argument("--html", default=None, help="Output path for offline interactive Surface B Monograph HTML")
+    mono_parser.add_argument("--screenshots", default=None, help="Output directory for per-beat Archival SVG + retina PNG figures")
+    mono_parser.add_argument("--video", default=None, help="Output path (.mp4 or .webm) for deterministic walkthrough video")
+    mono_parser.add_argument("--title", default=None, help="Optional title override for custom transcripts")
+    mono_parser.add_argument("--encoder", choices=["tfidf", "dense", "hybrid"], default="tfidf")
+    mono_parser.add_argument("--backbone", choices=list(list_backbone_presets()), default="minilm")
+    mono_parser.add_argument("--with-receipt", action="store_true", default=False, help="Run paper replication receipt and embed in monograph")
 
     return parser
 
@@ -1183,6 +1249,147 @@ def main(argv: Optional[List[str]] = None) -> int:
             with open(args.output, "w", encoding="utf-8") as fh:
                 json.dump(report, fh, indent=2)
             print(f"Calibration report saved to: {os.path.abspath(args.output)}")
+        if args.plot:
+            from klens.render_svg import render_lens_file
+
+            cal_bundle = {
+                "schema_version": "klens.bundle.v1",
+                "meta": {
+                    "title": f"KLens Calibration · {os.path.basename(os.path.abspath(args.corpus_dir))}",
+                    "domain": "calibration",
+                    "encoder_mode": "dense" if any(b != "tfidf" for b in args.backbones) else "tfidf",
+                    "backbone": args.backbones[0] if args.backbones else "minilm",
+                    "threshold_mode": "adaptive",
+                },
+                "calibration_report": report,
+                "lenses": {},
+                "rounds": [],
+                "speakers": [],
+                "provenance": {},
+            }
+            render_lens_file(cal_bundle, "encoder", args.plot, theme="paper", density="dossier")
+            print(f"Calibration C4 plate saved to: {os.path.abspath(args.plot)}")
+        return 0
+    elif args.command == "references":
+        from klens.references import (
+            FOUNDATIONAL_LINEAGES,
+            export_bibtex,
+            format_references_markdown,
+            format_references_table,
+            list_papers,
+        )
+
+        papers = list_papers(module=args.module, lens=args.lens)
+        if args.format == "bibtex":
+            print(export_bibtex([p.id for p in papers]))
+        elif args.format == "markdown":
+            print(format_references_markdown())
+        elif args.format == "json":
+            payload = {
+                "primary_papers": [p.to_dict() for p in papers],
+                "foundational_lineages": [lin.to_dict() for lin in FOUNDATIONAL_LINEAGES],
+            }
+            print(json.dumps(payload, indent=2))
+        else:
+            print(format_references_table())
+        return 0
+    elif args.command == "replicate":
+        from klens.references import run_all_replications, run_paper_replication
+
+        if args.paper_id.strip().lower() == "all":
+            manifest = run_all_replications(
+                mode=args.mode,
+                encoder_mode=args.encoder,
+                backbone=args.backbone,
+                out_dir=args.out_dir,
+            )
+            passed_cnt = sum(1 for r in manifest["results"] if r.get("passed"))
+            print(
+                f"KLens Replication Suite ({args.mode}): {passed_cnt}/{len(manifest['results'])} passed"
+            )
+            for r in manifest["results"]:
+                status = "PASS" if r.get("passed") else "FAIL"
+                print(f"  [{status}] {r['paper_id']} · {r.get('verdict', '')}")
+            return 0 if passed_cnt == len(manifest["results"]) else 1
+
+        receipt = run_paper_replication(
+            args.paper_id,
+            mode=args.mode,
+            transcript_path=args.transcript,
+            encoder_mode=args.encoder,
+            backbone=args.backbone,
+            out_dir=args.out_dir,
+        )
+        status = "PASS" if receipt.get("passed") else "FAIL"
+        print(f"[{status}] {receipt['paper_id']} ({receipt['mode']}) · SHA256={receipt['dataset_sha256'][:12]}")
+        print(f"  Verdict: {receipt['verdict']}")
+        if receipt.get("receipt_path"):
+            print(f"  Receipt: {receipt['receipt_path']}")
+        return 0 if receipt.get("passed") else 1
+    elif args.command == "monograph":
+        from klens.engine import AnalysisRequest, run_analysis
+        from klens.monograph import (
+            build_paper_story,
+            build_story_from_bundle,
+            compile_monograph_html,
+            compile_monograph_screenshots,
+            compile_monograph_video,
+        )
+        from klens.references import get_paper, run_paper_replication
+
+        receipt = None
+        if args.paper_id:
+            ref = get_paper(args.paper_id)
+            src_path = args.transcript or ref.default_dataset
+            if args.with_receipt:
+                receipt = run_paper_replication(
+                    ref.id,
+                    mode="active_source" if args.transcript else "fast",
+                    transcript_path=src_path if args.transcript else None,
+                    encoder_mode=args.encoder,
+                    backbone=args.backbone,
+                )
+            res = run_analysis(
+                AnalysisRequest(
+                    transcript_path=src_path,
+                    encoder_mode=args.encoder,
+                    backbone=args.backbone,
+                    title=args.title or ref.title,
+                )
+            )
+            bundle = res.bundle
+            story = build_paper_story(ref.id, bundle, receipt=receipt)
+        else:
+            if not args.transcript:
+                print("Error: Provide either <paper_id> or --input <transcript>.", file=sys.stderr)
+                return 2
+            res = run_analysis(
+                AnalysisRequest(
+                    transcript_path=args.transcript,
+                    encoder_mode=args.encoder,
+                    backbone=args.backbone,
+                    title=args.title,
+                )
+            )
+            bundle = res.bundle
+            story = build_story_from_bundle(bundle, title=args.title)
+
+        html_out = args.html
+        if not html_out and not args.screenshots and not args.video:
+            slug = story.story_id.replace(".", "_")
+            html_out = os.path.join("out", f"{slug}_monograph.html")
+        if html_out:
+            compile_monograph_html(story, bundle, receipt=receipt, output_path=html_out)
+            print(f"Monograph HTML saved to: {os.path.abspath(html_out)}")
+        if args.screenshots:
+            man = compile_monograph_screenshots(story, bundle, args.screenshots)
+            print(f"Monograph screenshots ({len(man['figures'])} beats) saved to: {os.path.abspath(args.screenshots)}")
+        if args.video:
+            vmeta = compile_monograph_video(story, bundle, args.video, receipt=receipt)
+            print(
+                f"Monograph video saved to: {os.path.abspath(args.video)} "
+                f"({vmeta['width']}x{vmeta['height']}, {vmeta['duration_sec']}s, {vmeta['size_bytes']} B)"
+            )
         return 0
     else:
         parser.print_help()

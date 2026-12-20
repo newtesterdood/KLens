@@ -37,6 +37,11 @@ const LENS_MODULES = {
   evolution: require(path.join(__dirname, "lenses", "evolution.js")),
   telemetry: require(path.join(__dirname, "lenses", "telemetry.js")),
   diagnostic: require(path.join(__dirname, "lenses", "diagnostic.js")),
+  applicability: require(path.join(__dirname, "lenses", "applicability.js")),
+  placebos: require(path.join(__dirname, "lenses", "placebos.js")),
+  congruence: require(path.join(__dirname, "lenses", "congruence.js")),
+  encoder: require(path.join(__dirname, "lenses", "encoder.js")),
+  provenance: require(path.join(__dirname, "lenses", "provenance.js")),
 };
 
 function renderRequest(req) {

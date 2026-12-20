@@ -13,6 +13,7 @@ from klens.cli import main as cli_main
 from klens.engine import AnalysisRequest, run_analysis
 from klens.render_svg import (
     ALL_SVG_STYLES,
+    BEDROCK_STYLES,
     DOSSIER_DEFAULT_HEIGHTS,
     DOSSIER_STYLES,
     TIER_A_STYLES,
@@ -44,8 +45,9 @@ def test_js_runtime_and_ui_assets_present():
     assert has_js_runtime() is True
     assert has_ui_assets() is True
     assert len(TIER_A_STYLES) == 20
-    assert ALL_SVG_STYLES == TIER_A_STYLES
-    assert len(DOSSIER_STYLES) == 19
+    assert len(BEDROCK_STYLES) == 5
+    assert ALL_SVG_STYLES == TIER_A_STYLES + BEDROCK_STYLES
+    assert len(DOSSIER_STYLES) == 24
     assert "dynamics" not in DOSSIER_STYLES
     assert set(DOSSIER_DEFAULT_HEIGHTS.keys()) == set(DOSSIER_STYLES)
 

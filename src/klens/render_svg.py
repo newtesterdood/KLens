@@ -32,9 +32,17 @@ TIER_A_STYLES = (
     "diagnostic",
 )
 
-ALL_SVG_STYLES = TIER_A_STYLES
+BEDROCK_STYLES = (
+    "applicability",
+    "placebos",
+    "congruence",
+    "encoder",
+    "provenance",
+)
 
-DOSSIER_STYLES = frozenset(style for style in TIER_A_STYLES if style != "dynamics")
+ALL_SVG_STYLES = TIER_A_STYLES + BEDROCK_STYLES
+
+DOSSIER_STYLES = frozenset(style for style in ALL_SVG_STYLES if style != "dynamics")
 
 DOSSIER_DEFAULT_HEIGHTS: Dict[str, int] = {
     "triad": 1080,
@@ -56,6 +64,11 @@ DOSSIER_DEFAULT_HEIGHTS: Dict[str, int] = {
     "evolution": 1040,
     "telemetry": 1040,
     "diagnostic": 1060,
+    "applicability": 1080,
+    "placebos": 1080,
+    "congruence": 1080,
+    "encoder": 1080,
+    "provenance": 1080,
 }
 
 VALID_THEMES = frozenset(("dark", "paper"))
@@ -224,9 +237,9 @@ class HeadlessSvgRenderer:
         theme: str = "auto",
     ) -> str:
         norm_style = str(style).strip().lower()
-        if norm_style not in TIER_A_STYLES:
+        if norm_style not in ALL_SVG_STYLES:
             raise ValueError(
-                f"Unsupported lens style {style!r}. Expected one of: {', '.join(TIER_A_STYLES)}"
+                f"Unsupported lens style {style!r}. Expected one of: {', '.join(ALL_SVG_STYLES)}"
             )
         norm_theme = resolve_render_theme(norm_style, theme)
 
