@@ -1,0 +1,1655 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import hashlib
+import json
+import math
+import os
+import re
+from typing import Dict, List, Optional, Sequence, Tuple, Union
+
+import numpy as np
+from sklearn.decomposition import PCA
+from sklearn.metrics.pairwise import cosine_similarity
+
+from klens.geometry import analyze_geometric_relationships
+from klens.models import TranscriptTurn
+from klens.spectral import (
+    compute_effective_channels_k_star,
+    compute_multi_cluster_residuals,
+    extract_last_active_states,
+)
+from klens.state import InteractionState
+from klens.stream import LiveTranscriptStreamProcessor
+from klens.vis import (
+    _extract_cluster_events_and_flow,
+    _extract_semantic_biplot,
+    _extract_spectral_rigor_data,
+    _short_speaker_labels,
+)
+from klens.vis_conformal import extract_conformal_koopman_data
+from klens.vis_dynamics import (
+    _SPEAKER_PALETTE,
+    _clip_quote,
+    _extract_ctfidf_terms,
+    _speaker_stopword_set,
+    extract_dynamics_manifold_data,
+)
+from klens.vis_integrity import extract_deliberation_integrity_data
+from klens.vis_triad import extract_triad_compass_data
+
+BUNDLE_SCHEMA_VERSION = "klens.bundle.v1"
+MAX_INLINE_CONTEXT_BYTES = 650_000
+MAX_CLIPPED_BLOCK_CHARS = 900
+
+
+def _sanitize_json(obj: object) -> object:
+    if isinstance(obj, dict):
+        return {str(k): _sanitize_json(v) for k, v in obj.items()}
+    if isinstance(obj, np.ndarray):
+        return _sanitize_json(obj.tolist())
+    if isinstance(obj, (list, tuple, set)):
+        return [_sanitize_json(v) for v in obj]
+    if isinstance(obj, (np.bool_, bool)):
+        return bool(obj)
+    if isinstance(obj, (np.integer, int)):
+        return int(obj)
+    if isinstance(obj, (np.floating, float)):
+        val = float(obj)
+        if not math.isfinite(val):
+            return None
+        return round(val, 6)
+    if isinstance(obj, (np.complexfloating, complex)):
+        return {"real": _sanitize_json(float(obj.real)), "imag": _sanitize_json(float(obj.imag))}
+    return obj
+
+CANONICAL_PAPERS: List[Dict[str, object]] = [
+    {
+        "id": "2608.05956",
+        "short": "Khan & Dey",
+        "title": "Certifying Collective Reasoning via Koopman Spectral Analysis",
+        "authors": "Khan & Dey",
+        "modules": ["spectral.py", "vis_spectrum.py", "vis_basins.py"],
+    },
+    {
+        "id": "2610.28285",
+        "short": "Dey & Marchetti",
+        "title": "Conformal Koopman Certificates",
+        "authors": "Dey & Marchetti",
+        "modules": ["spectral.py", "vis_conformal.py", "evidence.py"],
+    },
+    {
+        "id": "2506.15589",
+        "short": "Bakker",
+        "title": "Multi-Agent, Multi-Scale Systems with the Koopman Operator",
+        "authors": "Bakker",
+        "modules": ["spectral.py", "stream.py"],
+    },
+    {
+        "id": "2602.03794",
+        "short": "Yang et al.",
+        "title": "Agent Scaling via Diversity",
+        "authors": "Yang et al.",
+        "modules": ["spectral.py", "vis_leverage.py"],
+    },
+    {
+        "id": "2603.20324",
+        "short": "Maryanskyy et al.",
+        "title": "When Agents Disagree: The Selection Bottleneck",
+        "authors": "Maryanskyy et al.",
+        "modules": ["spectral.py", "vis_triad.py", "geometry.py"],
+    },
+    {
+        "id": "2612.03780",
+        "short": "Kong et al.",
+        "title": "DISSENT: Breaking False Consensus",
+        "authors": "Kong et al.",
+        "modules": ["evidence.py", "vis_integrity.py", "alerts.py"],
+    },
+    {
+        "id": "2605.15343",
+        "short": "Yang, Flechtner, Dailisan & Bakker",
+        "title": "Belief Engine: Auditable Agent Stance",
+        "authors": "Yang, Flechtner, Dailisan & Bakker",
+        "modules": ["encoders.py", "evidence.py", "vis_integrity.py"],
+    },
+    {
+        "id": "2606.00820",
+        "short": "Hao et al.",
+        "title": "Not All Flips Are Conformity",
+        "authors": "Hao et al.",
+        "modules": ["evidence.py", "vis_integrity.py"],
+    },
+    {
+        "id": "2608.02827",
+        "short": "Okawa",
+        "title": "Emergence of Biased Consensus",
+        "authors": "Okawa",
+        "modules": ["evidence.py", "vis_spectrum.py", "geometry.py"],
+    },
+    {
+        "id": "2602.12583",
+        "short": "He et al.",
+        "title": "Opinion Dynamics with LLM Agents",
+        "authors": "He et al.",
+        "modules": ["geometry.py", "vis_leverage.py", "evidence.py"],
+    },
+]
+
+LENS_CATALOG: List[Dict[str, str]] = [
+    {"id": "dynamics", "group": "space", "tier": "A", "label": "3D Wells"},
+    {"id": "paths", "group": "space", "tier": "A", "label": "2D Paths"},
+    {"id": "fields", "group": "space", "tier": "B", "label": "3D Fields"},
+    {"id": "evolution", "group": "space", "tier": "B", "label": "Evolution"},
+    {"id": "telemetry", "group": "space", "tier": "B", "label": "Telemetry"},
+    {"id": "diagnostic", "group": "space", "tier": "B", "label": "Diagnostic"},
+    {"id": "footprints", "group": "participants", "tier": "A", "label": "Footprints"},
+    {"id": "ribbons", "group": "participants", "tier": "B", "label": "Ribbons"},
+    {"id": "envelopes", "group": "participants", "tier": "B", "label": "Envelopes"},
+    {"id": "geometry", "group": "participants", "tier": "B", "label": "Geometry"},
+    {"id": "narrative", "group": "participants", "tier": "B", "label": "Narrative"},
+    {"id": "triad", "group": "tensions", "tier": "A", "label": "Triad Compass"},
+    {"id": "flow", "group": "tensions", "tier": "A", "label": "Faction Flow"},
+    {"id": "leverage", "group": "tensions", "tier": "B", "label": "Leverage"},
+    {"id": "shortcut", "group": "tensions", "tier": "B", "label": "Shortcut"},
+    {"id": "conformal", "group": "certify", "tier": "A", "label": "Conformal CP"},
+    {"id": "rigor", "group": "certify", "tier": "A", "label": "Spectral Rigor"},
+    {"id": "integrity", "group": "certify", "tier": "A", "label": "Integrity"},
+    {"id": "basins", "group": "certify", "tier": "B", "label": "Basins"},
+    {"id": "spectrum", "group": "certify", "tier": "B", "label": "Spectrum"},
+]
+
+
+def save_z_sidecar(state: InteractionState, path: str) -> str:
+    abs_path = os.path.abspath(path)
+    parent = os.path.dirname(abs_path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    stance_arr = (
+        np.asarray(state.stance_matrix, dtype=np.float32)
+        if state.stance_matrix is not None
+        else np.zeros((0, 0), dtype=np.float32)
+    )
+    with open(abs_path, "wb") as fh:
+        np.savez_compressed(
+            fh,
+            Z_raw=np.asarray(state.Z_raw, dtype=np.float32),
+            Z_cf=np.asarray(state.Z_cf, dtype=np.float32),
+            spoken_mask=np.asarray(state.spoken_mask, dtype=bool),
+            present_mask=np.asarray(state.present_mask, dtype=bool),
+            stance_matrix=stance_arr,
+            rounds=np.asarray(state.rounds, dtype=np.int32),
+            speakers=np.asarray(state.speakers, dtype=str),
+        )
+    return abs_path
+
+
+def load_z_sidecar(path: str) -> Dict[str, np.ndarray]:
+    with np.load(path, allow_pickle=False) as archive:
+        return {key: np.array(archive[key], copy=True) for key in archive.files}
+
+
+def save_klens_bundle(bundle: Dict[str, object], path: str) -> str:
+    abs_path = os.path.abspath(path)
+    parent = os.path.dirname(abs_path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    sanitized = _sanitize_json(bundle)
+    payload = json.dumps(sanitized, separators=(",", ":"), allow_nan=False, ensure_ascii=False)
+    with open(abs_path, "w", encoding="utf-8") as fh:
+        fh.write(payload)
+    return abs_path
+
+
+def load_klens_bundle(path: str) -> Dict[str, object]:
+    with open(path, "r", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def _sha256_canonical(obj: object) -> str:
+    encoded = json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return "sha256:" + hashlib.sha256(encoded).hexdigest()
+
+
+def _unit_cosine_matrix(mat: np.ndarray) -> np.ndarray:
+    n = mat.shape[0]
+    if n == 0:
+        return np.zeros((0, 0), dtype=float)
+    norms = np.linalg.norm(mat, axis=1, keepdims=True)
+    valid = norms[:, 0] > 1e-12
+    unit = np.zeros_like(mat, dtype=float)
+    unit[valid] = mat[valid] / norms[valid]
+    sim = np.clip(unit @ unit.T, -1.0, 1.0)
+    np.fill_diagonal(sim, 1.0)
+    return sim
+
+
+def _js_similarity_matrix(weights: np.ndarray) -> np.ndarray:
+    n, k = weights.shape
+    if n == 0:
+        return np.zeros((0, 0), dtype=float)
+    if k <= 1:
+        return np.ones((n, n), dtype=float)
+    probs = np.maximum(weights, 0.0)
+    row_sums = probs.sum(axis=1, keepdims=True)
+    probs = np.where(row_sums > 1e-12, probs / np.maximum(row_sums, 1e-12), 1.0 / float(k))
+    ln2 = math.log(2.0)
+    out = np.ones((n, n), dtype=float)
+    for i in range(n):
+        p = probs[i]
+        for j in range(i + 1, n):
+            q = probs[j]
+            m = 0.5 * (p + q)
+            kl_pm = float(np.sum(np.where(p > 1e-12, p * np.log(np.maximum(p, 1e-12) / np.maximum(m, 1e-12)), 0.0)))
+            kl_qm = float(np.sum(np.where(q > 1e-12, q * np.log(np.maximum(q, 1e-12) / np.maximum(m, 1e-12)), 0.0)))
+            jsd = max(0.0, min(1.0, 0.5 * (kl_pm + kl_qm) / ln2))
+            sim = 1.0 - jsd
+            out[i, j] = sim
+            out[j, i] = sim
+    return out
+
+
+def _compute_basin_pc3_stats(
+    Z_cf: np.ndarray,
+    spoken_mask: np.ndarray,
+    basins: Sequence[Dict[str, object]],
+    seed: int = 42,
+) -> List[Tuple[float, float]]:
+    k_basins = len(basins)
+    if k_basins == 0:
+        return []
+    T, N, d = Z_cf.shape
+    fit_Z = Z_cf[spoken_mask] if spoken_mask.any() else Z_cf.reshape(-1, d)
+    n_comp = min(3, fit_Z.shape[0], d)
+    if n_comp <= 0 or fit_Z.shape[0] == 0:
+        return [(0.0, 1.0) for _ in range(k_basins)]
+
+    pca = PCA(n_components=n_comp, random_state=seed)
+    proj = pca.fit_transform(fit_Z)
+    if n_comp < 3:
+        proj = np.hstack([proj, np.zeros((proj.shape[0], 3 - n_comp), dtype=float)])
+
+    c_all = Z_cf.mean(axis=1)
+    proj_c = pca.transform(c_all)
+    if n_comp < 3:
+        proj_c = np.hstack([proj_c, np.zeros((proj_c.shape[0], 3 - n_comp), dtype=float)])
+
+    all_xz = np.vstack([proj[:, :2], proj_c[:, :2]])
+    center_xz = all_xz.mean(axis=0)
+    span_xz = float(np.max(np.abs(all_xz - center_xz)))
+    scale_xz = 4.35 / max(span_xz, 1e-6)
+    pts_xz = (proj[:, :2] - center_xz[np.newaxis, :]) * scale_xz
+
+    centers_xz = np.array([[float(b["x"]), float(b["z"])] for b in basins], dtype=float)
+    d2 = np.sum((pts_xz[:, np.newaxis, :] - centers_xz[np.newaxis, :, :]) ** 2, axis=2)
+    assign = np.argmin(d2, axis=1)
+
+    stats: List[Tuple[float, float]] = []
+    for b_idx in range(k_basins):
+        sel = proj[assign == b_idx]
+        if len(sel) == 0:
+            stats.append((0.0, 1.0))
+            continue
+        mean_vec = sel.mean(axis=0)
+        pc1, pc2, pc3 = float(mean_vec[0]), float(mean_vec[1]), float(mean_vec[2])
+        fidelity = 1.0 - abs(pc3) / (math.hypot(pc1, pc2) + abs(pc3) + 1e-9)
+        stats.append((pc3, float(np.clip(fidelity, 0.0, 1.0))))
+    return stats
+
+
+def _compute_basin_weights(
+    dyn_rounds: Sequence[Dict[str, object]],
+    basins: Sequence[Dict[str, object]],
+    present_mask: np.ndarray,
+) -> np.ndarray:
+    T, N = present_mask.shape
+    K = len(basins)
+    weights = np.zeros((T, N, K), dtype=float)
+    if K == 0:
+        return weights
+
+    centers = np.array([[float(b["x"]), float(b["z"])] for b in basins], dtype=float)
+    radii = [float(b.get("radius", 1.0)) for b in basins]
+    sigma = max(0.85, float(np.median(radii)))
+    inv_2s2 = 1.0 / (2.0 * sigma * sigma)
+
+    for t in range(T):
+        spks_t = dyn_rounds[t]["speakers"]
+        for i in range(N):
+            if not present_mask[t, i]:
+                continue
+            pos = spks_t[i]["pos"]
+            dx = centers[:, 0] - float(pos[0])
+            dz = centers[:, 1] - float(pos[2])
+            raw = np.exp(-(dx * dx + dz * dz) * inv_2s2)
+            total = float(raw.sum())
+            if total > 1e-12:
+                weights[t, i] = raw / total
+            else:
+                weights[t, i] = 1.0 / float(K)
+    return weights
+
+
+def _build_context_track(
+    all_turns: Sequence[TranscriptTurn],
+    rounds: Sequence[int],
+    speaker_id_map: Dict[str, int],
+    scenes: Sequence[Dict[str, object]],
+    narrator_mode: str,
+    provided_blocks: Optional[Sequence[Dict[str, object]]] = None,
+) -> Tuple[Dict[str, object], Dict[Tuple[int, int], List[str]]]:
+    round_to_idx = {int(r): idx for idx, r in enumerate(rounds)}
+
+    def _scene_for_round(r_id: int) -> str:
+        for sc in scenes:
+            if int(sc["round_start"]) <= r_id <= int(sc["round_end"]):
+                return str(sc["id"])
+        return str(scenes[0]["id"]) if scenes else "sc_1"
+
+    blocks: List[Dict[str, object]] = []
+    block_ids_by_round_spk: Dict[Tuple[int, int], List[str]] = {}
+
+    if provided_blocks is not None:
+        for idx, raw in enumerate(provided_blocks):
+            r_id = int(raw.get("round_id", raw.get("round", rounds[0])))
+            spk_name = str(raw.get("speaker_name", raw.get("speaker", "Unknown")))
+            spk_id = raw.get("speaker_id", speaker_id_map.get(spk_name))
+            blk_id = str(raw.get("id", f"blk_{idx + 1}"))
+            blk = {
+                "id": blk_id,
+                "round_id": r_id,
+                "round_index": round_to_idx.get(r_id, 0),
+                "scene_id": str(raw.get("scene_id") or _scene_for_round(r_id)),
+                "kind": str(raw.get("kind", "utterance")),
+                "speaker_id": int(spk_id) if spk_id is not None else None,
+                "speaker_name": spk_name,
+                "addressee_id": raw.get("addressee_id"),
+                "text": " ".join(str(raw.get("text", "")).split()),
+                "attribution": raw.get("attribution") or {"method": "explicit_tag", "confidence": 1.0},
+            }
+            if "char_range" in raw:
+                blk["char_range"] = raw["char_range"]
+            blocks.append(blk)
+            if blk["speaker_id"] is not None:
+                block_ids_by_round_spk.setdefault((r_id, int(blk["speaker_id"])), []).append(blk_id)
+    else:
+        for idx, turn in enumerate(all_turns):
+            r_id = int(turn.round_id)
+            spk_name = str(turn.speaker)
+            spk_id = speaker_id_map.get(spk_name)
+            blk_id = f"blk_{idx + 1}"
+            kind = "prose" if (spk_name == "[Narrator]" and narrator_mode == "context_only") else "utterance"
+            blk = {
+                "id": blk_id,
+                "round_id": r_id,
+                "round_index": round_to_idx.get(r_id, 0),
+                "scene_id": _scene_for_round(r_id),
+                "kind": kind,
+                "speaker_id": int(spk_id) if spk_id is not None else None,
+                "speaker_name": spk_name,
+                "addressee_id": None,
+                "text": " ".join(str(turn.text).split()),
+                "attribution": {"method": "explicit_tag", "confidence": 1.0},
+            }
+            blocks.append(blk)
+            if spk_id is not None:
+                block_ids_by_round_spk.setdefault((r_id, int(spk_id)), []).append(blk_id)
+
+    total_text_bytes = sum(len(str(b["text"]).encode("utf-8")) for b in blocks)
+    if total_text_bytes > MAX_INLINE_CONTEXT_BYTES:
+        for blk in blocks:
+            txt = str(blk["text"])
+            if len(txt) > MAX_CLIPPED_BLOCK_CHARS:
+                cut = txt[: MAX_CLIPPED_BLOCK_CHARS - 1].rsplit(" ", 1)[0]
+                blk["text"] = (cut if len(cut) > 200 else txt[: MAX_CLIPPED_BLOCK_CHARS - 1]) + "…"
+                blk["truncated"] = True
+
+    return (
+        {
+            "mode": "inline",
+            "total_blocks": len(blocks),
+            "blocks": blocks,
+        },
+        block_ids_by_round_spk,
+    )
+
+
+def _compute_mad_z_by_speaker(
+    Z_cf: np.ndarray,
+    present_mask: np.ndarray,
+    seed: int = 42,
+) -> Tuple[Dict[str, float], np.ndarray]:
+    T, N, _ = Z_cf.shape
+    local_res, _, _ = compute_multi_cluster_residuals(Z_cf, seed=seed, active_mask=present_mask)
+    mean_res = np.zeros(N, dtype=float)
+    for i in range(N):
+        act = present_mask[:, i]
+        mean_res[i] = float(local_res[act, i].mean()) if np.any(act) else float(local_res[:, i].mean())
+    med = float(np.median(mean_res)) if N > 0 else 0.0
+    mad = float(np.median(np.abs(mean_res - med))) if N > 0 else 0.0
+    scale = max(1.4826 * mad, 1e-6)
+    z_scores = (mean_res - med) / scale
+    return {str(i): round(float(z_scores[i]), 4) for i in range(N)}, mean_res
+
+
+def build_klens_bundle(
+    processor: LiveTranscriptStreamProcessor,
+    *,
+    title: Optional[str] = None,
+    domain: str = "dialogue",
+    cli_command: str = "",
+    encoder_meta: Optional[Dict[str, object]] = None,
+    threshold_mode: Optional[str] = None,
+    cast_filter: Optional[Dict[str, object]] = None,
+    narrator_mode: str = "context_only",
+    analysis_id: Optional[str] = None,
+    source_id: Optional[str] = None,
+    segments: Optional[Sequence[Dict[str, object]]] = None,
+    scenes: Optional[Sequence[Dict[str, object]]] = None,
+    context_blocks: Optional[Sequence[Dict[str, object]]] = None,
+    all_turns: Optional[Sequence[TranscriptTurn]] = None,
+) -> Dict[str, object]:
+    if processor.latest_state is None:
+        if processor.transcript_buffer:
+            max_r = max(t.round_id for t in processor.transcript_buffer)
+            processor.process_round_event(max_r)
+        if processor.latest_state is None:
+            raise ValueError("Processor has insufficient history (< 2 rounds or < 2 speakers) to build bundle.")
+
+    state: InteractionState = processor.latest_state
+    Z_cf = state.Z_cf
+    spoken_mask = state.spoken_mask
+    present_mask = state.present_mask
+    rounds = list(state.rounds)
+    speakers = list(state.speakers)
+    feature_names = list(state.feature_names)
+    T, N, d = Z_cf.shape
+    seed = int(processor.hierarchical_config.seed)
+    solver = str(processor.hierarchical_config.solver)
+    resolved_threshold_mode = threshold_mode or processor.threshold_mode
+    resolved_title = title or "KLens Deliberation"
+    resolved_turns = list(all_turns) if all_turns is not None else list(processor.transcript_buffer)
+
+    if source_id is None:
+        source_id = _sha256_canonical([(int(t.round_id), str(t.speaker), str(t.text)) for t in resolved_turns])
+
+    resolved_enc_meta = dict(encoder_meta or {})
+    if not resolved_enc_meta:
+        resolved_enc_meta = {
+            "mode": "dense" if getattr(processor.encoder, "is_dense", False) else "tfidf",
+            "backbone": state.encoder_metadata.get("backbone"),
+            "precision": state.encoder_metadata.get("precision"),
+            "encoder_class": state.encoder_metadata.get("encoder_class", type(processor.encoder).__name__),
+        }
+    resolved_cast_filter = dict(cast_filter or {"max_manifold_speakers": None, "min_utterances": 1})
+    if analysis_id is None:
+        analysis_id = _sha256_canonical(
+            {
+                "source_id": source_id,
+                "encoder": resolved_enc_meta,
+                "threshold_mode": resolved_threshold_mode,
+                "cast_filter": resolved_cast_filter,
+                "narrator_mode": narrator_mode,
+            }
+        )
+
+    dyn = extract_dynamics_manifold_data(
+        processor,
+        calibration_traces=processor.calibration_traces,
+        seed=seed,
+    )
+    triad = extract_triad_compass_data(
+        Z_cf,
+        speakers=speakers,
+        rounds=rounds,
+        feature_names=feature_names,
+        seed=seed,
+        active_mask=present_mask,
+        solver=solver,
+    )
+
+    cert = processor.latest_conformal_certificate
+    if (
+        not cert
+        or len(cert.get("deadline_curves") or []) < 7
+        or "envelope_rounds" not in cert
+        or not cert.get("dictionary_sweep")
+    ):
+        rho_override = (
+            float(processor.latest_metrics.lambda_2_magnitude)
+            if processor.latest_metrics is not None
+            else None
+        )
+        conformal_data = extract_conformal_koopman_data(
+            Z=Z_cf,
+            speakers=speakers,
+            rounds=rounds,
+            calibration_traces=processor.calibration_traces,
+            delta=processor.conformal_config.delta,
+            burn_in=processor.conformal_config.burn_in,
+            num_rff=processor.conformal_config.num_rff,
+            seed=seed,
+            dictionary_sweep=processor.conformal_config.dictionary_sweep,
+            rho_override=rho_override,
+        )
+    else:
+        conformal_data = dict(cert)
+
+    integrity_data = (
+        dict(processor.latest_integrity_audit)
+        if processor.latest_integrity_audit is not None
+        else extract_deliberation_integrity_data(
+            Z=Z_cf,
+            speakers=speakers,
+            rounds=rounds,
+            delta=processor.conformal_config.delta,
+            stance_matrix=state.stance_matrix,
+            calibration_traces=processor.calibration_traces,
+            calibration_stance_matrices=processor.calibration_stance_matrices,
+        )
+    )
+
+    geometry_audit = (
+        dict(processor.latest_geometry_audit)
+        if processor.latest_geometry_audit is not None
+        else analyze_geometric_relationships(
+            state=state,
+            records=processor.transcript_buffer,
+            seed=seed,
+            threshold_mode=resolved_threshold_mode,
+        )
+    )
+
+    rigor_data = _extract_spectral_rigor_data(Z_cf, speakers, rounds, seed=seed)
+
+    dyn_rounds: List[Dict[str, object]] = list(dyn["rounds"])
+    dyn_basins: List[Dict[str, object]] = list(dyn["basins"])
+    dyn_speakers: List[Dict[str, object]] = list(dyn["speakers"])
+    short_speakers = _short_speaker_labels(speakers, max_len=14)
+    speaker_colors = [_SPEAKER_PALETTE[i % len(_SPEAKER_PALETTE)] for i in range(N)]
+
+    Z_display_2d = np.zeros((T, N, 2), dtype=float)
+    for t in range(T):
+        for i in range(N):
+            p = dyn_rounds[t]["speakers"][i]["pos"]
+            Z_display_2d[t, i, 0] = float(p[0])
+            Z_display_2d[t, i, 1] = float(p[2])
+
+    ortho_name = triad.get("orthogonal_agent_detected")
+    ortho_idx = speakers.index(ortho_name) if ortho_name in speakers else None
+    round_clusters, flow_inflections = _extract_cluster_events_and_flow(
+        source=processor,
+        Z=Z_cf,
+        Z_display_2d=Z_display_2d,
+        active_mask=spoken_mask,
+        has_spoken_mask=present_mask,
+        speakers=speakers,
+        rounds=rounds,
+        feature_names=feature_names,
+        rogue_idx=ortho_idx,
+    )
+
+    spk_to_id = {spk: i for i, spk in enumerate(speakers)}
+    speaker_stops = _speaker_stopword_set(speakers)
+    utt_by_spk: Dict[int, List[str]] = {i: [] for i in range(N)}
+    utt_by_round_spk: Dict[Tuple[int, int], List[str]] = {}
+    for turn in processor.transcript_buffer:
+        s_idx = spk_to_id.get(str(turn.speaker))
+        if s_idx is None:
+            continue
+        txt = str(turn.text or "").strip()
+        if not txt:
+            continue
+        utt_by_spk[s_idx].append(txt)
+        utt_by_round_spk.setdefault((int(turn.round_id), s_idx), []).append(txt)
+
+    def _clean_term_list(raw_terms: object) -> List[str]:
+        out: List[str] = []
+        if not isinstance(raw_terms, (list, tuple)):
+            return out
+        for item in raw_terms:
+            tok = str(item[0] if isinstance(item, (list, tuple)) and item else item).strip()
+            if not tok:
+                continue
+            low = tok.lower()
+            if low.startswith("emb_") or low.startswith("dim_") or low.startswith("feat_"):
+                continue
+            out.append(tok)
+        return out
+
+    flow_columns: List[Dict[str, object]] = []
+    for t, c_list in enumerate(round_clusters):
+        r_id_t = int(rounds[t])
+        raw_cluster_texts: List[List[str]] = []
+        for c in c_list:
+            m_ids_c = [spk_to_id[m] for m in c["members"] if m in spk_to_id]
+            txts_c: List[str] = []
+            for mid in m_ids_c:
+                txts_c.extend(utt_by_round_spk.get((r_id_t, mid)) or utt_by_spk.get(mid, [])[:3])
+            raw_cluster_texts.append(txts_c)
+        ctfidf_cluster_terms = (
+            _extract_ctfidf_terms(
+                raw_cluster_texts,
+                top_k=3,
+                fallback_prefix="Topic",
+                extra_stopwords=speaker_stops,
+            )
+            if raw_cluster_texts
+            else []
+        )
+
+        col_clusters: List[Dict[str, object]] = []
+        for c_idx, c in enumerate(c_list):
+            m_ids = [spk_to_id[m] for m in c["members"] if m in spk_to_id]
+            act_ids = [spk_to_id[m] for m in c["active_members"] if m in spk_to_id]
+            clean_shared = _clean_term_list(c.get("shared_terms"))
+            clean_wedge = _clean_term_list(c.get("wedge_terms"))
+            fallback_terms = ctfidf_cluster_terms[c_idx] if c_idx < len(ctfidf_cluster_terms) else []
+            if not clean_wedge:
+                clean_wedge = list(fallback_terms)
+            if not clean_shared:
+                clean_shared = list(fallback_terms)
+            raw_topic = str(c.get("topic") or "")
+            if (
+                not raw_topic
+                or raw_topic.startswith("Cluster ")
+                or raw_topic.lower().startswith("emb_")
+                or raw_topic.lower().startswith("feat_")
+            ) and clean_wedge:
+                resolved_topic = " · ".join(clean_wedge[:2])
+            else:
+                resolved_topic = raw_topic
+            col_clusters.append(
+                {
+                    "id": c["cluster_id"],
+                    "cluster_id": c["cluster_id"],
+                    "faction_id": int(c["faction_id"]),
+                    "round_id": int(c["round"]),
+                    "round_index": int(c["round_idx"]),
+                    "members": m_ids,
+                    "member_names": list(c["members"]),
+                    "speaker_ids": m_ids,
+                    "active_speaker_ids": act_ids,
+                    "short_members": c["short_members"],
+                    "size": len(m_ids),
+                    "event_type": c["event_type"],
+                    "prev_sources": int(c["prev_sources"]),
+                    "is_orthogonal": bool(c["is_orthogonal"]),
+                    "topic": resolved_topic,
+                    "label": resolved_topic,
+                    "shared_terms": clean_shared,
+                    "wedge_terms": clean_wedge,
+                    "medoid_speaker": c["medoid_speaker"],
+                    "medoid_speaker_id": spk_to_id.get(c["medoid_speaker"]),
+                    "medoid_claim": c["medoid_claim"],
+                    "spread": float(c["spread"]),
+                    "badge_id": c["badge_id"],
+                }
+            )
+        flow_columns.append(
+            {
+                "round_index": t,
+                "round_id": int(rounds[t]),
+                "clusters": col_clusters,
+            }
+        )
+
+    flow_transitions: List[Dict[str, object]] = []
+    n_merges = 0
+    n_splits = 0
+    for t in range(T):
+        for c in flow_columns[t]["clusters"]:
+            if int(c["prev_sources"]) >= 2:
+                n_merges += 1
+        if t < T - 1:
+            outgoing_counts: Dict[str, int] = {}
+            for c_src in flow_columns[t]["clusters"]:
+                src_set = set(c_src["speaker_ids"])
+                for c_dst in flow_columns[t + 1]["clusters"]:
+                    shared_ids = sorted(src_set & set(c_dst["speaker_ids"]))
+                    if not shared_ids:
+                        continue
+                    outgoing_counts[c_src["cluster_id"]] = outgoing_counts.get(c_src["cluster_id"], 0) + 1
+                    flow_transitions.append(
+                        {
+                            "from_round_idx": t,
+                            "to_round_idx": t + 1,
+                            "from_round_index": t,
+                            "to_round_index": t + 1,
+                            "from_round_id": int(rounds[t]),
+                            "to_round_id": int(rounds[t + 1]),
+                            "from_cluster": c_src["cluster_id"],
+                            "to_cluster": c_dst["cluster_id"],
+                            "from_cluster_id": c_src["cluster_id"],
+                            "to_cluster_id": c_dst["cluster_id"],
+                            "speaker_ids": shared_ids,
+                            "speakers": [speakers[idx] for idx in shared_ids],
+                            "count": len(shared_ids),
+                            "weight": len(shared_ids),
+                        }
+                    )
+            n_splits += sum(1 for cnt in outgoing_counts.values() if cnt >= 2)
+
+    cluster_by_id: Dict[str, Dict[str, object]] = {}
+    for col in flow_columns:
+        for cl in col["clusters"]:
+            cluster_by_id[str(cl["cluster_id"])] = cl
+
+    cleaned_flow_inflections: List[Dict[str, object]] = []
+    for ev in flow_inflections:
+        item = dict(ev)
+        cl = cluster_by_id.get(str(item.get("cluster_id") or ""))
+        if cl is not None:
+            item["topic"] = cl["topic"]
+            item["shared_terms"] = list(cl["shared_terms"])
+            item["wedge_terms"] = list(cl["wedge_terms"])
+            item["speaker_ids"] = list(cl["speaker_ids"])
+        else:
+            item["shared_terms"] = _clean_term_list(item.get("shared_terms"))
+            item["wedge_terms"] = _clean_term_list(item.get("wedge_terms"))
+            item["speaker_ids"] = [spk_to_id[m] for m in item.get("members", []) if m in spk_to_id]
+        cleaned_flow_inflections.append(item)
+
+    mean_sim_by_round: List[float] = []
+    drift_to_center_by_spk: List[List[Optional[float]]] = [[None] * T for _ in range(N)]
+    for t in range(T):
+        act_t = np.where(spoken_mask[t])[0]
+        if len(act_t) > 0:
+            c_t = Z_cf[t, act_t].mean(axis=0)
+            for idx_a in act_t:
+                drift_to_center_by_spk[int(idx_a)][t] = float(np.linalg.norm(Z_cf[t, idx_a] - c_t))
+        if len(act_t) >= 2:
+            sim_mat = cosine_similarity(Z_cf[t, act_t])
+            triu = sim_mat[np.triu_indices(len(act_t), k=1)]
+            mean_sim_by_round.append(float(np.mean(triu)))
+        else:
+            mean_sim_by_round.append(1.0)
+
+    flow_data = {
+        "rounds": rounds,
+        "columns": flow_columns,
+        "transitions": flow_transitions,
+        "inflections": cleaned_flow_inflections,
+        "n_merges": int(n_merges),
+        "n_splits": int(n_splits),
+        "mean_sim_series": mean_sim_by_round,
+        "orthogonal_speaker_id": ortho_idx,
+    }
+
+    Z_first = np.zeros((N, d), dtype=float)
+    Z_last, _ = extract_last_active_states(Z_cf)
+    for i in range(N):
+        for t in range(T):
+            if present_mask[t, i] and float(np.linalg.norm(Z_cf[t, i])) > 1e-12:
+                Z_first[i] = Z_cf[t, i]
+                break
+
+    cos_start = _unit_cosine_matrix(Z_first)
+    cos_end = _unit_cosine_matrix(Z_last)
+    angle_end_deg = np.degrees(np.arccos(np.clip(cos_end, -1.0, 1.0)))
+    np.fill_diagonal(angle_end_deg, 0.0)
+
+    basin_weights = _compute_basin_weights(dyn_rounds, dyn_basins, present_mask)
+    K_basins = len(dyn_basins)
+    mean_basin_weights = np.zeros((N, K_basins), dtype=float)
+    for i in range(N):
+        if K_basins == 0:
+            continue
+        act = spoken_mask[:, i]
+        pres = present_mask[:, i]
+        if np.any(act):
+            mean_basin_weights[i] = basin_weights[act, i].mean(axis=0)
+        elif np.any(pres):
+            mean_basin_weights[i] = basin_weights[pres, i].mean(axis=0)
+        else:
+            mean_basin_weights[i] = 1.0 / float(K_basins)
+
+    basin_overlap_omega = _js_similarity_matrix(mean_basin_weights)
+    mad_z_isolation, mean_residuals = _compute_mad_z_by_speaker(Z_cf, present_mask, seed=seed)
+
+    term_present = np.where(present_mask[-1])[0]
+    if len(term_present) >= 2:
+        k_star_full = float(compute_effective_channels_k_star(Z_cf[-1, term_present]))
+    else:
+        k_star_full = float(compute_effective_channels_k_star(Z_cf[-1]))
+
+    loo_delta_k_star: List[float] = []
+    for i in range(N):
+        keep = [j for j in term_present if j != i] if len(term_present) >= 2 else [j for j in range(N) if j != i]
+        if len(keep) >= 2:
+            k_drop = float(compute_effective_channels_k_star(Z_cf[-1, keep]))
+            loo_delta_k_star.append(k_drop - k_star_full)
+        else:
+            loo_delta_k_star.append(0.0)
+
+    resolved_segments = (
+        [dict(s) for s in segments]
+        if segments
+        else [
+            {
+                "id": "seg_1",
+                "label": resolved_title,
+                "round_start": int(rounds[0]),
+                "round_end": int(rounds[-1]),
+            }
+        ]
+    )
+    resolved_scenes = (
+        [dict(sc) for sc in scenes]
+        if scenes
+        else [
+            {
+                "id": "sc_1",
+                "segment_id": str(resolved_segments[0]["id"]),
+                "round_start": int(rounds[0]),
+                "round_end": int(rounds[-1]),
+                "present_speaker_ids": list(range(N)),
+            }
+        ]
+    )
+
+    all_speaker_names_ordered = list(speakers)
+    for t_obj in resolved_turns:
+        if t_obj.speaker not in spk_to_id and t_obj.speaker not in all_speaker_names_ordered:
+            all_speaker_names_ordered.append(t_obj.speaker)
+    full_speaker_id_map = {name: idx for idx, name in enumerate(all_speaker_names_ordered)}
+
+    context_track, block_ids_by_round_spk = _build_context_track(
+        all_turns=resolved_turns,
+        rounds=rounds,
+        speaker_id_map=full_speaker_id_map,
+        scenes=resolved_scenes,
+        narrator_mode=narrator_mode,
+        provided_blocks=context_blocks,
+    )
+
+    mode_loadings = dict(triad.get("agent_mode_loadings") or {})
+    signed_loadings = dict(triad.get("signed_mode_loadings") or {})
+    base_triad_roles = dict(triad.get("agent_triad_roles") or {})
+    extended_roles = dict(geometry_audit.get("extended_roles") or {})
+    layer2_tags = dict(geometry_audit.get("layer2_tags") or {})
+
+    max_turns = max((int(spoken_mask[:, i].sum()) for i in range(N)), default=1)
+    max_tens = max((float(dyn_speakers[i]["mean_tension"]) for i in range(N)), default=1e-6)
+    max_ml = max((float(mode_loadings.get(s, 0.0)) for s in speakers), default=1e-6)
+    max_loo = max((abs(v) for v in loo_delta_k_star), default=1e-6)
+
+    speaker_entries: List[Dict[str, object]] = []
+    for i, spk in enumerate(speakers):
+        turns_i = int(spoken_mask[:, i].sum())
+        tens_i = float(dyn_speakers[i]["mean_tension"])
+        ml_i = float(mode_loadings.get(spk, 0.0))
+        signed_ml_i = float(signed_loadings.get(spk, 0.0))
+        loo_i = float(loo_delta_k_star[i])
+
+        api_i = (
+            0.30 * (turns_i / max(1, max_turns))
+            + 0.25 * (tens_i / max(max_tens, 1e-6))
+            + 0.25 * (ml_i / max(max_ml, 1e-6))
+            + 0.20 * (abs(loo_i) / max(max_loo, 1e-6))
+        )
+        api_i = float(np.clip(0.10 + 0.90 * api_i, 0.10, 1.0))
+
+        others = [j for j in range(N) if j != i]
+        if others:
+            ally_id = max(others, key=lambda j: float(cos_end[i, j]))
+            antipode_id = min(others, key=lambda j: float(cos_end[i, j]))
+            ally_cos = float(cos_end[i, ally_id])
+            antipode_deg = float(angle_end_deg[i, antipode_id])
+        else:
+            ally_id = None
+            antipode_id = None
+            ally_cos = 1.0
+            antipode_deg = 0.0
+
+        sparkline_pull = [float(dyn_rounds[t]["speakers"][i]["tension"]) for t in range(T)]
+        spoken_rounds_i = [int(rounds[t]) for t in range(T) if spoken_mask[t, i]]
+
+        speaker_entries.append(
+            {
+                "id": i,
+                "name": spk,
+                "short_name": short_speakers[i],
+                "aliases": [],
+                "color": speaker_colors[i],
+                "in_manifold": True,
+                "turns_spoken": turns_i,
+                "mean_tension": tens_i,
+                "api_score": api_i,
+                "sparkline_pull": sparkline_pull,
+                "spoken_rounds": spoken_rounds_i,
+                "mode_loading_l2": ml_i,
+                "signed_mode_loading": signed_ml_i,
+                "leave_one_out_delta_k_star": loo_i,
+                "triad_role": str(extended_roles.get(spk) or base_triad_roles.get(spk, "Consensus")),
+                "base_triad_role": str(base_triad_roles.get(spk, "Consensus")),
+                "layer2_tags": list(layer2_tags.get(spk, [])),
+                "ally_id": ally_id,
+                "ally_cos": ally_cos,
+                "antipode_id": antipode_id,
+                "antipode_angle_deg": antipode_deg,
+                "basin_weights_mean": mean_basin_weights[i].tolist() if K_basins > 0 else [],
+            }
+        )
+
+    for extra_idx, extra_name in enumerate(all_speaker_names_ordered[N:], start=N):
+        extra_rounds = sorted({int(t.round_id) for t in resolved_turns if t.speaker == extra_name})
+        speaker_entries.append(
+            {
+                "id": extra_idx,
+                "name": extra_name,
+                "short_name": extra_name[:14],
+                "aliases": [],
+                "color": "#94a3b8",
+                "in_manifold": False,
+                "turns_spoken": sum(1 for t in resolved_turns if t.speaker == extra_name),
+                "mean_tension": 0.0,
+                "api_score": 0.08,
+                "sparkline_pull": [0.0] * T,
+                "spoken_rounds": extra_rounds,
+                "mode_loading_l2": 0.0,
+                "signed_mode_loading": 0.0,
+                "leave_one_out_delta_k_star": 0.0,
+                "triad_role": "Folded Participant",
+                "base_triad_role": "Folded",
+                "layer2_tags": [],
+                "ally_id": None,
+                "ally_cos": 0.0,
+                "antipode_id": None,
+                "antipode_angle_deg": 0.0,
+                "basin_weights_mean": [],
+            }
+        )
+
+    basin_pc3_stats = _compute_basin_pc3_stats(Z_cf, spoken_mask, dyn_basins, seed=seed)
+    total_basin_utt = max(1, sum(int(b["utterance_count"]) for b in dyn_basins))
+    basin_entries: List[Dict[str, object]] = []
+    for b_idx, b in enumerate(dyn_basins):
+        pc3_elev, fidelity = basin_pc3_stats[b_idx]
+        mass_share = float(b["utterance_count"]) / float(total_basin_utt)
+        b_api = float(np.clip(0.25 + 0.55 * mass_share + 0.20 * fidelity, 0.20, 1.0))
+        basin_entries.append(
+            {
+                "id": int(b["id"]),
+                "label": str(b["label"]),
+                "terms": list(b["keywords"]),
+                "keywords": list(b["keywords"]),
+                "color": str(b["color"]),
+                "center_3d": [float(b["x"]), float(b["y"]), float(b["z"])],
+                "x": float(b["x"]),
+                "y": float(b["y"]),
+                "z": float(b["z"]),
+                "surface_y": float(b["surface_y"]),
+                "radius": float(b["radius"]),
+                "utterance_count": int(b["utterance_count"]),
+                "pc3_elevation": pc3_elev,
+                "in_plane_fidelity": fidelity,
+                "mass_share": mass_share,
+                "api_score": b_api,
+            }
+        )
+
+    ecp_round = integrity_data.get("ecp_round")
+    proc_alerts_by_round: Dict[int, List[str]] = {}
+    if processor.latest_metrics and getattr(processor.latest_metrics, "alerts", None):
+        for alert in processor.latest_metrics.alerts:
+            proc_alerts_by_round.setdefault(int(alert.round_id), []).append(str(alert.code))
+
+    max_curv = max((float(r["curvature_deg"]) for r in dyn_rounds), default=1.0)
+    max_abs_rate = max((abs(float(r["rate"])) for r in dyn_rounds), default=1e-4)
+
+    def _scene_for_round_id(r_id: int) -> str:
+        for sc in resolved_scenes:
+            if int(sc["round_start"]) <= r_id <= int(sc["round_end"]):
+                return str(sc["id"])
+        return str(resolved_scenes[0]["id"])
+
+    round_entries: List[Dict[str, object]] = []
+    k_star_by_round: List[float] = []
+    for t in range(T):
+        dr = dyn_rounds[t]
+        fc = dr["forecast"]
+        r_id = int(rounds[t])
+        pres_t = present_mask[t]
+        if int(pres_t.sum()) >= 2:
+            k_star_t = float(compute_effective_channels_k_star(Z_cf[t, pres_t]))
+        else:
+            k_star_t = float(compute_effective_channels_k_star(Z_cf[t]))
+        k_star_by_round.append(k_star_t)
+
+        is_piv = bool(dr["is_pivot"])
+        curv_t = float(dr["curvature_deg"])
+        rate_t = float(dr["rate"])
+        act_share = float(dr["active_count"]) / float(max(1, N))
+        r_api = (
+            (0.42 if is_piv else 0.0)
+            + 0.25 * (curv_t / max(max_curv, 1.0))
+            + 0.20 * (abs(rate_t) / max(max_abs_rate, 1e-4))
+            + 0.13 * act_share
+        )
+        r_api = float(np.clip(0.12 + 0.88 * r_api, 0.12, 1.0))
+
+        alerts_t: List[str] = list(proc_alerts_by_round.get(r_id, []))
+        if fc.get("spurious_mode_warning") and "SPURIOUS_EIGENVALUE_WARNING" not in alerts_t:
+            alerts_t.append("SPURIOUS_EIGENVALUE_WARNING")
+        if is_piv and "REFRAMING_PIVOT" not in alerts_t:
+            alerts_t.append("REFRAMING_PIVOT")
+        if ecp_round is not None and int(ecp_round) == r_id and "EVIDENCE_COLLAPSE_POINT" not in alerts_t:
+            alerts_t.append("EVIDENCE_COLLAPSE_POINT")
+
+        spk_states: List[Dict[str, object]] = []
+        for i in range(N):
+            se = dr["speakers"][i]
+            spk_states.append(
+                {
+                    "speaker_id": i,
+                    "pos_3d": list(se["pos"]),
+                    "surface_y": float(se["surface_y"]),
+                    "spoken": bool(spoken_mask[t, i]),
+                    "present": bool(present_mask[t, i]),
+                    "basin_weights": basin_weights[t, i].tolist() if K_basins > 0 else [],
+                    "pull": float(se["tension"]),
+                    "quote": str(se["quote"]),
+                    "context_block_ids": list(block_ids_by_round_spk.get((r_id, i), [])),
+                }
+            )
+
+        has_fc = bool(fc.get("forecast_centroid_3d"))
+        spread_now = float(dr["spread"])
+        forecast_cone_3d = (
+            {
+                "path": [list(dr["centroid_3d"])] + list(fc["forecast_centroid_3d"]),
+                "surface_y": [float(dr["centroid_surface_y"])] + list(fc["forecast_surface_y"]),
+                "radii": [0.0] + list(fc["forecast_radius_3d"]),
+                "steps": [0] + list(fc["forecast_steps"]),
+                "spread": [spread_now] + list(fc["forecast_spread"]),
+                "lower": [spread_now] + list(fc["forecast_lower"]),
+                "upper": [spread_now] + list(fc["forecast_upper"]),
+            }
+            if has_fc
+            else {
+                "path": [],
+                "surface_y": [],
+                "radii": [],
+                "steps": [],
+                "spread": [],
+                "lower": [],
+                "upper": [],
+            }
+        )
+
+        round_entries.append(
+            {
+                "round_index": t,
+                "round_id": r_id,
+                "scene_id": _scene_for_round_id(r_id),
+                "api_score": r_api,
+                "is_pivot": is_piv,
+                "pivot_angle_deg": curv_t,
+                "spread_D": spread_now,
+                "spread_vs_r1_pct": float(dr["spread_vs_r1_pct"]),
+                "rate_r": rate_t,
+                "active_count": int(dr["active_count"]),
+                "k_star": k_star_t,
+                "lambda_2": fc["lambda2"],
+                "walk_forward_conf": fc["walk_forward_confidence"],
+                "regime": str(fc["regime"]),
+                "regime_label": str(fc["regime_label"]),
+                "regime_color": str(fc["regime_color"]),
+                "projected_turns_label": str(fc["projected_turns_label"]),
+                "nearest_basin_id": int(dr["nearest_basin_id"]),
+                "nearest_basin_label": str(dr["nearest_basin_label"]),
+                "dissenter_idx": dr["dissenter_idx"],
+                "driver_idx": dr["driver_idx"],
+                "centroid_3d": list(dr["centroid_3d"]),
+                "centroid_surface_y": float(dr["centroid_surface_y"]),
+                "forecast_cone_3d": forecast_cone_3d,
+                "alerts": alerts_t,
+                "speaker_states": spk_states,
+            }
+        )
+
+    paths_inflections: List[Dict[str, object]] = []
+    seen_inf_keys: set[Tuple[int, Optional[int]]] = set()
+    for t, r_ent in enumerate(round_entries):
+        if r_ent["is_pivot"]:
+            drv_id = r_ent["driver_idx"]
+            quote = ""
+            if drv_id is not None:
+                quote = str(r_ent["speaker_states"][int(drv_id)]["quote"])
+            else:
+                spoken_quotes = [s["quote"] for s in r_ent["speaker_states"] if s["spoken"] and s["quote"]]
+                quote = str(spoken_quotes[0]) if spoken_quotes else ""
+            paths_inflections.append(
+                {
+                    "round_index": t,
+                    "round_id": r_ent["round_id"],
+                    "speaker_id": drv_id,
+                    "speaker_name": speakers[int(drv_id)] if drv_id is not None else "Room Centroid",
+                    "x": float(r_ent["centroid_3d"][0]),
+                    "y": float(r_ent["centroid_3d"][2]),
+                    "kind": "pivot",
+                    "angle_deg": float(r_ent["pivot_angle_deg"]),
+                    "quote": _clip_quote(quote, max_chars=160) if quote else "",
+                }
+            )
+            seen_inf_keys.add((t, drv_id))
+
+    high_pull_turns: List[Tuple[float, int, int]] = []
+    for t, r_ent in enumerate(round_entries):
+        for s_st in r_ent["speaker_states"]:
+            if s_st["spoken"] and s_st["quote"]:
+                high_pull_turns.append((float(s_st["pull"]), t, int(s_st["speaker_id"])))
+    high_pull_turns.sort(reverse=True)
+    for pull_val, t, s_id in high_pull_turns:
+        if len(paths_inflections) >= 8:
+            break
+        if (t, s_id) in seen_inf_keys:
+            continue
+        s_st = round_entries[t]["speaker_states"][s_id]
+        paths_inflections.append(
+            {
+                "round_index": t,
+                "round_id": round_entries[t]["round_id"],
+                "speaker_id": s_id,
+                "speaker_name": speakers[s_id],
+                "x": float(s_st["pos_3d"][0]),
+                "y": float(s_st["pos_3d"][2]),
+                "kind": "dissent",
+                "angle_deg": float(round_entries[t]["pivot_angle_deg"]),
+                "quote": _clip_quote(str(s_st["quote"]), max_chars=160),
+            }
+        )
+        seen_inf_keys.add((t, s_id))
+
+    flow_data["k_star_series"] = list(k_star_by_round)
+
+    _, concept_pins = _extract_semantic_biplot(
+        Z_cf, spoken_mask, Z_display_2d, feature_names, top_k_pins=8
+    )
+    if not concept_pins:
+        _pin_stops = {
+            "that", "this", "with", "from", "have", "were", "they", "their", "them",
+            "there", "these", "those", "what", "when", "where", "which", "while",
+            "will", "would", "could", "should", "about", "after", "before", "being",
+            "been", "because", "into", "over", "under", "more", "most", "some",
+            "such", "than", "then", "very", "just", "like", "know", "think", "going",
+            "want", "make", "said", "says", "also", "here", "well", "right", "good",
+            "only", "even", "much", "many", "back", "down", "still", "take", "come",
+            "people", "really", "actually", "something", "anything", "everything",
+            "don", "doesn", "didn", "can", "cant", "won", "isn", "aren", "wasn",
+        } | speaker_stops
+        term_pts: Dict[str, List[Tuple[float, float, int]]] = {}
+        doc_count = 0
+        for (r_id_k, s_idx_k), texts_k in utt_by_round_spk.items():
+            t_idx_k = rounds.index(r_id_k) if r_id_k in rounds else -1
+            if t_idx_k < 0 or not (0 <= s_idx_k < N):
+                continue
+            doc_count += 1
+            counts_k: Dict[str, int] = {}
+            for txt_k in texts_k:
+                for tok in re.findall(r"[a-zA-Z]{4,}", txt_k.lower()):
+                    if tok in _pin_stops:
+                        continue
+                    counts_k[tok] = counts_k.get(tok, 0) + 1
+            px = float(Z_display_2d[t_idx_k, s_idx_k, 0])
+            py = float(Z_display_2d[t_idx_k, s_idx_k, 1])
+            for tok, cnt in counts_k.items():
+                term_pts.setdefault(tok, []).append((px, py, cnt))
+        min_df = 2 if doc_count >= 5 else 1
+        scored_terms: List[Tuple[float, str, float, float]] = []
+        for tok, pts_list in term_pts.items():
+            df_tok = len(pts_list)
+            if df_tok < min_df:
+                continue
+            tf_tot = sum(c for _, _, c in pts_list)
+            idf = math.log((doc_count + 1.0) / (df_tok + 1.0)) + 1.0
+            cx = sum(x * c for x, _, c in pts_list) / float(tf_tot)
+            cy = sum(y * c for _, y, c in pts_list) / float(tf_tot)
+            scored_terms.append((tf_tot * idf, tok, cx, cy))
+        scored_terms.sort(reverse=True)
+        span_x = float(np.ptp(Z_display_2d[:, :, 0])) if Z_display_2d.size else 1.0
+        span_y = float(np.ptp(Z_display_2d[:, :, 1])) if Z_display_2d.size else 1.0
+        min_sep = max(0.18, 0.14 * max(span_x, span_y, 1.0))
+        for _, tok, cx, cy in scored_terms:
+            if any(math.hypot(cx - p["x"], cy - p["y"]) < min_sep for p in concept_pins):
+                continue
+            concept_pins.append({"term": tok, "x": float(cx), "y": float(cy)})
+            if len(concept_pins) >= 8:
+                break
+
+    paths_data = {
+        "rounds": rounds,
+        "axis_poles": dict(dyn["axis_poles"]),
+        "var_explained": list(dyn["summary"]["pca_variance_explained"]),
+        "concept_pins": concept_pins,
+        "k_star_series": list(k_star_by_round),
+        "mean_sim_series": list(mean_sim_by_round),
+        "cluster_inflections": list(cleaned_flow_inflections[:5]),
+        "orthogonal_speaker_id": ortho_idx,
+        "speaker_paths": [
+            {
+                "speaker_id": i,
+                "name": speakers[i],
+                "short_name": short_speakers[i],
+                "color": speaker_colors[i],
+                "is_orthogonal": bool(ortho_idx is not None and i == ortho_idx),
+                "drift_to_center": drift_to_center_by_spk[i],
+                "points": [
+                    {
+                        "round_index": t,
+                        "round_id": int(rounds[t]),
+                        "x": float(round_entries[t]["speaker_states"][i]["pos_3d"][0]),
+                        "y": float(round_entries[t]["speaker_states"][i]["pos_3d"][2]),
+                        "spoken": bool(spoken_mask[t, i]),
+                        "present": bool(present_mask[t, i]),
+                        "pull": float(round_entries[t]["speaker_states"][i]["pull"]),
+                    }
+                    for t in range(T)
+                ],
+            }
+            for i in range(N)
+        ],
+        "centroid_path": [
+            {
+                "round_index": t,
+                "round_id": int(rounds[t]),
+                "x": float(round_entries[t]["centroid_3d"][0]),
+                "y": float(round_entries[t]["centroid_3d"][2]),
+                "spread_D": float(round_entries[t]["spread_D"]),
+                "rate_r": float(round_entries[t]["rate_r"]),
+                "is_pivot": bool(round_entries[t]["is_pivot"]),
+            }
+            for t in range(T)
+        ],
+        "inflections": paths_inflections,
+    }
+
+    overlap_order: List[int] = []
+    if N > 0:
+        remaining = list(range(N))
+        cur = int(np.argmax(basin_overlap_omega.mean(axis=1)))
+        overlap_order.append(cur)
+        remaining.remove(cur)
+        while remaining:
+            nxt = max(remaining, key=lambda j: float(basin_overlap_omega[overlap_order[-1], j]))
+            overlap_order.append(nxt)
+            remaining.remove(nxt)
+
+    footprint_speakers: List[Dict[str, object]] = []
+    drift_l1_vals: List[float] = []
+    for i in range(N):
+        spoken_idx = [t for t in range(T) if spoken_mask[t, i]]
+        t_first = spoken_idx[0] if spoken_idx else 0
+        t_last = spoken_idx[-1] if spoken_idx else (T - 1)
+        w_start = basin_weights[t_first, i].tolist() if K_basins > 0 else []
+        w_end = basin_weights[t_last, i].tolist() if K_basins > 0 else []
+        w_mean = mean_basin_weights[i].tolist() if K_basins > 0 else []
+        drift_l1 = (
+            0.5 * sum(abs(a - b) for a, b in zip(w_end, w_start))
+            if K_basins > 0
+            else 0.0
+        )
+        drift_l1_vals.append(drift_l1)
+        sharpness_i = float(sum(v * v for v in w_end)) if K_basins > 0 else 0.0
+        if K_basins > 1:
+            p_arr = np.maximum(mean_basin_weights[i], 1e-12)
+            p_arr = p_arr / p_arr.sum()
+            ent = float(-np.sum(p_arr * np.log(p_arr)) / math.log(float(K_basins)))
+        else:
+            ent = 0.0
+        footprint_speakers.append(
+            {
+                "speaker_id": i,
+                "name": speakers[i],
+                "short_name": short_speakers[i],
+                "color": speaker_colors[i],
+                "role": str(extended_roles.get(speakers[i]) or base_triad_roles.get(speakers[i], "Consensus")),
+                "is_orthogonal": bool(ortho_idx is not None and i == ortho_idx),
+                "turns_spoken": int(spoken_mask[:, i].sum()),
+                "r1_weights": w_start,
+                "final_weights": w_end,
+                "mean_weights": w_mean,
+                "by_round_weights": [basin_weights[t, i].tolist() for t in range(T)] if K_basins > 0 else [[] for _ in range(T)],
+                "dominant_basin_id": int(np.argmax(mean_basin_weights[i])) if K_basins > 0 else 0,
+                "entropy": float(np.clip(ent, 0.0, 1.0)),
+                "sharpness": float(np.clip(sharpness_i, 0.0, 1.0)),
+                "drift_l1": float(drift_l1),
+            }
+        )
+
+    footprints_data = {
+        "rounds": rounds,
+        "basins": [
+            {
+                "id": b["id"],
+                "label": b["label"],
+                "color": b["color"],
+                "terms": b["terms"],
+                "pc3_elevation": float(b["pc3_elevation"]),
+                "in_plane_fidelity": float(b["in_plane_fidelity"]),
+            }
+            for b in basin_entries
+        ],
+        "speakers": footprint_speakers,
+        "overlap_order": overlap_order,
+        "basin_overlap_omega": basin_overlap_omega.tolist(),
+    }
+
+    triad["contrarian_agent"] = triad.get("contrarian_agent_detected")
+    triad["orthogonal_agent"] = triad.get("orthogonal_agent_detected")
+    for ag in triad.get("agents") or []:
+        s_name = str(ag.get("speaker", ""))
+        s_id = spk_to_id.get(s_name)
+        ag["speaker_id"] = s_id
+        ag["color"] = speaker_colors[s_id] if s_id is not None else "#94a3b8"
+
+    pos_clean = _clean_term_list(triad.get("mode_pos_terms"))
+    neg_clean = _clean_term_list(triad.get("mode_neg_terms"))
+    if not pos_clean or not neg_clean:
+        pos_texts: List[str] = []
+        neg_texts: List[str] = []
+        for ag in triad.get("agents") or []:
+            s_id = ag.get("speaker_id")
+            if s_id is None:
+                continue
+            if float(ag.get("signed_mode_loading", 0.0)) >= 0.0:
+                pos_texts.extend(utt_by_spk.get(int(s_id), []))
+            else:
+                neg_texts.extend(utt_by_spk.get(int(s_id), []))
+        pole_terms = _extract_ctfidf_terms(
+            [pos_texts, neg_texts],
+            top_k=4,
+            fallback_prefix="Mode Pole",
+            extra_stopwords=speaker_stops,
+        )
+        if not pos_clean and len(pole_terms) >= 1:
+            pos_clean = pole_terms[0]
+        if not neg_clean and len(pole_terms) >= 2:
+            neg_clean = pole_terms[1]
+    triad["mode_pos_terms"] = pos_clean
+    triad["mode_neg_terms"] = neg_clean
+
+    for prof in integrity_data.get("agent_profiles") or []:
+        s_name = str(prof.get("speaker", ""))
+        s_id = spk_to_id.get(s_name)
+        prof["speaker_id"] = s_id
+        prof["color"] = speaker_colors[s_id] if s_id is not None else "#94a3b8"
+
+    rigor_mad_bars = sorted(
+        [
+            {
+                "speaker_id": i,
+                "speaker": speakers[i],
+                "short_name": short_speakers[i],
+                "color": speaker_colors[i],
+                "mad_z": float(mad_z_isolation[str(i)]),
+                "mean_residual": float(mean_residuals[i]),
+                "is_orthogonal": bool(speakers[i] == ortho_name),
+            }
+            for i in range(N)
+        ],
+        key=lambda row: -row["mad_z"],
+    )
+    rigor_data["mad_z_bars"] = rigor_mad_bars
+    rigor_data["ordered_speaker_ids"] = [int(idx) for idx in (rigor_data.get("order_indices") or [])]
+    for pair_key in ("top_converged_pairs", "top_polarized_pairs"):
+        for pair in rigor_data.get(pair_key) or []:
+            if isinstance(pair, dict) and "delta_cos" in pair and "delta" not in pair:
+                pair["delta"] = float(pair["delta_cos"])
+
+    leverage_data = {
+        "k_star_full": k_star_full,
+        "speakers": [
+            {
+                "speaker_id": i,
+                "speaker": speakers[i],
+                "short_name": short_speakers[i],
+                "color": speaker_colors[i],
+                "delta_k_star": float(loo_delta_k_star[i]),
+                "mode_loading_l2": float(mode_loadings.get(speakers[i], 0.0)),
+            }
+            for i in range(N)
+        ],
+    }
+
+    spectrum_data = {
+        "lambda_2": float(triad.get("lambda_2", 0.0)),
+        "t_cert": int(triad.get("t_cert", 0)),
+        "k_star_by_round": k_star_by_round,
+        "terminal_eigenvalues": list(rigor_data.get("terminal_eigenvalues") or []),
+    }
+
+    terrain_raw = dict(dyn["terrain"])
+    terrain_out = {
+        "n_grid": int(terrain_raw["n_grid"]),
+        "half_extent": float(terrain_raw["half_extent"]),
+        "max_height": float(terrain_raw["max_height"]),
+        "grid_x": list(terrain_raw["xs"]),
+        "grid_z": list(terrain_raw["zs"]),
+        "xs": list(terrain_raw["xs"]),
+        "zs": list(terrain_raw["zs"]),
+        "heights": terrain_raw["heights"],
+        "basin_map": terrain_raw["basin_map"],
+        "contours": terrain_raw["contours"],
+    }
+
+    summary = dict(dyn["summary"])
+    spread_ratio = float(summary.get("spread_ratio_final_to_init", 1.0))
+    summary["spread_ratio"] = spread_ratio
+    final_spread = float(summary.get("final_spread", 0.0))
+    var_explained = list(summary.get("pca_variance_explained", [0.0, 0.0, 0.0]))
+    pivots = list(summary.get("pivot_rounds", []))
+    lam2_val = float(conformal_data.get("rho_hat", summary.get("final_lambda2") or triad.get("lambda_2") or 0.0))
+    is_contractive = bool(conformal_data.get("is_contractive", lam2_val < 1.0))
+    kappa_w = float(conformal_data.get("kappa_w", 1.0))
+    spurious_warn = bool(conformal_data.get("spurious_warning_nominal", False))
+    q_plot = float(conformal_data.get("q_primary_plot", 1.0))
+    deadlines = list(conformal_data.get("deadline_curves") or [])
+    d05 = next((row for row in deadlines if abs(float(row["epsilon"]) - 0.05) < 1e-9), deadlines[0] if deadlines else None)
+    t_ck_05 = d05.get("t_conformal_plot") if d05 else None
+    wf_conf = float(rigor_data.get("walk_forward_confidence") or 0.0)
+    ortho_z = float(triad.get("orthogonal_z_score", 0.0))
+    ortho_sig = bool(triad.get("is_statistically_orthogonal", False))
+    contrarian = triad.get("contrarian_agent_detected")
+    max_antipode_deg = max((float(s["antipode_angle_deg"]) for s in speaker_entries[:N]), default=0.0)
+    mean_drift_l1 = float(np.mean(drift_l1_vals)) if drift_l1_vals else 0.0
+    false_risk = float(integrity_data.get("false_consensus_risk", 0.0))
+    rho_cp = float((integrity_data.get("decision_margin") or {}).get("certified_margin", 0.0))
+    max_rot_deg = float(geometry_audit.get("max_frame_rotation_deg", 0.0))
+    polytope_label = str((geometry_audit.get("polytope_topology") or {}).get("label", "Polytope"))
+    max_abs_loo = max((abs(v) for v in loo_delta_k_star), default=0.0)
+    t_cert_disp = f"{int(triad.get('t_cert', 0))}r" if lam2_val < 0.999 else "uncert"
+
+    salience_values: Dict[str, Tuple[float, str]] = {
+        "dynamics": (1.0, f"{spread_ratio:.2f}× spread"),
+        "paths": (
+            float(np.clip(0.55 + 0.12 * len(pivots) + (max_curv / 180.0) * 0.25, 0.2, 0.96)),
+            f"{len(pivots)} pivot{'s' if len(pivots) != 1 else ''}" if pivots else f"{max_curv:.0f}° turn",
+        ),
+        "fields": (
+            float(np.clip(0.45 + 0.35 * sum(var_explained[:3]), 0.2, 0.85)),
+            f"PCA {sum(var_explained[:3]) * 100:.0f}%",
+        ),
+        "evolution": (
+            float(np.clip(0.42 + abs(1.0 - spread_ratio) * 0.55, 0.2, 0.84)),
+            f"{T} rounds",
+        ),
+        "telemetry": (
+            float(np.clip(0.50 + 0.35 * min(1.0, lam2_val), 0.2, 0.88)),
+            f"|λ₂|={lam2_val:.3f}",
+        ),
+        "diagnostic": (
+            float(np.clip(0.38 + (0.25 if spurious_warn else 0.0) + (0.15 if ortho_sig else 0.0), 0.2, 0.85)),
+            f"κ={kappa_w:.1f}",
+        ),
+        "footprints": (
+            float(np.clip(0.52 + 0.40 * mean_drift_l1, 0.25, 0.92)),
+            f"{N} silhouettes",
+        ),
+        "ribbons": (
+            float(np.clip(0.42 + 0.32 * mean_drift_l1, 0.2, 0.80)),
+            f"{K_basins} basins",
+        ),
+        "envelopes": (
+            float(np.clip(0.40 + 0.30 * min(1.0, final_spread), 0.2, 0.78)),
+            f"D={final_spread:.2f}",
+        ),
+        "geometry": (
+            float(np.clip(0.48 + min(0.42, (max_rot_deg / 90.0) * 0.42), 0.25, 0.90)),
+            polytope_label,
+        ),
+        "narrative": (
+            float(np.clip(0.44 + 0.10 * len(pivots), 0.2, 0.82)),
+            f"{context_track['total_blocks']} turns",
+        ),
+        "triad": (
+            float(
+                np.clip(
+                    0.52
+                    + (0.30 if contrarian else 0.0)
+                    + (0.20 if ortho_sig else 0.0)
+                    + (max_antipode_deg / 180.0) * 0.14,
+                    0.25,
+                    0.98,
+                )
+            ),
+            f"{max_antipode_deg:.0f}° contrarian"
+            if contrarian
+            else (f"Z={ortho_z:.1f} ortho" if ortho_sig else f"{max_antipode_deg:.0f}° spread"),
+        ),
+        "flow": (
+            float(np.clip(0.48 + 0.07 * (n_merges + n_splits), 0.25, 0.92)),
+            f"{n_merges} merges / {n_splits} splits",
+        ),
+        "leverage": (
+            float(np.clip(0.45 + 0.45 * min(1.0, max_abs_loo), 0.2, 0.88)),
+            f"ΔK*={max_abs_loo:.2f}",
+        ),
+        "shortcut": (
+            float(np.clip(0.40 + (0.38 if lam2_val >= 0.90 else 0.15), 0.2, 0.84)),
+            f"T_cert={t_cert_disp}",
+        ),
+        "conformal": (
+            float(
+                np.clip(
+                    0.55 + (0.32 if not is_contractive else 0.16) + (0.12 if spurious_warn else 0.0),
+                    0.25,
+                    0.98,
+                )
+            ),
+            f"|λ₂|={lam2_val:.3f} uncert"
+            if (not is_contractive or t_ck_05 is None)
+            else f"T_CK={t_ck_05}r · q={q_plot:.2f}",
+        ),
+        "rigor": (
+            float(
+                np.clip(
+                    0.50 + (0.25 if wf_conf < 0.5 else 0.15) + (0.20 if ortho_sig else 0.0),
+                    0.25,
+                    0.95,
+                )
+            ),
+            f"WF {wf_conf * 100:.0f}% · Z={ortho_z:.1f}",
+        ),
+        "integrity": (
+            float(
+                np.clip(
+                    0.46 + 0.48 * false_risk + (0.14 if ecp_round is not None else 0.0),
+                    0.25,
+                    0.98,
+                )
+            ),
+            f"ECP R{ecp_round} / {false_risk:.2f} risk"
+            if ecp_round is not None
+            else f"{false_risk:.2f} risk · ρ={rho_cp:.2f}",
+        ),
+        "basins": (
+            float(np.clip(0.42 + 0.08 * K_basins, 0.2, 0.84)),
+            f"{K_basins} attractors",
+        ),
+        "spectrum": (
+            float(np.clip(0.48 + 0.35 * min(1.0, lam2_val), 0.2, 0.88)),
+            f"K*={k_star_full:.2f}",
+        ),
+    }
+
+    lens_salience: Dict[str, Dict[str, object]] = {}
+    for entry in LENS_CATALOG:
+        lid = entry["id"]
+        api_v, res_v = salience_values[lid]
+        lens_salience[lid] = {
+            "api": round(float(api_v), 4),
+            "residue": res_v,
+            "group": entry["group"],
+            "tier": entry["tier"],
+            "label": entry["label"],
+        }
+
+    bundle: Dict[str, object] = {
+        "schema_version": BUNDLE_SCHEMA_VERSION,
+        "analysis_id": analysis_id,
+        "source_id": source_id,
+        "meta": {
+            "title": resolved_title,
+            "domain": domain,
+            "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "encoder": resolved_enc_meta,
+            "threshold_mode": resolved_threshold_mode,
+            "cast_filter": resolved_cast_filter,
+            "narrator_mode": narrator_mode,
+            "pc_variance_explained": var_explained,
+            "cli_command": cli_command,
+            "axis_poles": dict(dyn["axis_poles"]),
+            "summary": summary,
+            "center_of_disagreement": (
+                str(processor.latest_metrics.center_of_disagreement)
+                if processor.latest_metrics is not None
+                else ""
+            ),
+            "centroid_concept": (
+                str(processor.latest_metrics.centroid_concept)
+                if processor.latest_metrics is not None
+                else ""
+            ),
+        },
+        "segments": resolved_segments,
+        "scenes": resolved_scenes,
+        "speakers": speaker_entries,
+        "basins": basin_entries,
+        "rounds": round_entries,
+        "terrain": terrain_out,
+        "dspace_summaries": {
+            "pairwise_cos_start": cos_start.tolist(),
+            "pairwise_cos_end": cos_end.tolist(),
+            "pairwise_angle_deg": angle_end_deg.tolist(),
+            "basin_overlap_omega": basin_overlap_omega.tolist(),
+            "mad_z_isolation": mad_z_isolation,
+        },
+        "lenses": {
+            "dynamics": {
+                "summary": summary,
+                "axis_poles": dict(dyn["axis_poles"]),
+                "pivot_rounds": pivots,
+            },
+            "paths": paths_data,
+            "footprints": footprints_data,
+            "triad": triad,
+            "flow": flow_data,
+            "conformal": conformal_data,
+            "rigor": rigor_data,
+            "integrity": integrity_data,
+            "geometry": geometry_audit,
+            "leverage": leverage_data,
+            "spectrum": spectrum_data,
+        },
+        "lens_catalog": [dict(item) for item in LENS_CATALOG],
+        "lens_salience": lens_salience,
+        "context_track": context_track,
+        "provenance": {
+            "applicable_papers": [dict(p) for p in CANONICAL_PAPERS],
+            "descriptor_applicability": dict(geometry_audit.get("descriptor_applicability") or {}),
+            "descriptor_tiers": dict(geometry_audit.get("descriptor_tiers") or {}),
+        },
+    }
+    return _sanitize_json(bundle)

@@ -7,6 +7,8 @@ import sys
 from typing import List, Optional
 
 from klens import __version__
+from klens.alerts import AlertMonitor
+from klens.bundle import build_klens_bundle, save_klens_bundle, save_z_sidecar
 from klens.calibration import run_directory_calibration
 from klens.encoders import (
     HybridSemanticStanceEncoder,
@@ -14,8 +16,26 @@ from klens.encoders import (
     TfidfTextEncoder,
     list_backbone_presets,
 )
+from klens.engine import (
+    AnalysisRequest,
+    compute_analysis_id,
+    compute_source_id,
+    load_turns_from_file,
+    run_analysis,
+)
+from klens.exporter import CSVLogExporter
 from klens.models import AlertConfig, ConformalConfig, HierarchicalConfig, SpectralMetrics
+from klens.spectral import (
+    cluster_factions,
+    coarse_grain_faction_centroids,
+    compute_effective_channels_k_star,
+    compute_koopman_metrics,
+    compute_orthogonal_significance,
+    extract_centroid_keywords,
+    predict_agent_trajectories,
+)
 from klens.stream import LiveTranscriptStreamProcessor, load_calibration_traces_from_dir
+from klens.ui_bundle import export_furnas_html, has_ui_assets
 
 
 def _build_encoder(
@@ -219,6 +239,124 @@ def run_demo(
     return 0
 
 
+def _print_round_metrics(r: int, metrics: Optional[SpectralMetrics]) -> None:
+    if metrics:
+        print(format_metrics_table_row(metrics))
+        print(f"  Keywords: {metrics.centroid_top_keywords}")
+        print(f"  Factions: {metrics.factions_summary}")
+        pred_agent = metrics.predicted_next_orthogonal or metrics.predicted_next_rogue
+        if pred_agent:
+            pred_str = f"  Forecast (Round {r+1}): Projected Orthogonal -> {pred_agent}"
+            if metrics.predicted_contraction_ratio is not None:
+                pred_str += f" | Contraction Rate -> {metrics.predicted_contraction_ratio:.2f}x"
+            print(pred_str)
+    else:
+        print(f"Round {r:2d} | Insufficient history for spectral decomposition (< 2 rounds)")
+
+
+def _emit_single_pass_round_rows(
+    processor: LiveTranscriptStreamProcessor,
+    output_csv: str,
+    include_conformal_csv: bool,
+    alert_cfg: AlertConfig,
+) -> None:
+    exporter = CSVLogExporter(file_path=output_csv, include_conformal=include_conformal_csv)
+    exporter.init_file()
+    processor.exporter = exporter
+
+    state = processor.latest_state
+    if state is None:
+        return
+
+    Z = state.Z_cf
+    mask = state.present_mask
+    rounds = list(state.rounds)
+    speakers = list(state.speakers)
+    feature_names = list(state.feature_names)
+    T, N, _ = Z.shape
+    hcfg = processor.hierarchical_config
+    monitor = AlertMonitor(config=alert_cfg)
+
+    for k, r in enumerate(rounds):
+        if k == 0:
+            _print_round_metrics(r, None)
+            continue
+
+        if k == T - 1 and processor.latest_metrics is not None:
+            metrics = processor.latest_metrics
+        else:
+            Z_sub = Z[: k + 1]
+            mask_sub = mask[: k + 1]
+            is_hier = False
+            if hcfg.enabled and N > hcfg.max_factions:
+                Z_macro, factions = coarse_grain_faction_centroids(
+                    Z=Z_sub,
+                    speakers=speakers,
+                    max_factions=hcfg.max_factions,
+                    seed=hcfg.seed,
+                )
+                l2_mag, t_cert, _, Z_mean = compute_koopman_metrics(
+                    Z_macro,
+                    solver=hcfg.solver,
+                    seed=hcfg.seed,
+                )
+                ortho_spk, _, ortho_z, is_stat_ortho = compute_orthogonal_significance(
+                    Z_sub, speakers, seed=hcfg.seed, active_mask=mask_sub
+                )
+                is_hier = True
+            else:
+                l2_mag, t_cert, _, Z_mean = compute_koopman_metrics(
+                    Z_sub,
+                    solver=hcfg.solver,
+                    seed=hcfg.seed,
+                    active_mask=mask_sub,
+                )
+                ortho_spk, ortho_idx, ortho_z, is_stat_ortho = compute_orthogonal_significance(
+                    Z_sub, speakers, seed=hcfg.seed, active_mask=mask_sub
+                )
+                factions = cluster_factions(
+                    final_states=Z_sub[-1],
+                    speakers=speakers,
+                    orthogonal_idx=ortho_idx,
+                    similarity_threshold=0.65,
+                )
+            keywords = extract_centroid_keywords(Z_mean[-1], feature_names, top_k=4)
+            pred_agent, pred_contraction, _ = predict_agent_trajectories(
+                Z=Z_sub,
+                speakers=speakers,
+                steps_ahead=1,
+                seed=hcfg.seed,
+                solver=hcfg.solver,
+                active_mask=mask_sub,
+            )
+            metrics = SpectralMetrics(
+                round_id=r,
+                active_agents_count=N,
+                lambda_2_magnitude=l2_mag,
+                certified_deadline_rounds=t_cert,
+                orthogonal_agent_detected=ortho_spk,
+                rogue_agent_detected=ortho_spk,
+                faction_count=len(factions),
+                factions_summary=" | ".join(f.format_summary() for f in factions),
+                centroid_top_keywords=";".join(keywords),
+                factions=factions,
+                centroid_keywords_list=keywords,
+                is_converging=(l2_mag < 1.0),
+                is_hierarchical=is_hier,
+                predicted_next_orthogonal=pred_agent,
+                predicted_next_rogue=pred_agent,
+                predicted_contraction_ratio=pred_contraction,
+                effective_channels_k_star=compute_effective_channels_k_star(Z_sub[-1]),
+                orthogonal_z_score=ortho_z,
+                is_statistically_orthogonal=is_stat_ortho,
+            )
+
+        for alert in monitor.evaluate(metrics):
+            print(f"  [ALERT {alert.level.value}] {alert.code}: {alert.message}")
+        exporter.log_metrics(metrics)
+        _print_round_metrics(r, metrics)
+
+
 def run_file(
     transcript_file: str,
     output_csv: str,
@@ -238,125 +376,219 @@ def run_file(
     threshold_mode: str = "adaptive",
     backbone: str = "minilm",
     precision: str = "int8",
+    bundle_path: Optional[str] = None,
+    z_sidecar_path: Optional[str] = None,
+    legacy_mpl: bool = False,
+    compact_plot: bool = False,
+    plot_theme: str = "auto",
 ) -> int:
     if not os.path.exists(transcript_file):
         print(f"Error: file not found: {transcript_file}", file=sys.stderr)
         return 1
 
-    encoder = _build_encoder(
-        encoder_mode,
-        proposition=proposition,
+    if calibration_dir and not os.path.isdir(calibration_dir):
+        print(f"Error: calibration directory not found: {calibration_dir}", file=sys.stderr)
+        return 1
+
+    req = AnalysisRequest(
+        transcript_path=transcript_file,
+        encoder_mode=encoder_mode,
         backbone=backbone,
         precision=precision,
-    )
-
-    calibration_traces = None
-    if calibration_dir:
-        if not os.path.isdir(calibration_dir):
-            print(f"Error: calibration directory not found: {calibration_dir}", file=sys.stderr)
-            return 1
-        calibration_traces = load_calibration_traces_from_dir(
-            calibration_dir,
-            encoder=encoder if encoder_mode in {"dense", "hybrid"} else None,
-            max_features=300 if encoder_mode == "tfidf-300" else 30,
-            exclude_path=transcript_file,
-        )
-
-    alert_cfg = AlertConfig(t_cert_limit=t_cert_limit)
-    hier_cfg = HierarchicalConfig(
-        enabled=hierarchical_enabled,
+        proposition=proposition,
+        threshold_mode=threshold_mode,
+        hierarchical=hierarchical_enabled,
         max_factions=max_factions,
         solver=solver,
-    )
-    processor = LiveTranscriptStreamProcessor(
-        csv_log_path=output_csv,
-        alert_config=alert_cfg,
-        hierarchical_config=hier_cfg,
-        conformal_config=ConformalConfig(),
-        calibration_traces=calibration_traces,
-        include_conformal_csv=include_conformal_csv,
-        encoder=encoder,
-        threshold_mode=threshold_mode,
+        t_cert_limit=t_cert_limit,
+        calibration_dir=calibration_dir,
+        style=plot_style,
     )
 
-    processor.add_alert_callback(
-        lambda a: print(f"  [ALERT {a.level.value}] {a.code}: {a.message}")
-    )
+    alert_cfg = AlertConfig(t_cert_limit=t_cert_limit)
+    all_turns, file_meta = load_turns_from_file(transcript_file)
 
-    turns: List[dict] = []
-    if transcript_file.endswith(".jsonl"):
-        with open(transcript_file, "r", encoding="utf-8") as f:
-            for line in f:
-                if line.strip():
-                    turns.append(json.loads(line))
+    if encoder_mode in {"dense", "hybrid"}:
+        analysis_res = run_analysis(req, build_bundle=False)
+        processor = analysis_res.processor
+        source_id = analysis_res.source_id
+        analysis_id = analysis_res.analysis_id
+        _emit_single_pass_round_rows(
+            processor=processor,
+            output_csv=output_csv,
+            include_conformal_csv=include_conformal_csv,
+            alert_cfg=alert_cfg,
+        )
     else:
-        with open(transcript_file, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            turns = data if isinstance(data, list) else data.get("turns", [])
+        encoder = _build_encoder(
+            encoder_mode,
+            proposition=proposition,
+            backbone=backbone,
+            precision=precision,
+        )
+        calibration_traces = None
+        if calibration_dir:
+            calibration_traces = load_calibration_traces_from_dir(
+                calibration_dir,
+                encoder=None,
+                max_features=300 if encoder_mode == "tfidf-300" else 30,
+                exclude_path=transcript_file,
+            )
 
-    rounds_seen = set()
-    for t in turns:
-        r = int(t.get("round", t.get("round_id", 1)))
-        speaker = str(t.get("speaker", "Unknown"))
-        text = str(t.get("text", ""))
-        processor.ingest_turn(round_id=r, speaker=speaker, text=text)
-        rounds_seen.add(r)
+        hier_cfg = HierarchicalConfig(
+            enabled=hierarchical_enabled,
+            max_factions=max_factions,
+            solver=solver,
+        )
+        processor = LiveTranscriptStreamProcessor(
+            csv_log_path=output_csv,
+            alert_config=alert_cfg,
+            hierarchical_config=hier_cfg,
+            conformal_config=ConformalConfig(),
+            calibration_traces=calibration_traces,
+            include_conformal_csv=include_conformal_csv,
+            encoder=encoder,
+            threshold_mode=threshold_mode,
+        )
 
-    for r in sorted(list(rounds_seen)):
-        metrics = processor.process_round_event(current_round=r)
-        if metrics:
-            print(format_metrics_table_row(metrics))
-            print(f"  Keywords: {metrics.centroid_top_keywords}")
-            print(f"  Factions: {metrics.factions_summary}")
-            pred_agent = metrics.predicted_next_orthogonal or metrics.predicted_next_rogue
-            if pred_agent:
-                pred_str = f"  Forecast (Round {r+1}): Projected Orthogonal -> {pred_agent}"
-                if metrics.predicted_contraction_ratio is not None:
-                    pred_str += f" | Contraction Rate -> {metrics.predicted_contraction_ratio:.2f}x"
-                print(pred_str)
-        else:
-            print(f"Round {r:2d} | Insufficient history for spectral decomposition (< 2 rounds)")
+        processor.add_alert_callback(
+            lambda a: print(f"  [ALERT {a.level.value}] {a.code}: {a.message}")
+        )
+
+        rounds_seen = set()
+        for t in all_turns:
+            processor.ingest_turn(round_id=t.round_id, speaker=t.speaker, text=t.text, timestamp=t.timestamp)
+            rounds_seen.add(t.round_id)
+
+        for r in sorted(rounds_seen):
+            metrics = processor.process_round_event(current_round=r)
+            _print_round_metrics(r, metrics)
+
+        source_id = compute_source_id(all_turns)
+        analysis_id = compute_analysis_id(source_id, req)
 
     if processor.latest_metrics and processor.latest_metrics.topic_synthesis:
         print(format_semantic_synthesis_summary(processor.latest_metrics))
 
     print(f"\nProcessing complete. Output saved to: {os.path.abspath(output_csv)}")
 
+    resolved_plot: Optional[str] = None
     if plot_path is not None or show_plot:
-        from klens.vis import render_spectral_dashboard
         if plot_path is not None and len(plot_path) > 0:
             resolved_plot = plot_path
         elif plot_path is not None:
             base = os.path.splitext(os.path.basename(transcript_file))[0]
             suffix = "_evolution.png" if plot_style == "evolution" else "_telemetry.png"
             resolved_plot = os.path.join("out", f"{base}{suffix}")
-        else:
-            resolved_plot = None
 
-        render_spectral_dashboard(
-            processor,
-            output_path=resolved_plot,
-            show=show_plot,
-            title=f"KLens Telemetry: {os.path.basename(transcript_file)}",
-            style=plot_style,
+    try:
+        from klens.render_svg import TIER_A_STYLES, has_js_runtime, render_lens_file
+    except ImportError:
+        TIER_A_STYLES = frozenset()
+        has_js_runtime = None
+        render_lens_file = None
+
+    can_svg_plot = bool(
+        resolved_plot
+        and not show_plot
+        and not legacy_mpl
+        and plot_style in TIER_A_STYLES
+        and has_js_runtime is not None
+        and render_lens_file is not None
+        and os.path.splitext(resolved_plot)[1].lower() in {".svg", ".png", ".pdf"}
+        and has_js_runtime()
+    )
+    want_furnas_html = bool(html_path is not None and plot_style == "dynamics" and not legacy_mpl and has_ui_assets())
+    need_bundle = bool(bundle_path or can_svg_plot or want_furnas_html)
+
+    bundle: Optional[dict] = None
+    if need_bundle and processor.latest_state is not None:
+        resolved_title = (
+            str(file_meta["title"])
+            if file_meta.get("title")
+            else os.path.basename(transcript_file)
         )
+        resolved_domain = str(file_meta.get("domain") or "dialogue")
+        bundle = build_klens_bundle(
+            processor,
+            title=resolved_title,
+            domain=resolved_domain,
+            cli_command=req.to_cli_command(),
+            encoder_meta={
+                "mode": encoder_mode,
+                "backbone": backbone if encoder_mode in {"dense", "hybrid"} else None,
+                "precision": precision if encoder_mode in {"dense", "hybrid"} else None,
+                "proposition": proposition if encoder_mode == "hybrid" else None,
+            },
+            threshold_mode=threshold_mode,
+            analysis_id=analysis_id,
+            source_id=source_id,
+            segments=file_meta.get("segments"),
+            scenes=file_meta.get("scenes"),
+            context_blocks=file_meta.get("context_blocks"),
+            all_turns=all_turns,
+        )
+
+    if bundle_path and bundle is not None:
+        saved_bundle = save_klens_bundle(bundle, bundle_path)
+        print(f"KLens bundle saved to: {saved_bundle}")
+
+    if z_sidecar_path and processor.latest_state is not None:
+        saved_sidecar = save_z_sidecar(processor.latest_state, z_sidecar_path)
+        print(f"Z sidecar saved to: {saved_sidecar}")
+
+    if plot_path is not None or show_plot:
+        rendered_via_svg = False
+        if can_svg_plot and bundle is not None and render_lens_file is not None and resolved_plot:
+            try:
+                render_lens_file(
+                    bundle,
+                    plot_style,
+                    resolved_plot,
+                    density="compact" if compact_plot else "auto",
+                    theme=plot_theme,
+                )
+                rendered_via_svg = True
+            except Exception:
+                rendered_via_svg = False
+
+        if not rendered_via_svg:
+            from klens.vis import render_spectral_dashboard
+
+            render_spectral_dashboard(
+                processor,
+                output_path=resolved_plot,
+                show=show_plot,
+                title=f"KLens Telemetry: {os.path.basename(transcript_file)}",
+                style=plot_style,
+            )
         if resolved_plot:
             print(f"Spectral telemetry dashboard saved to: {os.path.abspath(resolved_plot)}")
 
     if html_path is not None:
         if plot_style == "dynamics":
-            from klens.vis_dynamics import export_dynamics_threejs_html
             resolved_html = html_path if len(html_path) > 0 else os.path.join(
                 "out", f"{os.path.splitext(os.path.basename(transcript_file))[0]}_dynamics_3d.html"
             )
-            out_html = export_dynamics_threejs_html(
-                processor,
-                output_path=resolved_html,
-                title=f"KLens 3D Dynamics: {os.path.basename(transcript_file)}",
-            )
+            if want_furnas_html and bundle is not None:
+                out_html = export_furnas_html(
+                    bundle,
+                    output_path=resolved_html,
+                    title=f"KLens 3D Dynamics: {os.path.basename(transcript_file)}",
+                    default_lens="dynamics",
+                )
+            else:
+                from klens.vis_dynamics import export_dynamics_threejs_html
+
+                out_html = export_dynamics_threejs_html(
+                    processor,
+                    output_path=resolved_html,
+                    title=f"KLens 3D Dynamics: {os.path.basename(transcript_file)}",
+                )
             print(f"Interactive 3D Dynamics HTML exported to: {out_html}")
         else:
             from klens.vis import export_interactive_timeline_html
+
             resolved_html = html_path if len(html_path) > 0 else os.path.join(
                 "out", f"{os.path.splitext(os.path.basename(transcript_file))[0]}_interactive.html"
             )
@@ -536,6 +768,34 @@ def main(argv: Optional[List[str]] = None) -> int:
         help="Thresholding regime for Layer 1 Contrarian & Layer 2 tags: adaptive (within-trace round-shuffled null + top-decile/MAD with empirical floor, default) or fixed (legacy static cutoffs for exact replication)",
     )
     run_parser.add_argument(
+        "--bundle",
+        default=None,
+        help="Optional path to write compact klens.bundle.v1 JSON payload (<path.klens.json>)",
+    )
+    run_parser.add_argument(
+        "--z-sidecar",
+        default=None,
+        help="Optional path to write compressed float32 Z tensor sidecar (<path.npz>)",
+    )
+    run_parser.add_argument(
+        "--legacy-mpl",
+        action="store_true",
+        default=False,
+        help="Use legacy Matplotlib static plotting and legacy 3D HTML export instead of Furnas JS/SVG renderers",
+    )
+    run_parser.add_argument(
+        "--compact",
+        action="store_true",
+        default=False,
+        help="Render static Tier-A plots in compact 16:10 slide layout instead of full multi-panel dossier",
+    )
+    run_parser.add_argument(
+        "--theme",
+        choices=["auto", "paper", "dark"],
+        default="auto",
+        help="Color theme for static Tier-A SVG/PNG/PDF exports: auto (paper for 2D, dark for 3D dynamics), paper, or dark (default: auto)",
+    )
+    run_parser.add_argument(
         "--show",
         action="store_true",
         default=False,
@@ -640,6 +900,34 @@ def main(argv: Optional[List[str]] = None) -> int:
         help="Thresholding regime for Layer 1 Contrarian & Layer 2 tags: adaptive (within-trace round-shuffled null + top-decile/MAD with empirical floor, default) or fixed (legacy static cutoffs for exact replication)",
     )
     plot_parser.add_argument(
+        "--bundle",
+        default=None,
+        help="Optional path to write compact klens.bundle.v1 JSON payload (<path.klens.json>)",
+    )
+    plot_parser.add_argument(
+        "--z-sidecar",
+        default=None,
+        help="Optional path to write compressed float32 Z tensor sidecar (<path.npz>)",
+    )
+    plot_parser.add_argument(
+        "--legacy-mpl",
+        action="store_true",
+        default=False,
+        help="Use legacy Matplotlib static plotting and legacy 3D HTML export instead of Furnas JS/SVG renderers",
+    )
+    plot_parser.add_argument(
+        "--compact",
+        action="store_true",
+        default=False,
+        help="Render static Tier-A plots in compact 16:10 slide layout instead of full multi-panel dossier",
+    )
+    plot_parser.add_argument(
+        "--theme",
+        choices=["auto", "paper", "dark"],
+        default="auto",
+        help="Color theme for static Tier-A SVG/PNG/PDF exports: auto (paper for 2D, dark for 3D dynamics), paper, or dark (default: auto)",
+    )
+    plot_parser.add_argument(
         "--solver",
         choices=["auto", "primal", "dual"],
         default="auto",
@@ -721,6 +1009,11 @@ def main(argv: Optional[List[str]] = None) -> int:
             threshold_mode=args.threshold_mode,
             backbone=args.backbone,
             precision=args.precision,
+            bundle_path=args.bundle,
+            z_sidecar_path=args.z_sidecar,
+            legacy_mpl=args.legacy_mpl,
+            compact_plot=args.compact,
+            plot_theme=args.theme,
         )
     elif args.command == "plot":
         temp_csv = args.csv or os.path.join("out", f"_tmp_{os.path.basename(args.transcript)}.csv")
@@ -783,6 +1076,11 @@ def main(argv: Optional[List[str]] = None) -> int:
             threshold_mode=args.threshold_mode,
             backbone=args.backbone,
             precision=args.precision,
+            bundle_path=args.bundle,
+            z_sidecar_path=args.z_sidecar,
+            legacy_mpl=args.legacy_mpl,
+            compact_plot=args.compact,
+            plot_theme=args.theme,
         )
         if args.csv is None and os.path.exists(temp_csv):
             try:

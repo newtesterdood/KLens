@@ -1126,7 +1126,13 @@ def export_dynamics_threejs_html(
     forecast_horizon: int = 6,
     threejs_script_src: Optional[str] = None,
     inline_threejs_path: Optional[str] = None,
+    furnas: bool = False,
 ) -> str:
+    if (isinstance(source, dict) and source.get("schema_version") == "klens.bundle.v1") or furnas:
+        from klens.ui_bundle import export_furnas_html
+
+        return export_furnas_html(source, output_path=output_path, title=title, default_lens="dynamics")
+
     if isinstance(source, dict) and "terrain" in source and "rounds" in source:
         payload = _sanitize_json(source)
     else:

@@ -38,6 +38,14 @@ klens = "klens.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+klens = [
+  "ui_assets/*.css",
+  "ui_assets/*.js",
+  "ui_assets/*.mjs",
+  "ui_assets/*/*.js",
+]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]

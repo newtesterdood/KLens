@@ -183,6 +183,18 @@ def _require_semantic_deps():
         ) from e
 
 
+def _configure_tokenizer(tok, *, max_length: int, pad_id: int, pad_token: str):
+    if hasattr(tok, "enable_truncation"):
+        tok.enable_truncation(max_length=max_length)
+        tok.enable_padding(pad_id=pad_id, pad_token=pad_token)
+        return tok
+    from tokenizers import Padding, Truncation
+
+    tok.truncation = Truncation(max_length=max_length)
+    tok.padding = Padding(pad_id=pad_id, pad_token=pad_token)
+    return tok.compile() if hasattr(tok, "compile") else tok
+
+
 def _create_onnx_session(ort, model_path: str, intra_threads: Optional[int] = None):
     opts = ort.SessionOptions()
     opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
@@ -276,9 +288,12 @@ class OnnxDenseTextEncoder:
         except Exception:
             model_path = hf_hub_download(repo_id=self.repo_id, filename="onnx/model.onnx")
 
-        tok = Tokenizer.from_file(tok_path)
-        tok.enable_truncation(max_length=self.max_length)
-        tok.enable_padding(pad_id=int(self.pad_id or 0), pad_token=self.pad_token)
+        tok = _configure_tokenizer(
+            Tokenizer.from_file(tok_path),
+            max_length=self.max_length,
+            pad_id=int(self.pad_id or 0),
+            pad_token=self.pad_token,
+        )
         self._tokenizer = tok
         self._session = _create_onnx_session(ort, model_path, intra_threads=self.intra_threads)
         self._input_names = [inp.name for inp in self._session.get_inputs()]
@@ -399,9 +414,12 @@ class OnnxNliStanceScorer:
             elif "neutr" in lbl_l:
                 self._neutral_idx = idx
 
-        tok = Tokenizer.from_file(tok_path)
-        tok.enable_truncation(max_length=self.max_length)
-        tok.enable_padding(pad_id=0, pad_token="[PAD]")
+        tok = _configure_tokenizer(
+            Tokenizer.from_file(tok_path),
+            max_length=self.max_length,
+            pad_id=0,
+            pad_token="[PAD]",
+        )
         self._tokenizer = tok
         self._session = _create_onnx_session(ort, model_path, intra_threads=self.intra_threads)
         self._input_names = [inp.name for inp in self._session.get_inputs()]
