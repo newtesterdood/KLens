@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from klens.monograph.catalog import (
+    build_origin_evolution_story,
     build_paper_story,
     build_story_from_bundle,
     list_paper_story_ids,
@@ -29,6 +30,7 @@ __all__ = [
     "VALID_THEMES",
     "StoryBeat",
     "StoryDocument",
+    "build_origin_evolution_story",
     "build_paper_story",
     "build_story_from_bundle",
     "list_paper_story_ids",

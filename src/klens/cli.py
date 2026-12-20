@@ -1359,6 +1359,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     elif args.command == "monograph":
         from klens.engine import AnalysisRequest, run_analysis
         from klens.monograph import (
+            build_origin_evolution_story,
             build_paper_story,
             build_story_from_bundle,
             compile_monograph_html,
@@ -1368,7 +1369,19 @@ def main(argv: Optional[List[str]] = None) -> int:
         from klens.references import get_paper, run_paper_replication
 
         receipt = None
-        if args.paper_id:
+        if args.paper_id and args.paper_id.strip().lower() == "origin":
+            src_path = args.transcript or "samples/scotus_trump_v_us_2024.json"
+            res = run_analysis(
+                AnalysisRequest(
+                    transcript_path=src_path,
+                    encoder_mode=args.encoder,
+                    backbone=args.backbone,
+                    title=args.title or "SCOTUS Trump v. United States (2024)",
+                )
+            )
+            bundle = res.bundle
+            story = build_origin_evolution_story(bundle)
+        elif args.paper_id:
             ref = get_paper(args.paper_id)
             src_path = args.transcript or ref.default_dataset
             if args.with_receipt:
