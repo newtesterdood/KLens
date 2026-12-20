@@ -1095,6 +1095,36 @@ def build_parser() -> argparse.ArgumentParser:
     mono_parser.add_argument("--backbone", choices=list(list_backbone_presets()), default="minilm")
     mono_parser.add_argument("--with-receipt", action="store_true", default=False, help="Run paper replication receipt and embed in monograph")
 
+    ingest_parser = subparsers.add_parser(
+        "ingest",
+        help="Diarize a book, screenplay, or raw narrative into a 4-track KLens transcript JSON",
+    )
+    ingest_parser.add_argument("source", help="Path to .txt, .md, .json, or .jsonl narrative source")
+    ingest_parser.add_argument("--out", "-o", default=None, help="Output path for diarized KLens transcript JSON")
+    ingest_parser.add_argument("--title", default=None, help="Optional narrative title")
+    ingest_parser.add_argument("--backend", choices=["rules", "onnx", "local-llm"], default="rules")
+    ingest_parser.add_argument("--narrator-mode", choices=["context_only", "manifold"], default="context_only")
+    ingest_parser.add_argument("--max-speakers", type=int, default=16)
+    ingest_parser.add_argument("--turns-per-round", type=int, default=12)
+
+    serve_parser = subparsers.add_parser(
+        "serve",
+        help="Start the KLens Archival Observatory REST/SSE/WebSocket server and Act 0 Corpus Atlas",
+    )
+    serve_parser.add_argument("--host", default="127.0.0.1")
+    serve_parser.add_argument("--port", type=int, default=8765)
+    serve_parser.add_argument("--corpus-dir", default="samples")
+
+    ui_parser = subparsers.add_parser(
+        "ui",
+        help="Launch the interactive KLens Observatory UI (Act 0 Corpus Atlas or a specific transcript)",
+    )
+    ui_parser.add_argument("transcript", nargs="?", default=None, help="Optional transcript to analyze and open immediately")
+    ui_parser.add_argument("--host", default="127.0.0.1")
+    ui_parser.add_argument("--port", type=int, default=8765)
+    ui_parser.add_argument("--corpus-dir", default="samples")
+    ui_parser.add_argument("--no-browser", action="store_true", default=False)
+
     return parser
 
 
@@ -1390,6 +1420,57 @@ def main(argv: Optional[List[str]] = None) -> int:
                 f"Monograph video saved to: {os.path.abspath(args.video)} "
                 f"({vmeta['width']}x{vmeta['height']}, {vmeta['duration_sec']}s, {vmeta['size_bytes']} B)"
             )
+        return 0
+    elif args.command == "ingest":
+        from klens.ingest import diarize_file
+
+        res = diarize_file(
+            args.source,
+            title=args.title,
+            backend=args.backend,
+            narrator_mode=args.narrator_mode,
+            max_speakers=args.max_speakers,
+            turns_per_round=args.turns_per_round,
+        )
+        out_path = args.out
+        if not out_path:
+            stem = os.path.splitext(os.path.basename(args.source))[0]
+            out_path = os.path.join("out", f"{stem}_diarized.json")
+        saved = res.save_json(out_path)
+        print(
+            f"Diarized '{res.title}' ({res.backend}) | speakers={len(res.speakers)} "
+            f"turns={len(res.turns)} tracks={res.track_counts}"
+        )
+        print(f"Saved 4-track KLens transcript to: {saved}")
+        return 0
+    elif args.command in {"serve", "ui"}:
+        import threading
+        import webbrowser
+        from klens.api import start_server
+        from klens.engine import AnalysisRequest
+
+        srv = start_server(
+            host=args.host,
+            port=args.port,
+            corpus_dir=args.corpus_dir,
+            background=True,
+        )
+        url = srv.base_url
+        if args.command == "ui" and args.transcript:
+            rec = srv.analysis_store.analyze(AnalysisRequest(transcript_path=args.transcript))
+            url = f"{srv.base_url}/api/v1/analyses/{rec['analysis_id']}/workbench"
+        print(f"KLens Archival Observatory listening at {url}")
+        if args.command == "ui" and not args.no_browser:
+            try:
+                webbrowser.open(url)
+            except Exception:
+                pass
+        try:
+            threading.Event().wait()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            srv.close()
         return 0
     else:
         parser.print_help()
