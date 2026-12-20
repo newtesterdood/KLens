@@ -25,6 +25,18 @@ const LENS_MODULES = {
   conformal: require(path.join(__dirname, "lenses", "conformal.js")),
   rigor: require(path.join(__dirname, "lenses", "rigor.js")),
   integrity: require(path.join(__dirname, "lenses", "integrity.js")),
+  spectrum: require(path.join(__dirname, "lenses", "spectrum.js")),
+  basins: require(path.join(__dirname, "lenses", "basins.js")),
+  geometry: require(path.join(__dirname, "lenses", "geometry.js")),
+  leverage: require(path.join(__dirname, "lenses", "leverage.js")),
+  narrative: require(path.join(__dirname, "lenses", "narrative.js")),
+  shortcut: require(path.join(__dirname, "lenses", "shortcut.js")),
+  fields: require(path.join(__dirname, "lenses", "fields.js")),
+  envelopes: require(path.join(__dirname, "lenses", "envelopes.js")),
+  ribbons: require(path.join(__dirname, "lenses", "ribbons.js")),
+  evolution: require(path.join(__dirname, "lenses", "evolution.js")),
+  telemetry: require(path.join(__dirname, "lenses", "telemetry.js")),
+  diagnostic: require(path.join(__dirname, "lenses", "diagnostic.js")),
 };
 
 function renderRequest(req) {

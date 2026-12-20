@@ -41,7 +41,28 @@
     });
 
     const tierASet = (global.KLensDoi && global.KLensDoi.TIER_A_KEYS) ||
-      new Set(["dynamics", "paths", "footprints", "triad", "flow", "conformal", "rigor", "integrity"]);
+      new Set([
+        "dynamics",
+        "paths",
+        "fields",
+        "evolution",
+        "telemetry",
+        "diagnostic",
+        "footprints",
+        "ribbons",
+        "envelopes",
+        "geometry",
+        "narrative",
+        "triad",
+        "flow",
+        "leverage",
+        "shortcut",
+        "conformal",
+        "rigor",
+        "integrity",
+        "basins",
+        "spectrum",
+      ]);
 
     const initialLens = tierASet.has(defaultLens) ? defaultLens : "dynamics";
     const lastIdx = Math.max(0, T - 1);

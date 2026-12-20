@@ -155,12 +155,24 @@
     const LENS_SHORT_LABEL = {
       dynamics: "3D Wells",
       paths: "Paths",
+      fields: "Fields",
+      evolution: "Evolution",
+      telemetry: "Telemetry",
+      diagnostic: "Diagnostic",
       footprints: "Footprints",
+      ribbons: "Ribbons",
+      envelopes: "Envelopes",
+      geometry: "Geometry",
+      narrative: "Narrative",
       triad: "Triad",
       flow: "Flow",
+      leverage: "Leverage",
+      shortcut: "Shortcut",
       conformal: "Conformal",
       rigor: "Rigor",
       integrity: "Integrity",
+      basins: "Basins",
+      spectrum: "Spectrum",
     };
 
     function alertTargetLens(code) {
@@ -1020,6 +1032,18 @@
       paths: 1080,
       flow: 1040,
       footprints: 960,
+      spectrum: 1100,
+      basins: 1100,
+      geometry: 1120,
+      leverage: 1080,
+      narrative: 1080,
+      shortcut: 1000,
+      fields: 1080,
+      envelopes: 1080,
+      ribbons: 1040,
+      evolution: 1040,
+      telemetry: 1040,
+      diagnostic: 1060,
     };
 
     function downloadRenderedSvg(density) {

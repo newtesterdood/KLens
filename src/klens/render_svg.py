@@ -18,9 +18,23 @@ TIER_A_STYLES = (
     "conformal",
     "rigor",
     "integrity",
+    "spectrum",
+    "basins",
+    "geometry",
+    "leverage",
+    "narrative",
+    "shortcut",
+    "fields",
+    "envelopes",
+    "ribbons",
+    "evolution",
+    "telemetry",
+    "diagnostic",
 )
 
-DOSSIER_STYLES = frozenset(("triad", "conformal", "rigor", "integrity", "paths", "flow", "footprints"))
+ALL_SVG_STYLES = TIER_A_STYLES
+
+DOSSIER_STYLES = frozenset(style for style in TIER_A_STYLES if style != "dynamics")
 
 DOSSIER_DEFAULT_HEIGHTS: Dict[str, int] = {
     "triad": 1080,
@@ -30,6 +44,18 @@ DOSSIER_DEFAULT_HEIGHTS: Dict[str, int] = {
     "paths": 1080,
     "flow": 1040,
     "footprints": 960,
+    "spectrum": 1100,
+    "basins": 1100,
+    "geometry": 1120,
+    "leverage": 1080,
+    "narrative": 1080,
+    "shortcut": 1000,
+    "fields": 1080,
+    "envelopes": 1080,
+    "ribbons": 1040,
+    "evolution": 1040,
+    "telemetry": 1040,
+    "diagnostic": 1060,
 }
 
 VALID_THEMES = frozenset(("dark", "paper"))
@@ -188,6 +214,7 @@ class HeadlessSvgRenderer:
         bundle: Dict[str, Any],
         style: str,
         *,
+        panel: Optional[str] = None,
         round_idx: Optional[int] = None,
         focus: Optional[Iterable[int]] = None,
         terrain_mode: str = "wells",
@@ -199,7 +226,7 @@ class HeadlessSvgRenderer:
         norm_style = str(style).strip().lower()
         if norm_style not in TIER_A_STYLES:
             raise ValueError(
-                f"Unsupported Tier-A lens style {style!r}. Expected one of: {', '.join(TIER_A_STYLES)}"
+                f"Unsupported lens style {style!r}. Expected one of: {', '.join(TIER_A_STYLES)}"
             )
         norm_theme = resolve_render_theme(norm_style, theme)
 
@@ -221,7 +248,7 @@ class HeadlessSvgRenderer:
         with self._lock:
             self._req_id += 1
             req_id = self._req_id
-            payload = {
+            payload: Dict[str, Any] = {
                 "id": req_id,
                 "style": norm_style,
                 "bundle": _sanitize_json(bundle),
@@ -231,6 +258,8 @@ class HeadlessSvgRenderer:
                 "density": resolved_density,
                 "theme": norm_theme,
             }
+            if panel is not None and str(panel).strip():
+                payload["panel"] = str(panel).strip().lower()
             payload_line = json.dumps(payload, separators=(",", ":"), allow_nan=False)
 
             last_err: Optional[Exception] = None
@@ -272,6 +301,7 @@ def render_lens_svg(
     bundle: Dict[str, Any],
     style: str,
     *,
+    panel: Optional[str] = None,
     round_idx: Optional[int] = None,
     focus: Optional[Iterable[int]] = None,
     terrain_mode: str = "wells",
@@ -283,6 +313,7 @@ def render_lens_svg(
     return _get_default_renderer().render_svg(
         bundle,
         style,
+        panel=panel,
         round_idx=round_idx,
         focus=focus,
         terrain_mode=terrain_mode,
@@ -356,6 +387,7 @@ def render_lens_file(
     style: str,
     output_path: str,
     *,
+    panel: Optional[str] = None,
     round_idx: Optional[int] = None,
     focus: Optional[Iterable[int]] = None,
     terrain_mode: str = "wells",
@@ -363,6 +395,7 @@ def render_lens_file(
     height: Optional[int] = None,
     density: str = "auto",
     theme: str = "auto",
+    png_scale: float = 1.0,
 ) -> str:
     resolved_density, resolved_w, resolved_h = resolve_render_layout(
         style,
@@ -373,6 +406,7 @@ def render_lens_file(
     svg_xml = render_lens_svg(
         bundle,
         style,
+        panel=panel,
         round_idx=round_idx,
         focus=focus,
         terrain_mode=terrain_mode,
@@ -381,4 +415,8 @@ def render_lens_file(
         density=resolved_density,
         theme=theme,
     )
-    return rasterize_svg(svg_xml, output_path, width=resolved_w, height=resolved_h)
+    scale = float(png_scale) if png_scale is not None and float(png_scale) > 0 else 1.0
+    is_png = Path(output_path).suffix.lstrip(".").lower() == "png"
+    out_w = int(round(resolved_w * scale)) if is_png else resolved_w
+    out_h = int(round(resolved_h * scale)) if is_png else resolved_h
+    return rasterize_svg(svg_xml, output_path, width=out_w, height=out_h)

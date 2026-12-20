@@ -16,7 +16,7 @@ Recent foundational research has introduced operator-theoretic, statistical-cert
 
 > 📖 **Research Perspective (Working Draft)**: Read the cross-disciplinary whitepaper on this emerging area of study: [**[DRAFT] Spectral Telemetry and Operator-Theoretic Foundations for Multi-Agent Deliberation**](docs/RESEARCH_PERSPECTIVE.md).
 >
-> 🎨 **Visualization Guide & Fresh Benchmark Walkthroughs**: Explore all 20 `--style` CLI dashboard modes (including the **Three.js WebGL 3D Concept Manifold & Potential Wells Explorer** `--style dynamics`, plus `geometry`, `conformal`, `integrity`, `triad`, `leverage`, `basins`, `spectrum`, `rigor`, `fields`, `envelopes`, `footprints`, `ribbons`, `flow`, `narrative`, `paths`, `diagnostic`, `telemetry`, `evolution`, and counterfactual `shortcut`), the 3D MP4 tour renderer, and the interactive HTML5 explorers in [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md). See [**docs/ARCHITECTURE_ADR.md**](docs/ARCHITECTURE_ADR.md) for the 5-layer domain-neutral state/encoder/analyzer/calibration architecture, [**docs/GEOMETRIC_RELATIONSHIPS.md**](docs/GEOMETRIC_RELATIONSHIPS.md) for the full Layer 1 + Layer 2 geometric taxonomy, [**docs/GEOMETRY_CONSISTENCY_AUDIT.md**](docs/GEOMETRY_CONSISTENCY_AUDIT.md) for the 5-trace and full 975-trace 4-backbone consistency & self-calibration audit, [**docs/FULL_CORPUS_BENCHMARK_REPORT.md**](docs/FULL_CORPUS_BENCHMARK_REPORT.md) for the complete 984-attempted / 975-loaded 4-backbone calibration benchmark, [**docs/PHILOSOPHICAL_DISCOURSE_BENCHMARK_REPORT.md**](docs/PHILOSOPHICAL_DISCOURSE_BENCHMARK_REPORT.md) for the 286-trace long-horizon philosophical discourse, translation-vs.-backbone invariance, and uncensored echo benchmark, [**docs/ROSETTA_AND_CALIBRATION_REPORT.md**](docs/ROSETTA_AND_CALIBRATION_REPORT.md) for the Q7 directionality positive-control MDE calibration, 4-language zero-OCR Rosetta Stone (`ZH/EN/FR/DE`) benchmark, and 11-point Segmentation Congruence Contract, [**docs/MULTI_BACKBONE_BENCHMARK_REPORT.md**](docs/MULTI_BACKBONE_BENCHMARK_REPORT.md) for the multi-backbone anisotropy & leverage pilot, [**docs/SILENCE_POLICY_AND_HAWKES_AUDIT.md**](docs/SILENCE_POLICY_AND_HAWKES_AUDIT.md) for the 543-trace Hawkes/placebo & 25-trace clean Mechanism A/B silence ablation, [**docs/CONFORMAL_KOOPMAN_UPGRADE_PLAN.md**](docs/CONFORMAL_KOOPMAN_UPGRADE_PLAN.md) for the 3-phase research roadmap, and [**docs/REPLICATION_BENCHMARK_REPORT.md**](docs/REPLICATION_BENCHMARK_REPORT.md) for real-corpus replication benchmarks.
+> 🎨 **Visualization Guide & Fresh Benchmark Walkthroughs**: Explore all **20/20 `--style` modes** rendered via KLens's unified zero-Matplotlib **Archival Observatory SVG** engine (warm `#FBF9F5` paper broadsheets for all 19 2D views + dark WebGL Three.js Potential Wells for `--style dynamics` and the offline **Furnas 3D+2D Observatory** `--html` exposing all 20 live lenses inside `Views (20)`), plus `--theme auto|paper|dark`, `--compact`, `--legacy-mpl` opt-in parity, and 3D MP4 tours in [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md). See [**docs/ARCHITECTURE_ADR.md**](docs/ARCHITECTURE_ADR.md) for the 5-layer domain-neutral state/encoder/analyzer/calibration architecture, [**docs/GEOMETRIC_RELATIONSHIPS.md**](docs/GEOMETRIC_RELATIONSHIPS.md) for the full Layer 1 + Layer 2 geometric taxonomy, [**docs/GEOMETRY_CONSISTENCY_AUDIT.md**](docs/GEOMETRY_CONSISTENCY_AUDIT.md) for the 5-trace and full 975-trace 4-backbone consistency & self-calibration audit, [**docs/FULL_CORPUS_BENCHMARK_REPORT.md**](docs/FULL_CORPUS_BENCHMARK_REPORT.md) for the complete 984-attempted / 975-loaded 4-backbone calibration benchmark, [**docs/PHILOSOPHICAL_DISCOURSE_BENCHMARK_REPORT.md**](docs/PHILOSOPHICAL_DISCOURSE_BENCHMARK_REPORT.md) for the 286-trace long-horizon philosophical discourse, translation-vs.-backbone invariance, and uncensored echo benchmark, [**docs/ROSETTA_AND_CALIBRATION_REPORT.md**](docs/ROSETTA_AND_CALIBRATION_REPORT.md) for the Q7 directionality positive-control MDE calibration, 4-language zero-OCR Rosetta Stone (`ZH/EN/FR/DE`) benchmark, and 11-point Segmentation Congruence Contract, [**docs/MULTI_BACKBONE_BENCHMARK_REPORT.md**](docs/MULTI_BACKBONE_BENCHMARK_REPORT.md) for the multi-backbone anisotropy & leverage pilot, [**docs/SILENCE_POLICY_AND_HAWKES_AUDIT.md**](docs/SILENCE_POLICY_AND_HAWKES_AUDIT.md) for the 543-trace Hawkes/placebo & 25-trace clean Mechanism A/B silence ablation, [**docs/CONFORMAL_KOOPMAN_UPGRADE_PLAN.md**](docs/CONFORMAL_KOOPMAN_UPGRADE_PLAN.md) for the 3-phase research roadmap, and [**docs/REPLICATION_BENCHMARK_REPORT.md**](docs/REPLICATION_BENCHMARK_REPORT.md) for real-corpus replication benchmarks.
 >
 > 🏛️ **System Architecture Diagram**: Interactive editorial SVG/HTML blueprint in [**docs/klens_architecture.html**](docs/klens_architecture.html) ([SVG](assets/klens_architecture.svg) · [PNG](assets/klens_architecture.png)).
 
@@ -86,9 +86,9 @@ For low-level dynamical systems tracking, KLens plots the Koopman eigenvalues on
 
 ### 4. Triad, Leverage, Dynamical Basins, Multi-Mode Spectra, 3D Concept Fields & Positional Shapes
 
-Beyond basic eigenvalue telemetry, KLens ships **20 `--style` dashboards** spanning interactive 3D concept-manifold dynamics, geometric relationships, conformal certification, evidence integrity, dynamical flow, counterfactual leverage, triad geometry, and 3D concept strata (see [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md) for full panel-by-panel walkthroughs and fresh benchmark runs):
+Beyond basic eigenvalue telemetry, all **20/20 `--style` modes** now render via KLens's unified zero-Matplotlib **Archival Observatory SVG** engine—emitting warm `#FBF9F5` paper broadsheets for all 19 2D views and dark WebGL Three.js Potential Wells for `--style dynamics` and Surface A `--html`, with `--theme auto|paper|dark`, `--compact` / dossier density, direct `.svg`/`.png`/`.pdf` output, and `--legacy-mpl` retained opt-in for legacy Matplotlib parity (see [**docs/VISUALIZATION_GUIDE.md**](docs/VISUALIZATION_GUIDE.md) for full panel-by-panel walkthroughs and fresh benchmark runs):
 
-* **Three.js 3D Concept Manifold & Deliberation Dynamics Explorer (`--style dynamics`, `--html` + static PNG fallback)**: Renders the semantic space as translucent **sculpted topological potential wells** ($V(x,z) = -\rho(x,z)$, with a live `Wells` / `Peaks` toggle), automatic c-TF-IDF concept basin labels, a turn-by-turn **convergence/divergence rate ribbon** ($r(t) = \ln(D_{t-1}/D_t)$, emerald vs. coral-red), golden high-curvature **reframing pivot rings**, true `spoken_mask` active speaker orbs vs. dimmed silent ghost rings, and an **online 3D volumetric Koopman + 90% conformal forecast cone** distinguishing finite convergence horizons from `Near-Deadlock` and `Diverging` regimes—paired with a responsive mobile/fullscreen HUD and verbatim quote inspector.
+* **Furnas 3D+2D Archival Observatory & Three.js Potential Wells (`--style dynamics`, `--html` + static SVG/PNG/PDF)**: Renders the semantic space as translucent **sculpted topological potential wells** ($V(x,z) = -\rho(x,z)$, with a live `Wells` / `Peaks` toggle), automatic c-TF-IDF concept basin labels, a turn-by-turn **convergence/divergence rate ribbon** ($r(t) = \ln(D_{t-1}/D_t)$), golden **reframing pivot rings** and **Hungarian Migration Arcs**, diegetic **Role Crowns** (`Consensus`, `Contrarian`, `Outlier`, `Orthogonal`, `Procedural`), true `spoken_mask` active orbs vs. silent ghost rings, an **online 3D volumetric Koopman + 90% conformal forecast cone**, a **Spoiler-Free Causal Curtain**, **Living Field Notes**, and live switching into **all 20 Archival Observatory lenses** via `Views (20)` (`⌘K`) with in-browser Paper/Dark SVG and Dossier export.
 
 * **Extended Geometric Relationships Atlas (`--style geometry`)**: Expands the Layer 1 `180° Contrarian` / `90° Orthogonal` triad with unified Layer 2 non-mutually-exclusive multi-label + per-round descriptors—**Converger / Diverger** (smoothed radial velocity), **Path-Length Anchor**, **Stepwise Orbiter & Spiral (In/Out)**, **Satellite** (within-faction residual drift), **Convex Bridge**, **Wedge Splitter**, **Agenda Reframer** (Grassmannian principal angle $\Theta(V_{t-1}, V_t)$), **Moving Goalposts**, **Overton Shadow**, **Vortex** (2D angular momentum), **Pendulum**, **Broken Record vs. Umbrella** ($\text{PR}_i$), **Procedural Facilitator**, and room-level **Polytope Topology**, **Shear**, and Koopman **Limit Cycle** ([docs/GEOMETRIC_RELATIONSHIPS.md](docs/GEOMETRIC_RELATIONSHIPS.md), [docs/GEOMETRY_CONSISTENCY_AUDIT.md](docs/GEOMETRY_CONSISTENCY_AUDIT.md)).
 
@@ -100,7 +100,7 @@ Beyond basic eigenvalue telemetry, KLens ships **20 `--style` dashboards** spann
 * **Koopman Dynamical Phase-Portrait & Basin Streamlines (`--style basins`)**: Evaluates the fitted Koopman operator $\hat{K}$ on a 2D `PC1 × PC2` mesh to render induced velocity streamlines $\vec{v}(x,y)$, local flow divergence $\nabla \cdot \vec{v}$ (contractive sinks vs. expansive repellers), radial contraction profiles, and causal 1-step displacement fidelity modulated by `koopman_fit_confidence`.
 * **Multi-Mode Spectral Waterfall & Transient-Growth Seismograph (`--style spectrum`)**: Tracks $|\lambda_2(t)| \dots |\lambda_5(t)|$ across causal prefixes, plots complex oscillatory ping-pong periods $P_k = 2\pi / |\arg(\lambda_k)|$ on the unit disk, and compares exact operator power norms $\|\hat{K}_{\text{sub}}^k\|_2$ against asymptotic $|\lambda_2|^k$ (exposing non-normal transient overshoot).
 * **3D Concept Fields (`--style fields`) & Participant-as-Shape Positional Views (`--style envelopes`, `footprints`, `ribbons`)**: Extracts $K$ macro-concept scalar fields onto `PC3` strata and represents each speaker as a commitment simplex $\hat{a}_i(t) \in \Delta^{K-1}$ across strata.
-* **Spectral Rigor, Paths, Alluvial Flow & Narrative (`--style rigor`, `paths`, `flow`, `narrative`)**, plus **Choreographed 3D MP4 Tour (`--video`)** and **6-Tab Offline HTML5 Explorer (`--html`)**.
+* **Spectral Rigor, Paths, Alluvial Flow & Narrative (`--style rigor`, `paths`, `flow`, `narrative`)**, **Choreographed 3D MP4 Tour (`--video`)**, and **Offline Furnas 3D+2D Observatory (`--style dynamics --html`)** exposing all 20 live lenses inside `Views (20)`.
 
 #### 4A. Extended Geometric Relationships Atlas (`--style geometry`)
 ![Extended Geometric Relationships Atlas — SCOTUS Trump v. U.S.](assets/vis/scotus_trump_geometry.png)
@@ -178,9 +178,9 @@ Beyond basic eigenvalue telemetry, KLens ships **20 `--style` dashboards** spann
   * **Panel B (Positional Shape Overlap Matrix)**: Quantifies exact volumetric silhouette overlap $\sum_m \min(\hat{a}_i, \hat{a}_j) \in [0, 1]$ (`1.0` = identical multi-concept footprint): `Clinton–Bush` share `0.60` of their concept mix, while `Clinton–Perot` share only `0.12`.
   * **Panel C (Stance Sharpness vs. Cross-Round Shift)**: Horizontal axis $H_{\text{conc}} = \sum \hat{a}_m^2$ separates broad multi-issue speakers (left, `Bush 0.35`) from single-issue spears (right, `Mashek 1.00`); vertical axis $\Delta_{\text{TV}}$ measures total positional shift from Round 1 to the terminal round, spotlighting `Lehrer` (`0.55`) as the largest cross-topic pivot.
 
-#### 4J. Three.js 3D Concept Manifold & Deliberation Dynamics Explorer (`--style dynamics`)
+#### 4J. Furnas 3D+2D Observatory & Three.js Potential Wells (`--style dynamics`)
 
-To expose **convergence/divergence rates**, **projected turns to convergence vs. deadlock**, **discussion dynamics (speed & curvature pivots)**, and **navigation across concept basins** in one interactive WebGL view, `--style dynamics --html out.html` renders a responsive, fullscreen-ready Three.js **Potential Wells** manifold synchronized with live rate, conformal funnel, and verbatim speaker-quote panels (all encoded below with `--encoder dense --backbone minilm`):
+To expose **convergence/divergence rates**, **projected turns to convergence vs. deadlock**, **Hungarian coalition migrations**, **diegetic Role Crowns**, and **navigation across concept basins** in one zero-CDN WebGL + 2D SVG cockpit, `--style dynamics --html out.html` renders the standalone **Furnas 3D+2D Observatory** with a **Spoiler-Free Causal Curtain**, **Living Field Notes**, verbatim quote inspector, and live access to **all 20 Archival Observatory lenses** inside `Views (20)` (`⌘K`) (all encoded below with `--encoder dense --backbone minilm`):
 
 ![3D Concept Manifold — FOMC Aug 2011 Historic 3-Dissent Meeting](assets/vis/dynamics_fomc_aug2011.png)
 
@@ -588,12 +588,17 @@ klens plot samples/scotus_trump_v_us_2024.json --style integrity --output out/sc
 klens plot samples/scotus_trump_v_us_2024.json --style geometry --output out/scotus_trump_geometry.png
 klens plot samples/scotus_trump_v_us_2024.json --style geometry --threshold-mode fixed --output out/scotus_trump_geometry_fixed.png
 
-# Interactive Three.js 3D Concept Manifold & Deliberation Dynamics Explorer (Potential Wells + static PNG)
+# Interactive Furnas 3D+2D Observatory (WebGL Potential Wells + all 20 live lenses in Views (20)) + static SVG/PNG/PDF
 klens plot samples/fomc_emergency_covid_mar2020.json \
   --encoder dense --backbone minilm \
   --style dynamics \
   --html out/fomc_covid_dynamics_3d.html \
   --output out/fomc_covid_dynamics_static.png
+
+# Archival Observatory SVG/PNG/PDF theme & density controls (--theme auto|paper|dark, --compact, --legacy-mpl)
+klens plot samples/scotus_trump_v_us_2024.json --style geometry --theme paper --output out/scotus_geometry.svg
+klens plot samples/scotus_trump_v_us_2024.json --style spectrum --theme dark --compact --output out/scotus_spectrum_slide.png
+klens plot samples/scotus_trump_v_us_2024.json --style triad --legacy-mpl --output out/scotus_triad_legacy.png
 
 # Pure-CPU ONNX Hybrid encoder (MiniLM dense + DeBERTa NLI polarity) + Split CP calibration
 klens run samples/scotus_trump_v_us_2024.json \
@@ -664,11 +669,21 @@ from klens import (
     export_interactive_timeline_html,
 )
 
-# --- Option A: One-line transcript visualization (any of the 19 styles) ---
+# --- Option A: One-line Archival Observatory visualization (any of the 20 styles) ---
+from klens.engine import AnalysisRequest, run_analysis
+from klens.render_svg import render_lens_file
+from klens.ui_bundle import export_furnas_html
+
+res = run_analysis(AnalysisRequest(transcript_path="samples/debate_bush_clinton_perot_1992.json"))
+render_lens_file(res.bundle, "triad", "out/bush_triad.png", theme="paper", density="dossier", png_scale=2.0)
+render_lens_file(res.bundle, "geometry", "out/bush_geometry.svg", theme="paper", density="dossier")
+export_furnas_html(res, "out/bush_observatory.html")
+
+# Or use the legacy Matplotlib helper directly when needed:
 processor, saved_path = plot_from_transcript_file(
     transcript_path="samples/debate_bush_clinton_perot_1992.json",
-    output_path="out/bush_triad.png",
-    style="triad",  # geometry | conformal | integrity | triad | leverage | basins | spectrum | rigor | fields | envelopes | footprints | ribbons | paths | flow | narrative | diagnostic | telemetry | evolution | shortcut
+    output_path="out/bush_triad_legacy.png",
+    style="triad",  # all 20 styles supported in Archival Observatory SVG & CLI
     show=False,
 )
 # Emit additional views from the same processed stream without re-embedding

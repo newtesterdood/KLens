@@ -1,6 +1,6 @@
 # KLens Visualization Guide & Fresh Benchmark Walkthroughs
 
-KLens provides **20 `--style` dashboard modes** (including the interactive **Three.js WebGL 3D Concept Manifold & Potential Wells Explorer** `--style dynamics` plus 16 analytical static dashboards, `telemetry`, `evolution`, and counterfactual `shortcut`), a **choreographed 3D MP4 video renderer**, a **zero-dependency 6-tab HTML5 interactive explorer**, and an **editorial 4-layer System Architecture Diagram** ([`docs/klens_architecture.html`](klens_architecture.html) · [SVG](../assets/klens_architecture.svg) · [PNG](../assets/klens_architecture.png)). Every visualization reads directly from the exact $d$-dimensional semantic state tensor $Z \in \mathbb{R}^{T \times N \times d}$ and Koopman operator telemetry without altering the underlying spectral solver.
+KLens provides **20/20 `--style` modes** rendered via its unified zero-Matplotlib **Archival Observatory SVG** engine—producing warm `#FBF9F5` paper broadsheets across all **19 2D analytical views** and dark WebGL **Three.js Potential Wells** for `--style dynamics` and the offline **Furnas 3D+2D Observatory** (`--html`, exposing all 20 live lenses inside `Views (20)`). Every static style supports `.svg`, `.png`, and `.pdf` output with `--theme auto|paper|dark` and `--compact` / dossier density (`--legacy-mpl` is retained opt-in for legacy Matplotlib parity), alongside a **choreographed 3D MP4 video renderer** and an **editorial 4-layer System Architecture Diagram** ([`docs/klens_architecture.html`](klens_architecture.html) · [SVG](../assets/klens_architecture.svg) · [PNG](../assets/klens_architecture.png)). Every visualization reads directly from the exact $d$-dimensional semantic state tensor $Z \in \mathbb{R}^{T \times N \times d}$ and `klens.bundle.v1` payload without altering the underlying spectral solver.
 
 ![KLens 4-Layer System Architecture](../assets/klens_architecture.png)
 
@@ -10,7 +10,7 @@ KLens provides **20 `--style` dashboard modes** (including the interactive **Thr
 
 | Style / Output | CLI Flag | Core Question Answered | Best Suited For |
 | :--- | :--- | :--- | :--- |
-| **3D Concept Manifold & Dynamics** | `--style dynamics` | How fast is the group converging/diverging per turn, how many turns remain (vs. deadlock), where are reframing pivots, and how does the room traverse concept basins? | Interactive Three.js WebGL Potential Wells (`--html`, mobile + fullscreen + `Wells`/`Peaks` toggle) and static 3-panel PNG fallback |
+| **3D Concept Manifold & Dynamics** | `--style dynamics` | How fast is the group converging/diverging per turn, how many turns remain (vs. deadlock), where are reframing pivots & migrations, and how does the room traverse concept basins? | Interactive **Furnas 3D+2D Observatory** (`--html`: Three.js WebGL Potential Wells, Hungarian Migration Arcs, Role Crowns, Spoiler-Free Causal Curtain, Living Field Notes, all 20 live lenses in `Views (20)`) and isometric SVG/PNG/PDF plate |
 | **Triad Compass & Tug-of-War** | `--style triad` | Why is someone dissenting (180° Contrarian vs. 90° Orthogonal vs. Outlier), and who pulls the slowest eigenmode $\lambda_2$? | Separating substantive opposition from lateral framing and procedural outliers |
 | **Spectral Leverage & Keystones** | `--style leverage` | Who is a Principled Holdout vs. Keystone Stabilizer vs. Redundant Echo, and who drives vocabulary adoption? | Actionable facilitator triage and leave-one-out counterfactual impact |
 | **Koopman Basin Streamlines** | `--style basins` | Where is the learned Koopman operator pulling the debate next (contractive sink vs. expansive saddle/repeller)? | Visual phase-portrait dynamics with transparent walk-forward confidence |
@@ -31,7 +31,8 @@ KLens provides **20 `--style` dashboard modes** (including the interactive **Thr
 | **Evolution** | `--style evolution` | Compact multi-round trajectory, centroid drift, and spectral evolution overview. | Lightweight longitudinal snapshots |
 | **Counterfactual Shortcut** | `--style shortcut` | Counterfactual centroid-blending simulation comparing observed disagreement against simulated blending after a trigger round. | Counterfactual what-if sensitivity checks |
 | **3D Concept Fields Video** | `--video <out.mp4>` | How do 2D shadows peel apart into 3D `PC3` strata across rounds from an optimal unoccluded camera angle? | Presentations, qualitative walkthroughs, executive briefings |
-| **Interactive Explorer** | `--html <out.html>` | Let me scrub rounds, click speakers to compare 3D positional shapes, orbit strata, and inspect verbatim claims. | Deep exploratory analysis in any browser (zero external dependencies) |
+| **Furnas 3D+2D Observatory** | `--style dynamics --html <out.html>` | Let me scrub rounds, toggle Spoiler-Free mode, inspect Hungarian Migration Arcs & Role Crowns, follow Living Field Notes, and switch live across all 20 Archival Observatory lenses. | Deep offline exploratory analysis in any browser (zero CDN dependencies, live Paper/Dark SVG & Dossier export) |
+| **Theme / Density / Legacy Flags** | `--theme auto\|paper\|dark`, `--compact`, `--legacy-mpl` | Control warm `#FBF9F5` paper vs. dark observatory themes, full archival dossier vs. 16:10 compact slide layout, or opt-in legacy Matplotlib parity. | Publications, slide decks, and legacy reproducibility audits |
 
 ---
 
@@ -362,9 +363,14 @@ klens run samples/debate_bush_clinton_perot_1992.json \
 
 ---
 
-## 8B. Three.js 3D Concept Manifold & Deliberation Dynamics Explorer (`--style dynamics`)
+## 8B. Furnas 3D+2D Archival Observatory & Three.js Potential Wells (`--style dynamics`)
 
-`--style dynamics` (with `--html` for the interactive Three.js WebGL explorer and `--output` for the companion static dashboard) models active semantic density as **translucent topological potential wells** $V(x,z) = -\rho(x,z)$ (with a live `Wells` / `Peaks` toggle chip and `W` hotkey), overlays a rate-graded centroid trajectory ribbon ($r(t) = \ln(D_{t-1}/D_t)$) with golden high-curvature reframing pivot rings, separates active round speakers from carried-forward silent ghost orbs via true `spoken_mask`, and projects an online $+1 \dots +6$ turn 3D Koopman + 90% conformal forecast cone. Supports responsive mobile layouts, 1-finger orbit / 2-finger pinch-zoom, and hybrid native/CSS fullscreen (`⛶ Full` or `F`).
+`--style dynamics --html <out.html>` exports a zero-CDN standalone **Furnas 3D+2D Observatory** combining Three.js WebGL **topological potential wells** $V(x,z) = -\rho(x,z)$ (with a live `Wells` / `Peaks` toggle and `W` hotkey) with live in-browser rendering of **all 20 Archival Observatory lenses** inside **`Views (20)`** (`⌘K`). Key Stage A observatory instruments include:
+- **Hungarian Migration Arcs**: Luminous parabolic arcs tracing cross-coalition realignments between consecutive rounds.
+- **Diegetic Role Crowns**: Geometric orbital rings around speaker spheres encoding `Consensus`, `Contrarian`, `Outlier`, `Orthogonal`, and `Procedural` roles alongside true `spoken_mask` active orbs vs. carried-forward silent ghosts.
+- **Spoiler-Free Causal Curtain**: Scrubs deliberations causally so future alerts and Field Notes unlock only as the timeline reaches them.
+- **Living Field Notes**: Guided narrative beats jumping straight to reframing pivots, orthogonal peaks, coalition migrations, Evidence Collapse Points, and terminal audits.
+- **20/20 Live L2 Lens Stage**: Click any of the 20 lenses in `Views (20)` to render its interactive SVG broadsheet in-place (with live Paper/Dark toggle, `Export SVG`, and full-height `Dossier SVG`), while the 3D viewport docks cleanly into picture-in-picture.
 
 ```bash
 klens plot samples/fomc_monetary_policy_aug2011.json \
@@ -382,49 +388,38 @@ klens plot samples/fomc_monetary_policy_aug2011.json \
 
 ## 9. Python API Quick Reference
 
-All visualization renderers accept either a `LiveTranscriptStreamProcessor` instance or a raw `(T, N, d)` NumPy state tensor:
+All 20 Archival Observatory styles can be rendered directly from a `klens.bundle.v1` payload (zero Matplotlib required) via `render_lens_svg`, `render_lens_file`, and `export_furnas_html`; legacy Matplotlib helpers remain available opt-in:
 
 ```python
+from klens.engine import AnalysisRequest, run_analysis
+from klens.render_svg import ALL_SVG_STYLES, render_lens_file, render_lens_svg
+from klens.ui_bundle import export_furnas_html
+
+# 1. Single-pass analysis -> Archival Observatory SVG/PNG/PDF across all 20 styles
+res = run_analysis(AnalysisRequest(transcript_path="samples/debate_bush_clinton_perot_1992.json"))
+render_lens_file(res.bundle, "triad", "out/bush_triad.png", theme="paper", density="dossier", png_scale=2.0)
+render_lens_file(res.bundle, "geometry", "out/bush_geometry.svg", theme="paper", density="dossier")
+render_lens_file(res.bundle, "spectrum", "out/bush_spectrum.pdf", theme="paper", density="dossier")
+
+# 2. Render a single atomic panel (e.g. spectrum::waterfall or basins::phase_portrait)
+panel_svg = render_lens_svg(res.bundle, "spectrum", panel="waterfall", width=720, height=480, theme="paper")
+
+# 3. Export offline Furnas 3D+2D Observatory HTML (Three.js + all 20 live lenses in Views (20))
+export_furnas_html(res, output_path="out/bush_observatory.html")
+
+# 4. Legacy Matplotlib helpers & 3D Concept Fields MP4 tour
 from klens import (
     export_dynamics_threejs_html,
     export_interactive_timeline_html,
-    extract_dynamics_manifold_data,
     plot_from_transcript_file,
-    render_concept_fields_dashboard,
     render_concept_fields_video,
-    render_conformal_koopman_dashboard,
-    render_deliberation_integrity_dashboard,
-    render_dynamics_dashboard,
-    render_geometric_relationships_dashboard,
-    render_koopman_basins_dashboard,
-    render_multimode_spectrum_dashboard,
-    render_positional_envelopes_dashboard,
-    render_positional_footprints_dashboard,
-    render_positional_ribbons_dashboard,
-    render_spectral_leverage_dashboard,
-    render_triad_compass_dashboard,
 )
 
-# 1. One-line render with any of the 20 styles
 processor, out_png = plot_from_transcript_file(
     transcript_path="samples/debate_bush_clinton_perot_1992.json",
-    output_path="out/bush_triad.png",
+    output_path="out/bush_triad_legacy.png",
     style="triad",
     show=False,
 )
-
-# 2. Export interactive Three.js 3D Potential Wells explorer + static fallback
-export_dynamics_threejs_html(processor, output_path="out/bush_dynamics_3d.html")
-render_dynamics_dashboard(processor, output_path="out/bush_dynamics_static.png", show=False)
-
-# 2. Reuse the same processed stream to emit additional views without re-embedding
-render_conformal_koopman_dashboard(processor, output_path="out/bush_conformal.png", show=False)
-render_spectral_leverage_dashboard(processor, output_path="out/bush_leverage.png", show=False)
-render_koopman_basins_dashboard(processor, output_path="out/bush_basins.png", show=False)
-render_multimode_spectrum_dashboard(processor, output_path="out/bush_spectrum.png", show=False)
-render_concept_fields_dashboard(processor, output_path="out/bush_fields.png", show=False)
-render_positional_footprints_dashboard(processor, output_path="out/bush_footprints.png", show=False)
-render_positional_ribbons_dashboard(processor, output_path="out/bush_ribbons.png", show=False)
 render_concept_fields_video(processor, output_path="out/bush_3d_tour.mp4", fps=24, duration_sec=14.0)
-export_interactive_timeline_html(processor, output_path="out/bush_interactive.html")
 ```

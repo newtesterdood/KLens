@@ -470,3 +470,242 @@ process.stdout.write(JSON.stringify({{ appFmt, tierFmt, html, cmds }}));
         assert tokens[0] == "klens"
         parsed = parser.parse_args(tokens[1:])
         assert parsed.command in {"run", "plot"}
+
+
+def test_tier_b_lens_payloads_schema_shapes_and_json_safety():
+    sample = SAMPLES_DIR / "debate_bush_clinton_perot_1992.json"
+    res = run_analysis(AnalysisRequest(transcript_path=str(sample), encoder_mode="tfidf"))
+    bundle = res.bundle
+    T = res.state.num_rounds
+    N = res.state.num_speakers
+
+    serialized = json.dumps(bundle, separators=(",", ":"), allow_nan=False)
+    assert len(serialized.encode("utf-8")) < 1_500_000
+
+    lenses = bundle["lenses"]
+    required_lenses = {
+        "spectrum",
+        "basins",
+        "leverage",
+        "narrative",
+        "fields",
+        "envelopes",
+        "shortcut",
+        "diagnostic",
+        "geometry",
+    }
+    assert required_lenses <= set(lenses.keys())
+
+    spec = lenses["spectrum"]
+    assert {
+        "lambda_2",
+        "t_cert",
+        "k_star_by_round",
+        "terminal_eigenvalues",
+        "prefix_spectra",
+        "mode_trajectories",
+        "mode_argument_trajectories",
+        "bifurcation_warnings",
+        "transient_growth",
+        "oscillatory_modes",
+        "rounds",
+        "max_modes",
+        "horizon",
+    } <= set(spec.keys())
+    assert len(spec["k_star_by_round"]) == T
+    assert len(spec["prefix_spectra"]) == T - 1
+    assert len(spec["mode_trajectories"]) == spec["max_modes"] == 4
+    assert len(spec["mode_argument_trajectories"]) == 4
+    assert spec["horizon"] == 12
+    assert len(spec["transient_growth"]["operator_norms"]) == 13
+    assert len(spec["rounds"]) == T
+
+    bas = lenses["basins"]
+    assert {
+        "grid_x",
+        "grid_y",
+        "Vx",
+        "Vy",
+        "divergence",
+        "speed",
+        "trajectories_2d",
+        "centroid_2d",
+        "terminal_centroid_2d",
+        "radial_profile",
+        "speaker_displacements",
+        "displacement_fidelity",
+        "poles",
+        "lambda_2",
+        "t_cert",
+    } <= set(bas.keys())
+    assert "pca_mean" not in bas and "pca_components" not in bas
+    assert "XX" not in bas and "YY" not in bas
+    assert len(bas["grid_x"]) == 20 and len(bas["grid_y"]) == 20
+    assert len(bas["Vx"]) == 20 and len(bas["Vx"][0]) == 20
+    assert len(bas["Vy"]) == 20 and len(bas["divergence"]) == 20 and len(bas["speed"]) == 20
+    assert len(bas["trajectories_2d"]) == T and len(bas["trajectories_2d"][0]) == N
+    assert len(bas["centroid_2d"]) == T and len(bas["centroid_2d"][0]) == 2
+
+    lev = lenses["leverage"]
+    assert {
+        "k_star_full",
+        "base_lambda_2",
+        "base_t_cert",
+        "loo_skipped",
+        "quadrant_counts",
+        "lead_lag_matrix",
+        "lead_lag_raw_max",
+        "edge_terms",
+        "short_names",
+        "speakers",
+    } <= set(lev.keys())
+    assert len(lev["speakers"]) == N
+    assert len(lev["lead_lag_matrix"]) == N and len(lev["lead_lag_matrix"][0]) == N
+    assert len(lev["edge_terms"]) == N and len(lev["edge_terms"][0]) == N
+    assert len(lev["short_names"]) == N
+    assert sum(lev["quadrant_counts"].values()) == N
+    for row in lev["speakers"]:
+        assert {
+            "speaker_id",
+            "speaker",
+            "short_name",
+            "delta_k_star",
+            "delta_lambda_2",
+            "loo_lambda_2",
+            "loo_k_star",
+            "quadrant",
+            "activity_ratio",
+        } <= set(row.keys())
+
+    nar = lenses["narrative"]
+    assert {
+        "speaker_profiles",
+        "med_concession",
+        "med_influence",
+        "concept_transfers",
+        "phase_rounds",
+        "mid_k_star",
+        "mid_velocity",
+        "catalyst_events",
+    } <= set(nar.keys())
+    assert len(nar["speaker_profiles"]) == N
+    assert len(nar["phase_rounds"]) == T
+
+    fld = lenses["fields"]
+    assert {
+        "fields",
+        "bounds_3d",
+        "explained_variance_ratio",
+        "grid_x",
+        "grid_y",
+        "field_grids",
+        "spatial_overlap_matrix",
+        "orientation_cosine_matrix",
+        "orientation_angle_deg_matrix",
+        "centroid_distance_3d_matrix",
+        "speaker_3d_rounds",
+        "centroid_3d",
+    } <= set(fld.keys())
+    assert "_field_vectors" not in fld
+    k_f = len(fld["fields"])
+    assert k_f >= 1
+    assert len(fld["grid_x"]) == 20 and len(fld["grid_y"]) == 20
+    assert len(fld["field_grids"]) == k_f
+    assert len(fld["field_grids"][0]) == 20 and len(fld["field_grids"][0][0]) == 20
+    assert len(fld["spatial_overlap_matrix"]) == k_f
+    assert len(fld["speaker_3d_rounds"]) == T and len(fld["speaker_3d_rounds"][0]) == N
+    assert len(fld["centroid_3d"]) == T
+
+    env = lenses["envelopes"]
+    assert {
+        "focal_groups",
+        "speaker_profiles",
+        "speaker_order",
+        "strata_order",
+        "angular_order",
+        "final_overlap_matrix",
+        "ordered_overlap_matrix",
+        "round_mean_overlap",
+        "round_k_star",
+    } <= set(env.keys())
+    assert len(env["speaker_profiles"]) == N
+    assert len(env["speaker_order"]) == N
+    assert len(env["strata_order"]) == k_f
+    assert len(env["angular_order"]) == k_f
+    assert len(env["final_overlap_matrix"]) == N
+    assert len(env["ordered_overlap_matrix"]) == N
+    assert len(env["round_mean_overlap"]) == T
+    assert len(env["round_k_star"]) == T
+
+    shc = lenses["shortcut"]
+    assert {
+        "rounds",
+        "shortcut_idx",
+        "shortcut_round",
+        "base_norms",
+        "short_norms",
+        "base_lambda_2",
+        "short_lambda_2",
+        "base_t_cert",
+        "short_t_cert",
+        "blend_alpha",
+        "terminal_reduction_pct",
+        "sweep",
+    } <= set(shc.keys())
+    assert "Z_counterfactual" not in shc
+    assert shc["blend_alpha"] == pytest.approx(0.35, abs=1e-6)
+    assert len(shc["base_norms"]) == T and len(shc["short_norms"]) == T
+    assert [entry["alpha"] for entry in shc["sweep"]] == [0.15, 0.35, 0.55]
+    for entry in shc["sweep"]:
+        assert {"alpha", "short_lambda_2", "short_t_cert", "short_norms", "terminal_reduction_pct"} <= set(entry.keys())
+        assert len(entry["short_norms"]) == T
+
+    diag = lenses["diagnostic"]
+    assert {
+        "conic_angles",
+        "forward_horizon",
+        "disagreement_norms",
+        "cos_start",
+        "cos_end",
+        "eigen_spectrum",
+    } <= set(diag.keys())
+    assert len(diag["conic_angles"]) == N
+    for item in diag["conic_angles"]:
+        assert 0.0 <= float(item["sin_theta"]) <= 1.0
+        assert 0.0 <= float(item["angle_deg"]) <= 90.0
+    assert len(diag["forward_horizon"]) == 9
+    assert [pt["k"] for pt in diag["forward_horizon"]] == list(range(9))
+    assert len(diag["disagreement_norms"]) == T
+    assert len(diag["cos_start"]) == N and len(diag["cos_end"]) == N
+    assert len(diag["eigen_spectrum"]) >= 1
+    for ev in diag["eigen_spectrum"]:
+        assert {"re", "im", "mag", "is_bias", "is_subdominant"} <= set(ev.keys())
+
+
+def test_tier_b_degenerate_edge_cases_and_basins_import_fallback(monkeypatch):
+    import builtins
+
+    turns_stationary = [
+        {"round": 1, "speaker": "Alice", "text": "consensus agreement harmony"},
+        {"round": 1, "speaker": "Bob", "text": "consensus agreement harmony"},
+        {"round": 2, "speaker": "Alice", "text": "consensus agreement harmony"},
+        {"round": 2, "speaker": "Bob", "text": "consensus agreement harmony"},
+    ]
+    res_stat = run_analysis(AnalysisRequest(turns=turns_stationary, encoder_mode="tfidf"))
+    json.dumps(res_stat.bundle, allow_nan=False)
+    assert res_stat.bundle["lenses"]["leverage"]["loo_skipped"] is True
+    assert res_stat.bundle["lenses"]["basins"]["is_stationary"] is True
+    assert len(res_stat.bundle["lenses"]["diagnostic"]["forward_horizon"]) == 9
+
+    real_import = builtins.__import__
+
+    def _block_vis_basins(name, *args, **kwargs):
+        if name == "klens.vis_basins":
+            raise ImportError("matplotlib unavailable")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", _block_vis_basins)
+    res_no_mpl = run_analysis(AnalysisRequest(turns=turns_stationary, encoder_mode="tfidf"))
+    json.dumps(res_no_mpl.bundle, allow_nan=False)
+    assert res_no_mpl.bundle["lenses"]["basins"]["grid_x"] == []
+    assert res_no_mpl.bundle["lenses"]["basins"]["is_stationary"] is True

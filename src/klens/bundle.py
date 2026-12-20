@@ -16,9 +16,11 @@ from klens.causal_stream import compute_warmup_phase
 from klens.geometry import analyze_geometric_relationships
 from klens.models import TranscriptTurn
 from klens.spectral import (
+    _compute_centered_delta,
     classify_topological_state,
     compute_effective_channels_k_star,
     compute_multi_cluster_residuals,
+    compute_nnls_subspace_orthogonality,
     detect_cluster_migrations,
     extract_last_active_states,
 )
@@ -26,9 +28,13 @@ from klens.state import InteractionState
 from klens.stream import LiveTranscriptStreamProcessor
 from klens.vis import (
     _extract_cluster_events_and_flow,
+    _extract_concept_fields_3d,
+    _extract_narrative_dynamics,
+    _extract_round_claims,
     _extract_semantic_biplot,
     _extract_spectral_rigor_data,
     _short_speaker_labels,
+    simulate_centroid_blending_counterfactual,
 )
 from klens.vis_conformal import extract_conformal_koopman_data
 from klens.vis_dynamics import (
@@ -39,6 +45,8 @@ from klens.vis_dynamics import (
     extract_dynamics_manifold_data,
 )
 from klens.vis_integrity import extract_deliberation_integrity_data
+from klens.vis_leverage import extract_spectral_leverage_data
+from klens.vis_spectrum import extract_multimode_spectrum_data
 from klens.vis_triad import extract_triad_compass_data
 
 BUNDLE_SCHEMA_VERSION = "klens.bundle.v1"
@@ -65,6 +73,45 @@ def _sanitize_json(obj: object) -> object:
     if isinstance(obj, (np.complexfloating, complex)):
         return {"real": _sanitize_json(float(obj.real)), "imag": _sanitize_json(float(obj.imag))}
     return obj
+
+
+def _round_nested(obj: object, digits: int = 4) -> object:
+    if isinstance(obj, dict):
+        return {str(k): _round_nested(v, digits) for k, v in obj.items()}
+    if isinstance(obj, np.ndarray):
+        return _round_nested(obj.tolist(), digits)
+    if isinstance(obj, (list, tuple, set)):
+        return [_round_nested(v, digits) for v in obj]
+    if isinstance(obj, (np.bool_, bool)):
+        return bool(obj)
+    if isinstance(obj, (np.integer, int)):
+        return int(obj)
+    if isinstance(obj, (np.floating, float)):
+        val = float(obj)
+        if not math.isfinite(val):
+            return None
+        return round(val, digits)
+    if isinstance(obj, (np.complexfloating, complex)):
+        return {
+            "real": _round_nested(float(obj.real), digits),
+            "imag": _round_nested(float(obj.imag), digits),
+        }
+    return obj
+
+
+def _clean_term_list(raw_terms: object) -> List[str]:
+    out: List[str] = []
+    if not isinstance(raw_terms, (list, tuple)):
+        return out
+    for item in raw_terms:
+        tok = str(item[0] if isinstance(item, (list, tuple)) and item else item).strip()
+        if not tok:
+            continue
+        low = tok.lower()
+        if low.startswith("emb_") or low.startswith("dim_") or low.startswith("feat_"):
+            continue
+        out.append(tok)
+    return out
 
 CANONICAL_PAPERS: List[Dict[str, object]] = [
     {
@@ -231,24 +278,24 @@ ALERT_PAPER_MAP: Dict[str, str] = {
 LENS_CATALOG: List[Dict[str, str]] = [
     {"id": "dynamics", "group": "space", "tier": "A", "label": "3D Wells"},
     {"id": "paths", "group": "space", "tier": "A", "label": "2D Paths"},
-    {"id": "fields", "group": "space", "tier": "B", "label": "3D Fields"},
-    {"id": "evolution", "group": "space", "tier": "B", "label": "Evolution"},
-    {"id": "telemetry", "group": "space", "tier": "B", "label": "Telemetry"},
-    {"id": "diagnostic", "group": "space", "tier": "B", "label": "Diagnostic"},
+    {"id": "fields", "group": "space", "tier": "A", "label": "3D Fields"},
+    {"id": "evolution", "group": "space", "tier": "A", "label": "Evolution"},
+    {"id": "telemetry", "group": "space", "tier": "A", "label": "Telemetry"},
+    {"id": "diagnostic", "group": "space", "tier": "A", "label": "Diagnostic"},
     {"id": "footprints", "group": "participants", "tier": "A", "label": "Footprints"},
-    {"id": "ribbons", "group": "participants", "tier": "B", "label": "Ribbons"},
-    {"id": "envelopes", "group": "participants", "tier": "B", "label": "Envelopes"},
-    {"id": "geometry", "group": "participants", "tier": "B", "label": "Geometry"},
-    {"id": "narrative", "group": "participants", "tier": "B", "label": "Narrative"},
+    {"id": "ribbons", "group": "participants", "tier": "A", "label": "Ribbons"},
+    {"id": "envelopes", "group": "participants", "tier": "A", "label": "Envelopes"},
+    {"id": "geometry", "group": "participants", "tier": "A", "label": "Geometry"},
+    {"id": "narrative", "group": "participants", "tier": "A", "label": "Narrative"},
     {"id": "triad", "group": "tensions", "tier": "A", "label": "Triad Compass"},
     {"id": "flow", "group": "tensions", "tier": "A", "label": "Faction Flow"},
-    {"id": "leverage", "group": "tensions", "tier": "B", "label": "Leverage"},
-    {"id": "shortcut", "group": "tensions", "tier": "B", "label": "Shortcut"},
+    {"id": "leverage", "group": "tensions", "tier": "A", "label": "Leverage"},
+    {"id": "shortcut", "group": "tensions", "tier": "A", "label": "Shortcut"},
     {"id": "conformal", "group": "certify", "tier": "A", "label": "Conformal CP"},
     {"id": "rigor", "group": "certify", "tier": "A", "label": "Spectral Rigor"},
     {"id": "integrity", "group": "certify", "tier": "A", "label": "Integrity"},
-    {"id": "basins", "group": "certify", "tier": "B", "label": "Basins"},
-    {"id": "spectrum", "group": "certify", "tier": "B", "label": "Spectrum"},
+    {"id": "basins", "group": "certify", "tier": "A", "label": "Basins"},
+    {"id": "spectrum", "group": "certify", "tier": "A", "label": "Spectrum"},
 ]
 
 
@@ -636,6 +683,906 @@ def _serialize_deliberation_synthesis(
     }
 
 
+def _build_spectrum_lens(
+    Z_cf: np.ndarray,
+    speakers: Sequence[str],
+    rounds: Sequence[int],
+    feature_names: Sequence[str],
+    triad: Dict[str, object],
+    rigor_data: Dict[str, object],
+    k_star_by_round: Sequence[float],
+    seed: int = 42,
+) -> Dict[str, object]:
+    T, N, _ = Z_cf.shape
+    base_l2 = float(triad.get("lambda_2", 0.0))
+    base_t_cert = int(triad.get("t_cert", 0))
+    mm: Optional[Dict[str, object]] = None
+    if T >= 2 and N >= 2:
+        try:
+            mm = extract_multimode_spectrum_data(
+                Z_cf,
+                speakers,
+                rounds,
+                feature_names,
+                max_modes=4,
+                horizon=12,
+                seed=seed,
+            )
+        except (ValueError, np.linalg.LinAlgError):
+            mm = None
+
+    if mm is None:
+        return {
+            "lambda_2": base_l2,
+            "t_cert": base_t_cert,
+            "k_star_by_round": list(k_star_by_round),
+            "terminal_eigenvalues": list(rigor_data.get("terminal_eigenvalues") or []),
+            "prefix_spectra": [],
+            "mode_trajectories": [],
+            "mode_argument_trajectories": [],
+            "bifurcation_warnings": [],
+            "transient_growth": {
+                "steps": [],
+                "operator_norms": [],
+                "asymptotic_envelope": [],
+                "amplification_ratios": [],
+                "peak_operator_norm": 1.0,
+                "peak_operator_step": 0,
+                "peak_amplification_factor": 1.0,
+                "peak_amplification_step": 0,
+                "has_transient_overshoot": False,
+                "non_normality_index": 0.0,
+            },
+            "oscillatory_modes": [],
+            "terminal_oscillatory_modes": [],
+            "terminal_monotonic_modes": [],
+            "terminal_lambda_2": round(base_l2, 4),
+            "terminal_spectral_gap": None,
+            "eval_rounds": [],
+            "rounds": [int(r) for r in rounds],
+            "max_modes": 4,
+            "horizon": 12,
+        }
+
+    osc_modes = _round_nested(mm.get("terminal_oscillatory_modes") or [], 4)
+    return {
+        "lambda_2": base_l2,
+        "t_cert": base_t_cert,
+        "k_star_by_round": list(k_star_by_round),
+        "terminal_eigenvalues": _round_nested(
+            mm.get("terminal_eigenvalues") or rigor_data.get("terminal_eigenvalues") or [], 4
+        ),
+        "prefix_spectra": _round_nested(mm.get("prefix_spectra") or [], 4),
+        "mode_trajectories": _round_nested(mm.get("mode_trajectories") or [], 4),
+        "mode_argument_trajectories": _round_nested(mm.get("mode_argument_trajectories") or [], 4),
+        "bifurcation_warnings": _round_nested(mm.get("bifurcation_warnings") or [], 4),
+        "transient_growth": _round_nested(mm.get("transient_growth") or {}, 4),
+        "oscillatory_modes": osc_modes,
+        "terminal_oscillatory_modes": osc_modes,
+        "terminal_monotonic_modes": _round_nested(mm.get("terminal_monotonic_modes") or [], 4),
+        "terminal_lambda_2": _round_nested(mm.get("terminal_lambda_2"), 4),
+        "terminal_spectral_gap": _round_nested(mm.get("terminal_spectral_gap"), 4),
+        "eval_rounds": [int(r) for r in (mm.get("eval_rounds") or [])],
+        "rounds": [int(r) for r in (mm.get("rounds") or rounds)],
+        "max_modes": int(mm.get("max_modes", 4)),
+        "horizon": int(mm.get("horizon", 12)),
+    }
+
+
+def _build_basins_lens(
+    Z_raw: np.ndarray,
+    speakers: Sequence[str],
+    rounds: Sequence[int],
+    feature_names: Sequence[str],
+    short_speakers: Sequence[str],
+    speaker_colors: Sequence[str],
+    seed: int = 42,
+) -> Dict[str, object]:
+    T, N, _ = Z_raw.shape
+    raw_basins: Optional[Dict[str, object]] = None
+    if T >= 2 and N >= 2:
+        try:
+            from klens.vis_basins import extract_koopman_basins_data
+
+            raw_basins = extract_koopman_basins_data(
+                Z_raw,
+                speakers,
+                rounds,
+                feature_names,
+                grid_res=20,
+                seed=seed,
+            )
+        except (ImportError, ValueError, np.linalg.LinAlgError):
+            raw_basins = None
+
+    if raw_basins is None:
+        return {
+            "grid_x": [],
+            "grid_y": [],
+            "Vx": [],
+            "Vy": [],
+            "divergence": [],
+            "speed": [],
+            "radial_velocity_grid": [],
+            "explained_variance_ratio": [0.0, 0.0],
+            "trajectories_2d": [],
+            "centroid_2d": [],
+            "terminal_centroid_2d": [0.0, 0.0],
+            "appeared_mask": [],
+            "speakers": list(speakers),
+            "short_speakers": list(short_speakers),
+            "rounds": [int(r) for r in rounds],
+            "orthogonal_speaker": speakers[0] if speakers else None,
+            "orthogonal_idx": 0 if speakers else None,
+            "orthogonal_z_score": 0.0,
+            "is_statistically_orthogonal": False,
+            "lambda_2": 0.0,
+            "t_cert": 0,
+            "koopman_walk_forward_error": None,
+            "koopman_fit_confidence": 0.0,
+            "mean_divergence": 0.0,
+            "center_divergence": 0.0,
+            "contractive_area_fraction": 0.0,
+            "radial_profile": {"radii": [], "mean_v_rad": [], "std_v_rad": [], "counts": []},
+            "speaker_displacements": [],
+            "displacement_fidelity": {"mean_cosine": 0.0, "relative_error": 0.0, "is_causal": False},
+            "poles": {
+                "pc1_neg": "Pole A",
+                "pc1_pos": "Pole B",
+                "pc2_neg": "Axis 2 (-)",
+                "pc2_pos": "Axis 2 (+)",
+            },
+            "is_stationary": True,
+        }
+
+    displacements: List[Dict[str, object]] = []
+    for entry in raw_basins.get("speaker_displacements") or []:
+        item = dict(entry)
+        s_idx = int(item.get("speaker_idx", 0))
+        item["speaker_id"] = s_idx
+        item["color"] = speaker_colors[s_idx] if 0 <= s_idx < len(speaker_colors) else "#94a3b8"
+        displacements.append(item)
+
+    compact = {
+        "grid_x": raw_basins["grid_x"],
+        "grid_y": raw_basins["grid_y"],
+        "Vx": raw_basins["Vx"],
+        "Vy": raw_basins["Vy"],
+        "divergence": raw_basins["divergence"],
+        "speed": raw_basins["speed"],
+        "radial_velocity_grid": raw_basins["radial_velocity_grid"],
+        "explained_variance_ratio": raw_basins["explained_variance_ratio"],
+        "trajectories_2d": raw_basins["trajectories_2d"],
+        "centroid_2d": raw_basins["centroid_2d"],
+        "terminal_centroid_2d": raw_basins["terminal_centroid_2d"],
+        "appeared_mask": raw_basins["appeared_mask"],
+        "speakers": list(raw_basins["speakers"]),
+        "short_speakers": list(raw_basins["short_speakers"]),
+        "rounds": [int(r) for r in raw_basins["rounds"]],
+        "orthogonal_speaker": raw_basins["orthogonal_speaker"],
+        "orthogonal_idx": int(raw_basins["orthogonal_idx"]),
+        "orthogonal_z_score": raw_basins["orthogonal_z_score"],
+        "is_statistically_orthogonal": bool(raw_basins["is_statistically_orthogonal"]),
+        "lambda_2": raw_basins["lambda_2"],
+        "t_cert": int(raw_basins["t_cert"]),
+        "koopman_walk_forward_error": raw_basins["koopman_walk_forward_error"],
+        "koopman_fit_confidence": raw_basins["koopman_fit_confidence"],
+        "mean_divergence": raw_basins["mean_divergence"],
+        "center_divergence": raw_basins["center_divergence"],
+        "contractive_area_fraction": raw_basins["contractive_area_fraction"],
+        "radial_profile": raw_basins["radial_profile"],
+        "speaker_displacements": displacements,
+        "displacement_fidelity": raw_basins["displacement_fidelity"],
+        "poles": dict(raw_basins["poles"]),
+        "is_stationary": bool(raw_basins["is_stationary"]),
+    }
+    return _round_nested(compact, 4)
+
+
+def _build_leverage_lens(
+    Z_raw: np.ndarray,
+    speakers: Sequence[str],
+    rounds: Sequence[int],
+    feature_names: Sequence[str],
+    spoken_mask: np.ndarray,
+    short_speakers: Sequence[str],
+    speaker_colors: Sequence[str],
+    k_star_full: float,
+    loo_delta_k_star: Sequence[float],
+    mode_loadings: Dict[str, object],
+    triad: Dict[str, object],
+    seed: int = 42,
+) -> Dict[str, object]:
+    T, N, _ = Z_raw.shape
+    vis_lev: Optional[Dict[str, object]] = None
+    if T >= 2 and N >= 2:
+        try:
+            vis_lev = extract_spectral_leverage_data(
+                Z_raw,
+                speakers,
+                rounds,
+                feature_names,
+                seed=seed,
+                spoken_mask=spoken_mask,
+            )
+        except (ValueError, np.linalg.LinAlgError):
+            vis_lev = None
+
+    base_l2_fallback = float(triad.get("lambda_2", 0.0))
+    base_tc_fallback = int(triad.get("t_cert", 0))
+
+    if vis_lev is None:
+        return {
+            "k_star_full": k_star_full,
+            "base_lambda_2": round(base_l2_fallback, 4),
+            "base_t_cert": base_tc_fallback,
+            "base_k_star": round(float(k_star_full), 4),
+            "loo_skipped": True,
+            "quadrant_counts": {
+                "Principled Holdout": 0,
+                "Keystone Stabilizer": 0,
+                "Pure Friction": 0,
+                "Redundant Echo": N,
+            },
+            "lead_lag_matrix": [[0.0] * N for _ in range(N)],
+            "lead_lag_raw_max": 0.0,
+            "edge_terms": [[[] for _ in range(N)] for _ in range(N)],
+            "short_names": list(short_speakers),
+            "lead_lag_order_indices": list(range(N)),
+            "top_transfer_edges": [],
+            "speakers": [
+                {
+                    "speaker_id": i,
+                    "speaker": speakers[i],
+                    "short_name": short_speakers[i],
+                    "color": speaker_colors[i],
+                    "delta_k_star": float(loo_delta_k_star[i]),
+                    "mode_loading_l2": float(mode_loadings.get(speakers[i], 0.0)),
+                    "delta_lambda_2": 0.0,
+                    "loo_lambda_2": round(base_l2_fallback, 4),
+                    "loo_t_cert": base_tc_fallback,
+                    "loo_k_star": round(float(k_star_full), 4),
+                    "quadrant": "Redundant Echo",
+                    "activity_ratio": round(float(spoken_mask[:, i].sum()) / float(max(1, T)), 4),
+                    "active_rounds": int(spoken_mask[:, i].sum()),
+                    "impact_score": 0.0,
+                    "outgoing_transfer": 0.0,
+                    "incoming_transfer": 0.0,
+                    "net_framing_lead": 0.0,
+                }
+                for i in range(N)
+            ],
+        }
+
+    baseline = dict(vis_lev["baseline"])
+    raw_entries = list(vis_lev["speaker_leverage"])
+    raw_edge_terms = vis_lev["lead_lag_terms"]
+    cleaned_edge_terms = [
+        [_clean_term_list(raw_edge_terms[i][j]) for j in range(N)]
+        for i in range(N)
+    ]
+    cleaned_top_edges: List[Dict[str, object]] = []
+    for edge in vis_lev.get("top_transfer_edges") or []:
+        item = dict(edge)
+        item["terms"] = _clean_term_list(item.get("terms"))
+        cleaned_top_edges.append(item)
+
+    spk_rows: List[Dict[str, object]] = []
+    for i in range(N):
+        ev = raw_entries[i]
+        spk_rows.append(
+            {
+                "speaker_id": i,
+                "speaker": speakers[i],
+                "short_name": short_speakers[i],
+                "color": speaker_colors[i],
+                "delta_k_star": float(loo_delta_k_star[i]),
+                "mode_loading_l2": float(mode_loadings.get(speakers[i], 0.0)),
+                "delta_lambda_2": round(float(ev["delta_lambda_2"]), 4),
+                "loo_lambda_2": round(float(ev["loo_lambda_2"]), 4),
+                "loo_t_cert": int(ev["loo_t_cert"]),
+                "loo_k_star": round(float(ev["loo_k_star"]), 4),
+                "quadrant": str(ev["quadrant"]),
+                "activity_ratio": round(float(ev["activity_ratio"]), 4),
+                "active_rounds": int(ev["active_rounds"]),
+                "impact_score": round(float(ev["impact_score"]), 4),
+                "outgoing_transfer": round(float(ev["outgoing_transfer"]), 4),
+                "incoming_transfer": round(float(ev["incoming_transfer"]), 4),
+                "net_framing_lead": round(float(ev["net_framing_lead"]), 4),
+            }
+        )
+
+    return {
+        "k_star_full": k_star_full,
+        "base_lambda_2": round(float(baseline["lambda_2"]), 4),
+        "base_t_cert": int(baseline["t_cert"]),
+        "base_k_star": round(float(baseline["k_star"]), 4),
+        "loo_skipped": bool(baseline["loo_skipped"]),
+        "quadrant_counts": dict(vis_lev["quadrant_counts"]),
+        "lead_lag_matrix": _round_nested(vis_lev["lead_lag_matrix"], 4),
+        "lead_lag_raw_max": round(float(vis_lev["lead_lag_raw_max"]), 4),
+        "edge_terms": cleaned_edge_terms,
+        "short_names": list(vis_lev["short_speakers"]),
+        "lead_lag_order_indices": [int(idx) for idx in vis_lev["lead_lag_order_indices"]],
+        "top_transfer_edges": _round_nested(cleaned_top_edges, 4),
+        "speakers": spk_rows,
+    }
+
+
+def _build_narrative_lens(
+    processor: LiveTranscriptStreamProcessor,
+    Z_raw: np.ndarray,
+    spoken_mask: np.ndarray,
+    present_mask: np.ndarray,
+    speakers: Sequence[str],
+    rounds: Sequence[int],
+    feature_names: Sequence[str],
+    ortho_idx: Optional[int],
+    round_clusters: List[List[dict]],
+    round_claims: Dict[int, Dict[str, str]],
+    spk_to_id: Dict[str, int],
+    speaker_colors: Sequence[str],
+) -> Dict[str, object]:
+    T, N, _ = Z_raw.shape
+    raw_active = spoken_mask & (np.linalg.norm(Z_raw, axis=2) > 1e-12)
+    nar: Optional[Dict[str, object]] = None
+    if T >= 1 and N >= 1:
+        try:
+            nar = _extract_narrative_dynamics(
+                source=processor,
+                Z=Z_raw,
+                active_mask=raw_active,
+                has_spoken_mask=present_mask,
+                speakers=speakers,
+                rounds=rounds,
+                feature_names=feature_names,
+                rogue_idx=ortho_idx,
+                round_clusters=round_clusters,
+                round_claims=round_claims,
+            )
+        except (ValueError, np.linalg.LinAlgError):
+            nar = None
+
+    if nar is None:
+        return {
+            "speaker_profiles": [],
+            "med_concession": 0.0,
+            "med_influence": 0.0,
+            "concept_transfers": [],
+            "phase_rounds": [],
+            "mid_k_star": 1.0,
+            "mid_velocity": 0.0,
+            "catalyst_events": [],
+        }
+
+    profiles: List[Dict[str, object]] = []
+    for prof in nar.get("speaker_profiles") or []:
+        item = dict(prof)
+        s_id = spk_to_id.get(str(item.get("speaker", "")))
+        item["speaker_id"] = s_id
+        item["color"] = speaker_colors[s_id] if s_id is not None else "#94a3b8"
+        item["signature_terms"] = _clean_term_list(item.get("signature_terms"))
+        profiles.append(item)
+
+    transfers: List[Dict[str, object]] = []
+    for tr in nar.get("concept_transfers") or []:
+        item = dict(tr)
+        item["from_speaker_id"] = spk_to_id.get(str(item.get("from_speaker", "")))
+        item["to_speaker_id"] = spk_to_id.get(str(item.get("to_speaker", "")))
+        item["terms"] = _clean_term_list(item.get("terms"))
+        transfers.append(item)
+
+    phases: List[Dict[str, object]] = []
+    for pr in nar.get("phase_rounds") or []:
+        item = dict(pr)
+        item["dominant_terms"] = _clean_term_list(item.get("dominant_terms"))
+        item["surge_terms"] = _clean_term_list(item.get("surge_terms"))
+        phases.append(item)
+
+    catalysts: List[Dict[str, object]] = []
+    for ce in nar.get("catalyst_events") or []:
+        item = dict(ce)
+        s_id = spk_to_id.get(str(item.get("speaker", "")))
+        item["speaker_id"] = s_id
+        item["color"] = speaker_colors[s_id] if s_id is not None else "#94a3b8"
+        item["bridge_terms"] = _clean_term_list(item.get("bridge_terms"))
+        catalysts.append(item)
+
+    return _round_nested(
+        {
+            "speaker_profiles": profiles,
+            "med_concession": nar.get("med_concession", 0.0),
+            "med_influence": nar.get("med_influence", 0.0),
+            "concept_transfers": transfers,
+            "phase_rounds": phases,
+            "mid_k_star": nar.get("mid_k_star", 1.0),
+            "mid_velocity": nar.get("mid_velocity", 0.0),
+            "catalyst_events": catalysts,
+        },
+        4,
+    )
+
+
+def _build_fields_and_envelopes_lenses(
+    Z_cf: np.ndarray,
+    speakers: Sequence[str],
+    rounds: Sequence[int],
+    feature_names: Sequence[str],
+    ortho_idx: Optional[int],
+    ortho_name: Optional[str],
+    k_star_by_round: Sequence[float],
+    speaker_colors: Sequence[str],
+    seed: int = 42,
+) -> Tuple[Dict[str, object], Dict[str, object]]:
+    T, N, d = Z_cf.shape
+    short_names = _short_speaker_labels(speakers, max_len=12)
+    short_map = dict(zip(speakers, short_names))
+
+    fdata: Optional[Dict[str, object]] = None
+    field_vectors: List[np.ndarray] = []
+    if T >= 1 and N >= 1:
+        try:
+            fdata = _extract_concept_fields_3d(
+                Z_cf,
+                speakers,
+                rounds,
+                feature_names,
+                max_fields=5,
+                grid_res=20,
+                seed=seed,
+                _return_vectors=True,
+            )
+            field_vectors = list(fdata.pop("_field_vectors", []))
+        except (ValueError, np.linalg.LinAlgError):
+            fdata = None
+            field_vectors = []
+
+    if fdata is None:
+        empty_bounds = {
+            "min_x": -1.0,
+            "max_x": 1.0,
+            "min_y": -1.0,
+            "max_y": 1.0,
+            "min_z": -1.0,
+            "max_z": 1.0,
+        }
+        empty_fields: Dict[str, object] = {
+            "explained_variance_ratio": [0.0, 0.0, 0.0],
+            "bounds_3d": empty_bounds,
+            "grid_x": [],
+            "grid_y": [],
+            "fields": [],
+            "field_grids": [],
+            "spatial_overlap_matrix": [],
+            "orientation_cosine_matrix": [],
+            "orientation_angle_deg_matrix": [],
+            "centroid_distance_3d_matrix": [],
+            "speaker_3d_rounds": [],
+            "centroid_3d": [],
+        }
+        empty_envelopes: Dict[str, object] = {
+            "fields": [],
+            "bounds_3d": empty_bounds,
+            "explained_variance_ratio": [0.0, 0.0, 0.0],
+            "rounds": [int(r) for r in rounds],
+            "speakers": list(speakers),
+            "short_speakers": short_names,
+            "orthogonal_speaker": ortho_name,
+            "orthogonal_idx": ortho_idx,
+            "speaker_order": list(range(N)),
+            "strata_order": [],
+            "angular_order": [],
+            "speaker_profiles": [],
+            "focal_groups": [],
+            "final_overlap_matrix": [],
+            "ordered_overlap_matrix": [],
+            "round_mean_overlap": [],
+            "round_k_star": [round(float(v), 3) for v in k_star_by_round],
+        }
+        return empty_fields, empty_envelopes
+
+    fields = list(fdata["fields"])
+    K = len(fields)
+
+    active_mask = np.linalg.norm(Z_cf, axis=2) > 1e-12
+    has_spoken_mask = np.maximum.accumulate(active_mask, axis=0)
+    Z_carried = np.array(Z_cf, copy=True, dtype=float)
+    for i in range(N):
+        last_vec = None
+        for t in range(T):
+            if active_mask[t, i]:
+                last_vec = Z_cf[t, i]
+            elif last_vec is not None:
+                Z_carried[t, i] = last_vec
+
+    A_hat = np.zeros((T, N, K), dtype=float)
+    if K > 0 and d > 0 and field_vectors:
+        F_mat = np.column_stack(field_vectors)
+        A_raw = np.maximum(0.0, Z_carried @ F_mat)
+        row_sums = A_raw.sum(axis=2, keepdims=True)
+        for t in range(T):
+            for i in range(N):
+                if has_spoken_mask[t, i]:
+                    if row_sums[t, i, 0] > 1e-12:
+                        A_hat[t, i] = A_raw[t, i] / row_sums[t, i, 0]
+                    else:
+                        A_hat[t, i] = np.full(K, 1.0 / K, dtype=float)
+
+    A_init = np.zeros((N, K), dtype=float)
+    for i in range(N):
+        for t in range(T):
+            if has_spoken_mask[t, i]:
+                A_init[i] = A_hat[t, i]
+                break
+    A_final = A_hat[-1] if T > 0 else np.zeros((N, K), dtype=float)
+
+    def _overlap_mat(M: np.ndarray) -> np.ndarray:
+        n_m = M.shape[0]
+        ov = np.zeros((n_m, n_m), dtype=float)
+        for a in range(n_m):
+            ov[a, a] = 1.0 if M[a].sum() > 1e-9 else 0.0
+            for b in range(a + 1, n_m):
+                val = (
+                    float(np.sum(np.minimum(M[a], M[b])))
+                    if (M[a].sum() > 1e-9 and M[b].sum() > 1e-9)
+                    else 0.0
+                )
+                ov[a, b] = ov[b, a] = float(np.clip(val, 0.0, 1.0))
+        return ov
+
+    final_overlap = _overlap_mat(A_final)
+    round_mean_overlap: List[float] = []
+    for t in range(T):
+        ov_t = _overlap_mat(A_hat[t])
+        spoken_idx = [i for i in range(N) if has_spoken_mask[t, i]]
+        if len(spoken_idx) >= 2:
+            vals = [
+                ov_t[spoken_idx[a], spoken_idx[b]]
+                for a in range(len(spoken_idx))
+                for b in range(a + 1, len(spoken_idx))
+            ]
+            round_mean_overlap.append(round(float(np.mean(vals)), 4))
+        else:
+            round_mean_overlap.append(1.0)
+    round_k_star = [round(float(v), 3) for v in k_star_by_round]
+
+    order: List[int] = []
+    if N > 0:
+        remaining = list(range(N))
+        cur = int(np.argmax(final_overlap.mean(axis=1)))
+        order.append(cur)
+        remaining.remove(cur)
+        while remaining:
+            nxt = max(remaining, key=lambda j: final_overlap[order[-1], j])
+            order.append(nxt)
+            remaining.remove(nxt)
+
+    speaker_profiles: List[Dict[str, object]] = []
+    for i, spk in enumerate(speakers):
+        p_init = A_init[i]
+        p_fin = A_final[i]
+        sharpness = float(np.sum(p_fin ** 2)) if p_fin.sum() > 1e-9 else 0.0
+        shift_tv = (
+            float(0.5 * np.sum(np.abs(p_fin - p_init)))
+            if (p_fin.sum() > 1e-9 and p_init.sum() > 1e-9)
+            else 0.0
+        )
+        primary_idx = int(np.argmax(p_fin)) if K > 0 and p_fin.sum() > 1e-9 else 0
+        span_layers = int(np.sum(p_fin >= 0.15))
+        speaker_profiles.append(
+            {
+                "speaker": spk,
+                "short_speaker": short_map[spk],
+                "speaker_idx": i,
+                "speaker_id": i,
+                "color": speaker_colors[i] if i < len(speaker_colors) else "#94a3b8",
+                "is_orthogonal": bool(ortho_idx is not None and i == ortho_idx),
+                "initial_profile": np.round(p_init, 4).tolist(),
+                "final_profile": np.round(p_fin, 4).tolist(),
+                "round_profiles": np.round(A_hat[:, i, :], 4).tolist(),
+                "sharpness": round(sharpness, 4),
+                "shift_tv": round(shift_tv, 4),
+                "primary_field_idx": primary_idx,
+                "primary_field_label": fields[primary_idx]["label"] if K > 0 else "None",
+                "span_layers": span_layers,
+            }
+        )
+
+    non_ortho = [i for i in range(N) if i != ortho_idx and has_spoken_mask[-1, i]]
+    focal_groups: List[Dict[str, object]] = []
+    if non_ortho:
+        anchor_i = max(non_ortho, key=lambda i: float(np.mean([final_overlap[i, j] for j in non_ortho])))
+        prim_members = [i for i in non_ortho if final_overlap[anchor_i, i] >= 0.65]
+        if not prim_members:
+            prim_members = [anchor_i]
+        prim_prof_rounds = A_hat[:, prim_members, :].mean(axis=1)
+        focal_groups.append(
+            {
+                "group_id": "primary",
+                "name": "Primary Coalition",
+                "color": "#2563eb",
+                "members": [speakers[i] for i in prim_members],
+                "short_members": ", ".join(short_map[speakers[i]] for i in prim_members[:4])
+                + ("..." if len(prim_members) > 4 else ""),
+                "round_profiles": np.round(prim_prof_rounds, 4).tolist(),
+                "final_profile": np.round(prim_prof_rounds[-1], 4).tolist(),
+            }
+        )
+
+        rem_non_ortho = [i for i in non_ortho if i not in prim_members]
+        if rem_non_ortho:
+            opp_anchor = min(
+                rem_non_ortho,
+                key=lambda i: float(np.sum(np.minimum(A_final[i], prim_prof_rounds[-1]))),
+            )
+            opp_members = [i for i in rem_non_ortho if final_overlap[opp_anchor, i] >= 0.62]
+            if not opp_members:
+                opp_members = [opp_anchor]
+            opp_prof_rounds = A_hat[:, opp_members, :].mean(axis=1)
+            focal_groups.append(
+                {
+                    "group_id": "opposing",
+                    "name": "Counter Coalition",
+                    "color": "#059669",
+                    "members": [speakers[i] for i in opp_members],
+                    "short_members": ", ".join(short_map[speakers[i]] for i in opp_members[:4])
+                    + ("..." if len(opp_members) > 4 else ""),
+                    "round_profiles": np.round(opp_prof_rounds, 4).tolist(),
+                    "final_profile": np.round(opp_prof_rounds[-1], 4).tolist(),
+                }
+            )
+
+    if ortho_idx is not None and 0 <= ortho_idx < N and has_spoken_mask[-1, ortho_idx]:
+        ortho_prof_rounds = A_hat[:, ortho_idx, :]
+        focal_groups.append(
+            {
+                "group_id": "orthogonal",
+                "name": f"Orthogonal ({short_map[speakers[ortho_idx]]})",
+                "color": "#dc2626",
+                "members": [speakers[ortho_idx]],
+                "short_members": short_map[speakers[ortho_idx]],
+                "round_profiles": np.round(ortho_prof_rounds, 4).tolist(),
+                "final_profile": np.round(ortho_prof_rounds[-1], 4).tolist(),
+            }
+        )
+
+    strata_order = sorted(range(K), key=lambda m: -fields[m]["center"][2])
+    angular_order = sorted(range(K), key=lambda m: math.atan2(fields[m]["center"][1], fields[m]["center"][0]))
+    ordered_overlap = final_overlap[np.ix_(order, order)] if N > 0 else final_overlap
+
+    envelopes_data: Dict[str, object] = {
+        "fields": fields,
+        "bounds_3d": fdata["bounds_3d"],
+        "explained_variance_ratio": fdata["explained_variance_ratio"],
+        "rounds": [int(r) for r in rounds],
+        "speakers": list(speakers),
+        "short_speakers": short_names,
+        "orthogonal_speaker": ortho_name,
+        "orthogonal_idx": ortho_idx,
+        "speaker_order": order,
+        "strata_order": strata_order,
+        "angular_order": angular_order,
+        "speaker_profiles": speaker_profiles,
+        "focal_groups": focal_groups,
+        "final_overlap_matrix": np.round(final_overlap, 4).tolist(),
+        "ordered_overlap_matrix": np.round(ordered_overlap, 4).tolist(),
+        "round_mean_overlap": round_mean_overlap,
+        "round_k_star": round_k_star,
+    }
+    return _round_nested(fdata, 4), _round_nested(envelopes_data, 4)
+
+
+def _build_shortcut_lens(
+    Z_cf: np.ndarray,
+    rounds: Sequence[int],
+    present_mask: np.ndarray,
+) -> Dict[str, object]:
+    T, N, _ = Z_cf.shape
+    resolved_rounds = [int(r) for r in rounds]
+    if T < 2 or N < 2:
+        return {
+            "rounds": resolved_rounds,
+            "shortcut_idx": 0,
+            "shortcut_round": resolved_rounds[0] if resolved_rounds else 1,
+            "blend_alpha": 0.35,
+            "base_lambda_2": 0.0,
+            "short_lambda_2": 0.0,
+            "base_t_cert": 0,
+            "short_t_cert": 0,
+            "base_norms": [],
+            "short_norms": [],
+            "terminal_reduction_pct": 0.0,
+            "sweep": [],
+        }
+
+    t0 = min(T - 1, max(1, T // 2))
+    shortcut_round = resolved_rounds[t0] if t0 < len(resolved_rounds) else resolved_rounds[-1]
+    alphas = (0.15, 0.35, 0.55)
+    sweep: List[Dict[str, object]] = []
+    primary_sim: Optional[Dict[str, object]] = None
+    primary_red_pct = 0.0
+
+    for alpha in alphas:
+        try:
+            sim = simulate_centroid_blending_counterfactual(
+                Z=Z_cf,
+                shortcut_round_idx=t0,
+                blend_alpha=alpha,
+                active_mask=present_mask,
+            )
+        except (ValueError, np.linalg.LinAlgError):
+            continue
+        b_norms = [round(float(v), 4) for v in sim["base_norms"]]
+        s_norms = [round(float(v), 4) for v in sim["short_norms"]]
+        b_term = float(sim["base_norms"][-1]) if sim["base_norms"] else 0.0
+        s_term = float(sim["short_norms"][-1]) if sim["short_norms"] else 0.0
+        red_pct = round(100.0 * (b_term - s_term) / b_term, 2) if b_term > 1e-12 else 0.0
+        sweep.append(
+            {
+                "alpha": round(float(alpha), 4),
+                "short_lambda_2": round(float(sim["short_lambda_2"]), 4),
+                "short_t_cert": int(sim["short_t_cert"]),
+                "short_norms": s_norms,
+                "terminal_reduction_pct": red_pct,
+            }
+        )
+        if abs(alpha - 0.35) < 1e-9:
+            primary_sim = sim
+            primary_red_pct = red_pct
+
+    if primary_sim is None:
+        return {
+            "rounds": resolved_rounds,
+            "shortcut_idx": t0,
+            "shortcut_round": shortcut_round,
+            "blend_alpha": 0.35,
+            "base_lambda_2": 0.0,
+            "short_lambda_2": 0.0,
+            "base_t_cert": 0,
+            "short_t_cert": 0,
+            "base_norms": [],
+            "short_norms": [],
+            "terminal_reduction_pct": 0.0,
+            "sweep": sweep,
+        }
+
+    return {
+        "rounds": resolved_rounds,
+        "shortcut_idx": int(primary_sim["shortcut_idx"]),
+        "shortcut_round": shortcut_round,
+        "blend_alpha": 0.35,
+        "base_lambda_2": round(float(primary_sim["base_lambda_2"]), 4),
+        "short_lambda_2": round(float(primary_sim["short_lambda_2"]), 4),
+        "base_t_cert": int(primary_sim["base_t_cert"]),
+        "short_t_cert": int(primary_sim["short_t_cert"]),
+        "base_norms": [round(float(v), 4) for v in primary_sim["base_norms"]],
+        "short_norms": [round(float(v), 4) for v in primary_sim["short_norms"]],
+        "terminal_reduction_pct": primary_red_pct,
+        "sweep": sweep,
+    }
+
+
+def _build_diagnostic_lens(
+    Z_cf: np.ndarray,
+    Z_last: np.ndarray,
+    present_mask: np.ndarray,
+    speakers: Sequence[str],
+    short_speakers: Sequence[str],
+    speaker_colors: Sequence[str],
+    rounds: Sequence[int],
+    ortho_idx: Optional[int],
+    ortho_name: Optional[str],
+    triad: Dict[str, object],
+    rigor_data: Dict[str, object],
+    spectrum_data: Dict[str, object],
+    leverage_data: Dict[str, object],
+    cos_start: np.ndarray,
+    cos_end: np.ndarray,
+) -> Dict[str, object]:
+    T, N, d = Z_cf.shape
+    sin_thetas = compute_nnls_subspace_orthogonality([Z_last[i] for i in range(N)]) if N > 0 else []
+    conic_angles: List[Dict[str, object]] = []
+    for i in range(N):
+        sin_v = float(sin_thetas[i]) if i < len(sin_thetas) else 0.0
+        ang_deg = math.degrees(math.asin(float(np.clip(sin_v, 0.0, 1.0))))
+        conic_angles.append(
+            {
+                "speaker_id": i,
+                "speaker": speakers[i],
+                "short_name": short_speakers[i],
+                "color": speaker_colors[i],
+                "sin_theta": round(sin_v, 4),
+                "angle_deg": round(ang_deg, 2),
+                "is_orthogonal": bool(ortho_idx is not None and i == ortho_idx),
+            }
+        )
+
+    if T > 0 and N > 0 and d > 0:
+        Delta_flat, _ = _compute_centered_delta(Z_cf, active_mask=present_mask)
+        dis_norms = [round(float(np.linalg.norm(Delta_flat[t])), 4) for t in range(T)]
+        Delta_3d = Delta_flat.reshape(T, N, d)
+        agent_dist = np.linalg.norm(Delta_3d, axis=2).T
+        agent_dis_norms = [[round(float(agent_dist[i, t]), 4) for t in range(T)] for i in range(N)]
+        mean_dists = agent_dist.mean(axis=1)
+        rogue_threshold = float(np.median(mean_dists) + 1.2 * np.std(mean_dists))
+        non_ortho = [i for i in range(N) if i != ortho_idx]
+        med_non_ortho = float(np.median(mean_dists[non_ortho])) if non_ortho else 1.0
+        outlier_score = (
+            float(mean_dists[ortho_idx] / (med_non_ortho if med_non_ortho > 1e-6 else 1.0))
+            if (ortho_idx is not None and 0 <= ortho_idx < N)
+            else 1.0
+        )
+        delta_final = Z_last - Z_last.mean(axis=0)
+        delta_cos_end = _unit_cosine_matrix(delta_final)
+    else:
+        dis_norms = []
+        agent_dis_norms = [[] for _ in range(N)]
+        rogue_threshold = 0.0
+        outlier_score = 1.0
+        delta_cos_end = np.zeros((N, N), dtype=float)
+
+    l2_val = float(triad.get("lambda_2", 0.0))
+    t_cert_val = int(triad.get("t_cert", 0))
+    nonzero_norms = [v for v in dis_norms if v > 1e-12]
+    d0_norm = (
+        float(dis_norms[0])
+        if (dis_norms and dis_norms[0] > 1e-12)
+        else (float(nonzero_norms[0]) if nonzero_norms else 0.0)
+    )
+    d_term = float(dis_norms[-1]) if dis_norms else 0.0
+
+    forward_horizon = [
+        {
+            "k": k,
+            "projected": round(float((l2_val ** k) * d0_norm), 4),
+            "from_terminal": round(float((l2_val ** k) * d_term), 4),
+            "decay_factor": round(float(l2_val ** k), 4),
+        }
+        for k in range(9)
+    ]
+
+    raw_eigs = list(spectrum_data.get("terminal_eigenvalues") or rigor_data.get("terminal_eigenvalues") or [])
+    eigen_spectrum = [
+        {
+            "re": round(float(ev.get("real", ev.get("re", 0.0))), 4),
+            "im": round(float(ev.get("imag", ev.get("im", 0.0))), 4),
+            "mag": round(float(ev.get("mag", 0.0)), 4),
+            "is_bias": bool(ev.get("is_bias", False)),
+            "is_subdominant": bool(ev.get("is_subdominant", False)),
+        }
+        for ev in raw_eigs
+    ]
+
+    pruned_l2 = round(l2_val, 4)
+    pruned_tc = t_cert_val
+    lev_spks = leverage_data.get("speakers") or []
+    if ortho_idx is not None and 0 <= ortho_idx < len(lev_spks):
+        pruned_l2 = round(float(lev_spks[ortho_idx].get("loo_lambda_2", l2_val)), 4)
+        pruned_tc = int(lev_spks[ortho_idx].get("loo_t_cert", t_cert_val))
+
+    return {
+        "rounds": [int(r) for r in rounds],
+        "lambda_2": round(l2_val, 4),
+        "t_cert": t_cert_val,
+        "epsilon": 0.05,
+        "d0_norm": round(d0_norm, 4),
+        "orthogonal_speaker_id": ortho_idx,
+        "orthogonal_speaker": ortho_name,
+        "orthogonal_threshold": round(rogue_threshold, 4),
+        "outlier_score": round(outlier_score, 4),
+        "pruned_lambda_2": pruned_l2,
+        "pruned_t_cert": pruned_tc,
+        "conic_angles": conic_angles,
+        "forward_horizon": forward_horizon,
+        "disagreement_norms": dis_norms,
+        "agent_disagreement_norms": agent_dis_norms,
+        "cos_start": np.round(cos_start, 4).tolist(),
+        "cos_end": np.round(cos_end, 4).tolist(),
+        "delta_cos_end": np.round(delta_cos_end, 4).tolist(),
+        "eigen_spectrum": eigen_spectrum,
+    }
+
+
 def build_klens_bundle(
     processor: LiveTranscriptStreamProcessor,
     *,
@@ -661,6 +1608,7 @@ def build_klens_bundle(
             raise ValueError("Processor has insufficient history (< 2 rounds or < 2 speakers) to build bundle.")
 
     state: InteractionState = processor.latest_state
+    Z_raw = state.Z_raw
     Z_cf = state.Z_cf
     spoken_mask = state.spoken_mask
     present_mask = state.present_mask
@@ -781,6 +1729,7 @@ def build_klens_bundle(
 
     ortho_name = triad.get("orthogonal_agent_detected")
     ortho_idx = speakers.index(ortho_name) if ortho_name in speakers else None
+    round_claims = _extract_round_claims(processor, speakers, rounds)
     round_clusters, flow_inflections = _extract_cluster_events_and_flow(
         source=processor,
         Z=Z_cf,
@@ -791,6 +1740,7 @@ def build_klens_bundle(
         rounds=rounds,
         feature_names=feature_names,
         rogue_idx=ortho_idx,
+        round_claims=round_claims,
     )
 
     spk_to_id = {spk: i for i, spk in enumerate(speakers)}
@@ -806,20 +1756,6 @@ def build_klens_bundle(
             continue
         utt_by_spk[s_idx].append(txt)
         utt_by_round_spk.setdefault((int(turn.round_id), s_idx), []).append(txt)
-
-    def _clean_term_list(raw_terms: object) -> List[str]:
-        out: List[str] = []
-        if not isinstance(raw_terms, (list, tuple)):
-            return out
-        for item in raw_terms:
-            tok = str(item[0] if isinstance(item, (list, tuple)) and item else item).strip()
-            if not tok:
-                continue
-            low = tok.lower()
-            if low.startswith("emb_") or low.startswith("dim_") or low.startswith("feat_"):
-                continue
-            out.append(tok)
-        return out
 
     flow_columns: List[Dict[str, object]] = []
     for t, c_list in enumerate(round_clusters):
@@ -1702,27 +2638,92 @@ def build_klens_bundle(
             if isinstance(pair, dict) and "delta_cos" in pair and "delta" not in pair:
                 pair["delta"] = float(pair["delta_cos"])
 
-    leverage_data = {
-        "k_star_full": k_star_full,
-        "speakers": [
-            {
-                "speaker_id": i,
-                "speaker": speakers[i],
-                "short_name": short_speakers[i],
-                "color": speaker_colors[i],
-                "delta_k_star": float(loo_delta_k_star[i]),
-                "mode_loading_l2": float(mode_loadings.get(speakers[i], 0.0)),
-            }
-            for i in range(N)
-        ],
-    }
+    leverage_data = _build_leverage_lens(
+        Z_raw=Z_raw,
+        speakers=speakers,
+        rounds=rounds,
+        feature_names=feature_names,
+        spoken_mask=spoken_mask,
+        short_speakers=short_speakers,
+        speaker_colors=speaker_colors,
+        k_star_full=k_star_full,
+        loo_delta_k_star=loo_delta_k_star,
+        mode_loadings=mode_loadings,
+        triad=triad,
+        seed=seed,
+    )
 
-    spectrum_data = {
-        "lambda_2": float(triad.get("lambda_2", 0.0)),
-        "t_cert": int(triad.get("t_cert", 0)),
-        "k_star_by_round": k_star_by_round,
-        "terminal_eigenvalues": list(rigor_data.get("terminal_eigenvalues") or []),
-    }
+    spectrum_data = _build_spectrum_lens(
+        Z_cf=Z_cf,
+        speakers=speakers,
+        rounds=rounds,
+        feature_names=feature_names,
+        triad=triad,
+        rigor_data=rigor_data,
+        k_star_by_round=k_star_by_round,
+        seed=seed,
+    )
+
+    basins_data = _build_basins_lens(
+        Z_raw=Z_raw,
+        speakers=speakers,
+        rounds=rounds,
+        feature_names=feature_names,
+        short_speakers=short_speakers,
+        speaker_colors=speaker_colors,
+        seed=seed,
+    )
+
+    narrative_data = _build_narrative_lens(
+        processor=processor,
+        Z_raw=Z_raw,
+        spoken_mask=spoken_mask,
+        present_mask=present_mask,
+        speakers=speakers,
+        rounds=rounds,
+        feature_names=feature_names,
+        ortho_idx=ortho_idx,
+        round_clusters=round_clusters,
+        round_claims=round_claims,
+        spk_to_id=spk_to_id,
+        speaker_colors=speaker_colors,
+    )
+
+    fields_data, envelopes_data = _build_fields_and_envelopes_lenses(
+        Z_cf=Z_cf,
+        speakers=speakers,
+        rounds=rounds,
+        feature_names=feature_names,
+        ortho_idx=ortho_idx,
+        ortho_name=ortho_name,
+        k_star_by_round=k_star_by_round,
+        speaker_colors=speaker_colors,
+        seed=seed,
+    )
+
+    shortcut_data = _build_shortcut_lens(
+        Z_cf=Z_cf,
+        rounds=rounds,
+        present_mask=present_mask,
+    )
+
+    diagnostic_data = _build_diagnostic_lens(
+        Z_cf=Z_cf,
+        Z_last=Z_last,
+        present_mask=present_mask,
+        speakers=speakers,
+        short_speakers=short_speakers,
+        speaker_colors=speaker_colors,
+        rounds=rounds,
+        ortho_idx=ortho_idx,
+        ortho_name=ortho_name,
+        triad=triad,
+        rigor_data=rigor_data,
+        spectrum_data=spectrum_data,
+        leverage_data=leverage_data,
+        cos_start=cos_start,
+        cos_end=cos_end,
+    )
 
     terrain_raw = dict(dyn["terrain"])
     terrain_out = {
@@ -1742,7 +2743,10 @@ def build_klens_bundle(
     spread_ratio = float(summary.get("spread_ratio_final_to_init", 1.0))
     summary["spread_ratio"] = spread_ratio
     final_spread = float(summary.get("final_spread", 0.0))
-    var_explained = list(summary.get("pca_variance_explained", [0.0, 0.0, 0.0]))
+    var_explained = [
+        float(v) if (v is not None and math.isfinite(float(v))) else 0.0
+        for v in summary.get("pca_variance_explained", [0.0, 0.0, 0.0])
+    ]
     pivots = list(summary.get("pivot_rounds", []))
     lam2_val = float(conformal_data.get("rho_hat", summary.get("final_lambda2") or triad.get("lambda_2") or 0.0))
     is_contractive = bool(conformal_data.get("is_contractive", lam2_val < 1.0))
@@ -1963,6 +2967,12 @@ def build_klens_bundle(
             "geometry": geometry_audit,
             "leverage": leverage_data,
             "spectrum": spectrum_data,
+            "basins": basins_data,
+            "narrative": narrative_data,
+            "fields": fields_data,
+            "envelopes": envelopes_data,
+            "shortcut": shortcut_data,
+            "diagnostic": diagnostic_data,
             "synthesis": synthesis_data,
         },
         "lens_catalog": [dict(item) for item in LENS_CATALOG],

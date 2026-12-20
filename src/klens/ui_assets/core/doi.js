@@ -11,27 +11,27 @@
   const ALL_20_VIEWS = [
     { key: "dynamics", group: "space", tier: "A", label: "3D Wells" },
     { key: "paths", group: "space", tier: "A", label: "Paths" },
-    { key: "fields", group: "space", tier: "B", label: "Fields" },
-    { key: "evolution", group: "space", tier: "B", label: "Evolution" },
-    { key: "telemetry", group: "space", tier: "B", label: "Telemetry" },
-    { key: "diagnostic", group: "space", tier: "B", label: "Diagnostic" },
+    { key: "fields", group: "space", tier: "A", label: "Fields" },
+    { key: "evolution", group: "space", tier: "A", label: "Evolution" },
+    { key: "telemetry", group: "space", tier: "A", label: "Telemetry" },
+    { key: "diagnostic", group: "space", tier: "A", label: "Diagnostic" },
 
     { key: "footprints", group: "participants", tier: "A", label: "Footprints" },
-    { key: "ribbons", group: "participants", tier: "B", label: "Ribbons" },
-    { key: "envelopes", group: "participants", tier: "B", label: "Envelopes" },
-    { key: "geometry", group: "participants", tier: "B", label: "Geometry" },
-    { key: "narrative", group: "participants", tier: "B", label: "Narrative" },
+    { key: "ribbons", group: "participants", tier: "A", label: "Ribbons" },
+    { key: "envelopes", group: "participants", tier: "A", label: "Envelopes" },
+    { key: "geometry", group: "participants", tier: "A", label: "Geometry" },
+    { key: "narrative", group: "participants", tier: "A", label: "Narrative" },
 
     { key: "triad", group: "tensions", tier: "A", label: "Triad" },
     { key: "flow", group: "tensions", tier: "A", label: "Flow" },
-    { key: "leverage", group: "tensions", tier: "B", label: "Leverage" },
-    { key: "shortcut", group: "tensions", tier: "B", label: "Shortcut" },
+    { key: "leverage", group: "tensions", tier: "A", label: "Leverage" },
+    { key: "shortcut", group: "tensions", tier: "A", label: "Shortcut" },
 
     { key: "conformal", group: "certify", tier: "A", label: "Conformal" },
     { key: "rigor", group: "certify", tier: "A", label: "Rigor" },
     { key: "integrity", group: "certify", tier: "A", label: "Integrity" },
-    { key: "basins", group: "certify", tier: "B", label: "Basins" },
-    { key: "spectrum", group: "certify", tier: "B", label: "Spectrum" },
+    { key: "basins", group: "certify", tier: "A", label: "Basins" },
+    { key: "spectrum", group: "certify", tier: "A", label: "Spectrum" },
   ];
 
   const TIER_A_KEYS = new Set(
@@ -341,13 +341,26 @@
           ? `${metaSummary.spread_ratio.toFixed(2)}× spread`
           : `${rounds.length} rounds`,
       paths: `${((bundle && bundle.basins) || []).length} basins`,
+      fields: "PC3 strata",
+      evolution: `${rounds.length} rounds`,
+      telemetry:
+        typeof lam2 === "number" ? `|λ₂|=${Math.abs(lam2).toFixed(3)}` : "unit disk",
+      diagnostic: "conic audit",
       footprints: `${((bundle && bundle.speakers) || []).length} profiles`,
+      ribbons: "strata spines",
+      envelopes: "membranes",
+      geometry: "Layer 2 atlas",
+      narrative: "catalysts",
       triad: "angle triad",
       flow: "transitions",
+      leverage: "LOO impact",
+      shortcut: "counterfactual",
       conformal:
         typeof lam2 === "number" ? `|λ₂|=${Math.abs(lam2).toFixed(3)}` : "certificate",
       rigor: "diagnostics",
       integrity: hasAlerts ? `${rObj.alerts.length} alert` : "audited",
+      basins: "phase flow",
+      spectrum: "waterfall",
     };
 
     return ALL_20_VIEWS.map((def) => {

@@ -12,6 +12,9 @@ import pytest
 from klens.cli import main as cli_main
 from klens.engine import AnalysisRequest, run_analysis
 from klens.render_svg import (
+    ALL_SVG_STYLES,
+    DOSSIER_DEFAULT_HEIGHTS,
+    DOSSIER_STYLES,
     TIER_A_STYLES,
     HeadlessSvgRenderer,
     find_js_runtime,
@@ -40,6 +43,11 @@ def sample_analysis():
 def test_js_runtime_and_ui_assets_present():
     assert has_js_runtime() is True
     assert has_ui_assets() is True
+    assert len(TIER_A_STYLES) == 20
+    assert ALL_SVG_STYLES == TIER_A_STYLES
+    assert len(DOSSIER_STYLES) == 19
+    assert "dynamics" not in DOSSIER_STYLES
+    assert set(DOSSIER_DEFAULT_HEIGHTS.keys()) == set(DOSSIER_STYLES)
 
 
 @pytest.mark.parametrize("style", TIER_A_STYLES)
@@ -94,7 +102,7 @@ def test_export_furnas_standalone_html_offline_and_compact(sample_analysis, tmp_
     written = export_furnas_html(sample_analysis, str(html_path), title="Furnas Offline Test")
     assert os.path.exists(written)
     raw = html_path.read_bytes()
-    assert len(raw) < 2_500_000
+    assert len(raw) < 3_000_000
 
     text = raw.decode("utf-8")
     assert '<meta name="color-scheme" content="dark light" />' in text
@@ -105,6 +113,8 @@ def test_export_furnas_standalone_html_offline_and_compact(sample_analysis, tmp_
     assert "cdn.jsdelivr.net" not in text
     assert "unpkg.com" not in text
     assert "touch-action: none" in text
+    for style in TIER_A_STYLES:
+        assert f"KLensLenses.{style}" in text
 
     via_vis = tmp_path / "via_vis_furnas.html"
     export_dynamics_threejs_html(sample_analysis.bundle, str(via_vis), title="Bundle Auto Dispatch")
@@ -603,4 +613,72 @@ def test_wave1_panel_engine_and_atomic_registry(sample_analysis):
     assert reply["id"] == 7
     assert reply["ok"] is False
     assert "missing_panel" in reply["error"]
+
+
+@pytest.mark.parametrize(
+    "style,expected_h",
+    [
+        ("spectrum", 1100),
+        ("basins", 1100),
+        ("geometry", 1120),
+        ("leverage", 1080),
+        ("narrative", 1080),
+        ("shortcut", 1000),
+        ("fields", 1080),
+        ("envelopes", 1080),
+        ("ribbons", 1040),
+        ("evolution", 1040),
+        ("telemetry", 1040),
+        ("diagnostic", 1060),
+    ],
+)
+def test_wave3_all_12_new_lenses_dossier_both_themes(sample_analysis, style, expected_h):
+    for theme in ("paper", "dark"):
+        svg_xml = render_lens_svg(sample_analysis.bundle, style, density="dossier", theme=theme)
+        assert svg_xml.lstrip().startswith("<svg")
+        assert svg_xml.rstrip().endswith("</svg>")
+        assert "NaN" not in svg_xml
+        assert "undefined" not in svg_xml
+        root = ET.fromstring(svg_xml)
+        assert int(root.attrib["height"]) == expected_h
+        if theme == "paper":
+            assert "#fbf9f5" in svg_xml.lower() or "#ffffff" in svg_xml.lower()
+
+
+@pytest.mark.parametrize(
+    "style,panel_id",
+    [
+        ("spectrum", "waterfall"),
+        ("basins", "phase_portrait"),
+        ("geometry", "role_matrix"),
+        ("leverage", "keystone_quadrant"),
+        ("narrative", "catalysts"),
+        ("shortcut", "trajectories"),
+        ("fields", "elevation"),
+        ("envelopes", "membranes"),
+        ("ribbons", "spines"),
+        ("evolution", "round_small_multiples"),
+        ("telemetry", "unit_disk"),
+        ("diagnostic", "conic_orthogonality"),
+    ],
+)
+def test_wave3_atomic_panel_rendering_all_new_lenses(sample_analysis, style, panel_id):
+    for theme in ("paper", "dark"):
+        svg_xml = render_lens_svg(
+            sample_analysis.bundle,
+            style,
+            panel=panel_id,
+            width=720,
+            height=480,
+            theme=theme,
+        )
+        assert svg_xml.lstrip().startswith("<svg")
+        assert svg_xml.rstrip().endswith("</svg>")
+        assert "NaN" not in svg_xml
+        assert "undefined" not in svg_xml
+        root = ET.fromstring(svg_xml)
+        assert root.tag.endswith("svg")
+        assert int(root.attrib["width"]) == 720
+        assert int(root.attrib["height"]) == 480
+
 

@@ -288,7 +288,7 @@
         <div class="dlg-hdr">
           <div>
             <h2 id="klens-views-title" class="dlg-title">All 20 KLens Views</h2>
-            <p class="dlg-sub">Fixed 4-group analytical atlas · 8 interactive Tier-A lenses + 12 CLI Tier-B styles</p>
+            <p class="dlg-sub">Fixed 4-group analytical atlas · All 20 live Archival Observatory lenses</p>
           </div>
           <button type="button" class="dlg-close" data-close-dialog aria-label="Close views drawer">✕</button>
         </div>
@@ -325,15 +325,38 @@
     const viewsGridEl = viewsDialog.querySelector("#klens-views-grid");
     const provBodyEl = provDialog.querySelector("#klens-prov-body");
 
+    const PRIMARY_DOCK_KEYS = new Set([
+      "dynamics",
+      "paths",
+      "footprints",
+      "triad",
+      "flow",
+      "conformal",
+      "rigor",
+      "integrity",
+    ]);
+
     const STRIP_SHORT_LABELS = {
       dynamics: "Wells",
       paths: "Paths",
+      fields: "Fields",
+      evolution: "Evolution",
+      telemetry: "Telemetry",
+      diagnostic: "Diagnostic",
       footprints: "Footprints",
+      ribbons: "Ribbons",
+      envelopes: "Envelopes",
+      geometry: "Geometry",
+      narrative: "Narrative",
       triad: "Triad",
       flow: "Flow",
+      leverage: "Leverage",
+      shortcut: "Shortcut",
       conformal: "Conformal",
       rigor: "Rigor",
       integrity: "Integrity",
+      basins: "Basins",
+      spectrum: "Spectrum",
     };
 
     function shortResidue(str) {
@@ -345,11 +368,13 @@
     function renderStrip() {
       const st = store.getState();
       const lenses = global.KLensDoi ? global.KLensDoi.computeLensDoi(bundle, st) : [];
-      const tierA = lenses.filter((l) => l.tier === "A");
+      const dockLenses = lenses.filter(
+        (l) => l.tier === "A" && (PRIMARY_DOCK_KEYS.has(l.key) || l.key === st.activeLens)
+      );
 
       const parts = [];
       GROUPS.forEach((grp) => {
-        const items = tierA.filter((l) => l.group === grp.id);
+        const items = dockLenses.filter((l) => l.group === grp.id);
         if (items.length === 0) return;
         const chips = items
           .map((item) => {
