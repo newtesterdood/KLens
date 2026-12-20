@@ -5,11 +5,18 @@
 })(typeof globalThis !== "undefined" ? globalThis : window, function () {
   const SVG_NS = "http://www.w3.org/2000/svg";
 
+  const FONT_SERIF = "'Noto Serif', 'Liberation Serif', Georgia, serif";
+  const FONT_SANS = "'Adwaita Sans', 'Noto Sans', 'Liberation Sans', sans-serif";
+  const FONT_MONO = "'JetBrainsMono NF', 'iA Writer Mono S', 'Liberation Mono', monospace";
+
   const DARK_THEME = {
     name: "dark",
     bg: "#060a14",
+    paper: "#0A0E17",
     panel: "#0d1526",
+    strata: "#0F1624",
     panelAlt: "#111c33",
+    strataWarm: "#131C2E",
     panelInset: "#09101f",
     surfaceBase: "#0a1426",
     surfaceWire: "#1e3a5f",
@@ -20,10 +27,14 @@
     borderStrong: "#2d4368",
     grid: "#1b2a44",
     hairline: "#94a3b8",
+    ruleHeavy: "#CBD5E1",
+    rule: "#263449",
+    ruleSoft: "#1A2538",
     ink: "#e2e8f0",
     inkStrong: "#f8fafc",
     inkMuted: "#94a3b8",
     inkDim: "#64748b",
+    inkFaint: "#64748B",
     cyan: "#38bdf8",
     emerald: "#10b981",
     amber: "#f59e0b",
@@ -31,6 +42,18 @@
     violet: "#a78bfa",
     gold: "#fbbf24",
     teal: "#2dd4bf",
+    viridian: "#34D399",
+    viridianSoft: "#0E2D26",
+    terracotta: "#F87171",
+    terracottaSoft: "#33171A",
+    ochre: "#FBBF24",
+    ochreSoft: "#332611",
+    indigo: "#60A5FA",
+    indigoSoft: "#13233C",
+    aubergine: "#C084FC",
+    aubergineSoft: "#28193A",
+    stone: "#64748B",
+    stoneSoft: "#172030",
     palette: [
       "#38bdf8",
       "#10b981",
@@ -45,36 +68,66 @@
       "#fb923c",
       "#34d399",
     ],
-    fontSans: "'Noto Sans', 'Liberation Sans', system-ui, sans-serif",
-    fontMono: "'Liberation Mono', ui-monospace, monospace",
+    mineralPalette: [
+      "#60A5FA",
+      "#34D399",
+      "#FBBF24",
+      "#C084FC",
+      "#F87171",
+      "#2DD4BF",
+      "#94A3B8",
+      "#FB923C",
+    ],
+    fontSerif: FONT_SERIF,
+    fontSans: FONT_SANS,
+    fontMono: FONT_MONO,
   };
 
   const PAPER_THEME = {
     name: "paper",
-    bg: "#ffffff",
+    bg: "#FBF9F5",
+    paper: "#FBF9F5",
     panel: "#ffffff",
-    panelAlt: "#f1f5f9",
-    panelInset: "#f8fafc",
-    surfaceBase: "#e2e8f0",
-    surfaceWire: "#94a3b8",
-    heatMid: "#f1f5f9",
-    pivotFill: "#fef3c7",
+    strata: "#ffffff",
+    panelAlt: "#F5F1E8",
+    strataWarm: "#F5F1E8",
+    panelInset: "#FBF9F5",
+    surfaceBase: "#ECE6DA",
+    surfaceWire: "#9E978B",
+    heatMid: "#F5F1E8",
+    pivotFill: "#FAF2E2",
     onAccent: "#ffffff",
-    border: "#cbd5e1",
-    borderStrong: "#64748b",
-    grid: "#e2e8f0",
-    hairline: "#94a3b8",
-    ink: "#1e293b",
-    inkStrong: "#0f172a",
-    inkMuted: "#475569",
-    inkDim: "#64748b",
+    border: "#D9D2C5",
+    borderStrong: "#736D63",
+    grid: "#ECE6DA",
+    hairline: "#9E978B",
+    ruleHeavy: "#1C1B19",
+    rule: "#D9D2C5",
+    ruleSoft: "#ECE6DA",
+    ink: "#3B3833",
+    inkStrong: "#1C1B19",
+    inkMuted: "#736D63",
+    inkDim: "#9E978C",
+    inkFaint: "#9E978C",
     cyan: "#0284c7",
     emerald: "#059669",
     amber: "#d97706",
     rose: "#dc2626",
     violet: "#7c3aed",
     gold: "#b45309",
-    teal: "#0d9488",
+    teal: "#1F6E75",
+    viridian: "#246B5A",
+    viridianSoft: "#E7F2EE",
+    terracotta: "#BE3F32",
+    terracottaSoft: "#FAECE9",
+    ochre: "#B5761A",
+    ochreSoft: "#FAF2E2",
+    indigo: "#2A5482",
+    indigoSoft: "#E9F0F6",
+    aubergine: "#6B427D",
+    aubergineSoft: "#F3ECF6",
+    stone: "#9E978B",
+    stoneSoft: "#F1EDE5",
     palette: [
       "#2563eb",
       "#059669",
@@ -89,14 +142,26 @@
       "#0d9488",
       "#9333ea",
     ],
-    fontSans: "'Noto Sans', 'Liberation Sans', system-ui, sans-serif",
-    fontMono: "'Liberation Mono', ui-monospace, monospace",
+    mineralPalette: [
+      "#2A5482",
+      "#246B5A",
+      "#B5761A",
+      "#6B427D",
+      "#BE3F32",
+      "#1F6E75",
+      "#5E5A52",
+      "#9E5B24",
+    ],
+    fontSerif: FONT_SERIF,
+    fontSans: FONT_SANS,
+    fontMono: FONT_MONO,
   };
 
   const THEMES = {
     dark: DARK_THEME,
     paper: PAPER_THEME,
     light: PAPER_THEME,
+    archival: PAPER_THEME,
   };
 
   const THEME = Object.assign({}, DARK_THEME);
@@ -579,8 +644,47 @@
     return out + "</" + node.tag + ">";
   }
 
+  function wrapText(text, maxWidthPx, fontSize, maxLines, isMono) {
+    const words = String(text == null ? "" : text)
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    if (!words.length) return [];
+    const limit = Math.max(1, safeNum(maxLines, 4));
+    const maxW = Math.max(20, safeNum(maxWidthPx, 200));
+    const fs = safeNum(fontSize, 10.5);
+    const lines = [];
+    let cur = "";
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i];
+      const test = cur ? cur + " " + w : w;
+      if (approxTextWidth(test, fs, !!isMono) <= maxW || !cur) {
+        cur = test;
+      } else {
+        lines.push(cur);
+        cur = w;
+        if (lines.length === limit - 1) break;
+      }
+    }
+    const usedWords = lines.join(" ").split(/\s+/).filter(Boolean).length;
+    const remaining = words.slice(usedWords);
+    if (remaining.length) {
+      let last = remaining.join(" ");
+      while (approxTextWidth(last + "…", fs, !!isMono) > maxW && last.length > 6) {
+        last = last.slice(0, -1).trimEnd();
+      }
+      lines.push(remaining.join(" ").length > last.length ? last + "…" : last);
+    } else if (cur && lines.length < limit) {
+      lines.push(cur);
+    }
+    return lines.slice(0, limit);
+  }
+
   function buildBaseStyle() {
     return (
+      ".k-serif{font-family:" +
+      THEME.fontSerif +
+      ";}" +
       ".k-sans{font-family:" +
       THEME.fontSans +
       ";}" +
@@ -590,6 +694,116 @@
       ".k-hit{cursor:pointer;}" +
       ".k-hit:hover{opacity:0.9;}"
     );
+  }
+
+  function isVirtualNode(node) {
+    return !!(node && node.__vnode);
+  }
+
+  function contextFor(parent, opts) {
+    if (isVirtualNode(parent)) return createContext({ virtual: true });
+    if (parent && parent.nodeType) return createContext({ virtual: false });
+    return createContext(opts);
+  }
+
+  function appendChild(parent, child) {
+    if (!parent || child == null || child === false) return child;
+    if (parent.__vnode) {
+      parent.add(child);
+    } else if (typeof parent.appendChild === "function") {
+      if (typeof child === "string" || typeof child === "number") {
+        parent.appendChild(document.createTextNode(String(child)));
+      } else if (child.nodeType) {
+        parent.appendChild(child);
+      }
+    }
+    return child;
+  }
+
+  function el(parentOrTag, tagOrAttrs, attrsOrChildren, maybeChildren) {
+    if (typeof parentOrTag === "string") {
+      return createContext().el(parentOrTag, tagOrAttrs, attrsOrChildren);
+    }
+    const parent = parentOrTag;
+    const ctx = contextFor(parent);
+    const node = ctx.el(tagOrAttrs, attrsOrChildren, maybeChildren);
+    if (parent) appendChild(parent, node);
+    return node;
+  }
+
+  function setAttr(node, key, value) {
+    if (!node) return;
+    const attrName = key === "className" ? "class" : key;
+    if (node.__vnode) {
+      if (value == null || value === false) {
+        delete node.attrs[key];
+        delete node.attrs[attrName];
+      } else {
+        node.attrs[attrName] = value;
+      }
+      return;
+    }
+    if (typeof node.setAttribute === "function") {
+      if (value == null || value === false) {
+        node.removeAttribute(attrName);
+      } else {
+        node.setAttribute(attrName, String(value));
+      }
+    }
+  }
+
+  function getAttr(node, key) {
+    if (!node) return null;
+    const attrName = key === "className" ? "class" : key;
+    if (node.__vnode) {
+      const v = node.attrs[attrName] != null ? node.attrs[attrName] : node.attrs[key];
+      return v == null ? null : String(v);
+    }
+    if (typeof node.getAttribute === "function") {
+      return node.getAttribute(attrName);
+    }
+    return null;
+  }
+
+  function clearChildren(node) {
+    if (!node) return;
+    if (node.__vnode) {
+      node.children.length = 0;
+      return;
+    }
+    while (node.firstChild) {
+      node.removeChild(node.firstChild);
+    }
+  }
+
+  function findChildByAttr(parent, attrName, attrVal) {
+    if (!parent) return null;
+    const target = String(attrVal);
+    if (parent.__vnode) {
+      for (let i = 0; i < parent.children.length; i++) {
+        const c = parent.children[i];
+        if (c && c.__vnode && getAttr(c, attrName) === target) return c;
+      }
+      return null;
+    }
+    const list = parent.childNodes || [];
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      if (c && c.nodeType === 1 && c.getAttribute(attrName) === target) return c;
+    }
+    return null;
+  }
+
+  function removeChildNode(parent, child) {
+    if (!parent || !child) return;
+    if (parent.__vnode) {
+      const idx = parent.children.indexOf(child);
+      if (idx >= 0) parent.children.splice(idx, 1);
+      return;
+    }
+    if (child.parentNode === parent) {
+      parent.removeChild(child);
+    }
   }
 
   function createContext(opts) {
@@ -1032,6 +1246,7 @@
     colorWithAlpha,
     blendHex,
     approxTextWidth,
+    wrapText,
     normalizeFocus,
     resolveTime,
     speakerColor,
@@ -1051,10 +1266,23 @@
     SVG_NS,
     THEME,
     THEMES,
+    DARK_THEME,
+    PAPER_THEME,
+    ARCHIVAL_THEME: PAPER_THEME,
     setTheme,
     withTheme,
     createContext,
+    isVirtualNode,
+    contextFor,
+    appendChild,
+    el,
+    setAttr,
+    getAttr,
+    clearChildren,
+    findChildByAttr,
+    removeChildNode,
     serialize,
     util,
+    Utils: util,
   };
 });

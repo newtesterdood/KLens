@@ -330,41 +330,104 @@
       setRound(Math.max(0, Math.min(T - 1, state.time.now + step)), true);
     }
 
+    const VALID_CLI_STYLES = new Set([
+      "telemetry",
+      "diagnostic",
+      "evolution",
+      "shortcut",
+      "paths",
+      "flow",
+      "narrative",
+      "rigor",
+      "fields",
+      "envelopes",
+      "footprints",
+      "ribbons",
+      "triad",
+      "leverage",
+      "basins",
+      "spectrum",
+      "conformal",
+      "integrity",
+      "geometry",
+      "dynamics",
+    ]);
+
     function quoteArg(str) {
       const s = String(str || "");
       return /[\s"']/.test(s) ? `"${s.replace(/"/g, '\\"')}"` : s;
     }
 
-    function buildCliCommand(overrideStyle) {
+    function buildCliCommand(overrideStyle, options) {
       const base =
         (bundle && bundle.meta && bundle.meta.cli_command) ||
         "klens run transcript.json --style dynamics";
-      const style = overrideStyle || state.activeLens || "dynamics";
-      let cmd = base.trim();
+      const requestedStyle = overrideStyle || state.activeLens || "dynamics";
+      const style = VALID_CLI_STYLES.has(requestedStyle) ? requestedStyle : "dynamics";
+      let cmd = base
+        .trim()
+        .replace(/\s+--speaker\s+(?:"[^"]*"|'[^']*'|\S+)/g, "")
+        .replace(/\s+--range\s+\S+/g, "");
+
       if (/--style\s+\S+/.test(cmd)) {
         cmd = cmd.replace(/--style\s+\S+/, `--style ${style}`);
       } else {
         cmd += ` --style ${style}`;
       }
 
-      if (state.focus.length > 0) {
-        const names = state.focus
-          .map((id) => {
-            const spk = speakerById.get(id);
-            return spk ? spk.name || spk.short_name : String(id);
-          })
-          .filter(Boolean);
-        if (names.length > 0) {
-          cmd += ` --speaker ${names.map(quoteArg).join(",")}`;
+      const meta = (bundle && bundle.meta) || {};
+      const enc = meta.encoder || {};
+      const encMode = enc.mode;
+      if (encMode && encMode !== "tfidf" && !/(?:^|\s)--encoder(?:\s|=)/.test(cmd)) {
+        cmd += ` --encoder ${encMode}`;
+      }
+      if (encMode === "dense" || encMode === "hybrid") {
+        if (enc.backbone && !/(?:^|\s)--backbone(?:\s|=)/.test(cmd)) {
+          cmd += ` --backbone ${enc.backbone}`;
+        }
+        if (enc.precision && enc.precision !== "int8" && !/(?:^|\s)--precision(?:\s|=)/.test(cmd)) {
+          cmd += ` --precision ${enc.precision}`;
+        }
+        if (encMode === "hybrid" && enc.proposition && !/(?:^|\s)--proposition(?:\s|=)/.test(cmd)) {
+          cmd += ` --proposition ${quoteArg(enc.proposition)}`;
+        }
+      }
+      if (
+        meta.threshold_mode &&
+        meta.threshold_mode !== "adaptive" &&
+        !/(?:^|\s)--threshold-mode(?:\s|=)/.test(cmd)
+      ) {
+        cmd += ` --threshold-mode ${meta.threshold_mode}`;
+      }
+      const maxSpk = meta.cast_filter && meta.cast_filter.max_manifold_speakers;
+      if (
+        typeof maxSpk === "number" &&
+        Number.isFinite(maxSpk) &&
+        maxSpk > 0 &&
+        !/(?:^|\s)--max-speakers(?:\s|=)/.test(cmd)
+      ) {
+        cmd += ` --max-speakers ${Math.round(maxSpk)}`;
+      }
+      if (meta.narrator_mode === "manifold" && !/(?:^|\s)--narrator-mode(?:\s|=)/.test(cmd)) {
+        cmd += " --narrator-mode manifold";
+      }
+
+      const themeOpt = options && options.theme;
+      if (themeOpt === "paper" || themeOpt === "dark" || themeOpt === "auto") {
+        if (/(?:^|\s)--theme\s+\S+/.test(cmd)) {
+          cmd = cmd.replace(/--theme\s+\S+/, `--theme ${themeOpt}`);
+        } else if (themeOpt !== "auto") {
+          cmd += ` --theme ${themeOpt}`;
         }
       }
 
-      if (state.time.range && rounds.length > 0) {
-        const r0 = rounds[state.time.range[0]];
-        const r1 = rounds[state.time.range[1]];
-        const id0 = r0 && r0.round_id !== undefined ? r0.round_id : state.time.range[0] + 1;
-        const id1 = r1 && r1.round_id !== undefined ? r1.round_id : state.time.range[1] + 1;
-        cmd += ` --range ${id0}:${id1}`;
+      if (/^klens\s+render\b/.test(cmd)) {
+        if (state.focus.length > 0 && !/(?:^|\s)--focus(?:\s|=)/.test(cmd)) {
+          cmd += ` --focus ${state.focus.join(",")}`;
+        }
+        if (Number.isFinite(state.time.now) && !/(?:^|\s)--round(?:\s|=)/.test(cmd)) {
+          cmd += ` --round ${state.time.now}`;
+        }
       }
 
       return cmd;
@@ -429,4 +492,4 @@
   global.KLensState = {
     createStore,
   };
-})(window);
+})(typeof window !== "undefined" ? window : globalThis);

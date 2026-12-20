@@ -10,6 +10,11 @@ const require = createRequire(import.meta.url);
 
 const Svg = require(path.join(__dirname, "core", "svg_dom.js"));
 globalThis.KLensSvg = Svg;
+const Glyphs = require(path.join(__dirname, "core", "glyphs.js"));
+globalThis.KLensGlyphs = Glyphs;
+const PanelEngine = require(path.join(__dirname, "core", "panel_engine.js"));
+globalThis.KLensPanelEngine = PanelEngine;
+globalThis.KLensPanels = PanelEngine.Panels;
 
 const LENS_MODULES = {
   dynamics: require(path.join(__dirname, "lenses", "dynamics_iso.js")),
@@ -24,19 +29,36 @@ const LENS_MODULES = {
 
 function renderRequest(req) {
   const style = String(req.style || "").trim().toLowerCase();
-  const lens = LENS_MODULES[style];
-  if (!lens || typeof lens.render !== "function") {
-    throw new Error("Unknown lens style: " + style);
-  }
+  const panelId = req.panel ? String(req.panel).trim().toLowerCase() : "";
   const width = Number.isFinite(Number(req.width)) ? Number(req.width) : 1200;
   const height = Number.isFinite(Number(req.height)) ? Number(req.height) : 760;
   const density = String(req.density || "compact").trim().toLowerCase() === "dossier" ? "dossier" : "compact";
   const theme = String(req.theme || "dark").trim().toLowerCase();
   const state = req.state && typeof req.state === "object" ? req.state : {};
   const bundle = req.bundle && typeof req.bundle === "object" ? req.bundle : {};
-  const node = Svg.withTheme(theme, () =>
-    lens.render(bundle, state, { width, height, density, theme, virtual: true })
-  );
+  let node;
+  if (panelId) {
+    if (!PanelEngine.Panels.get(style, panelId)) {
+      throw new Error("Unknown panel '" + panelId + "' for lens style: " + style);
+    }
+    node = Svg.withTheme(theme, () =>
+      PanelEngine.Panels.renderSinglePanel(style, panelId, bundle, state, {
+        width,
+        height,
+        density,
+        theme,
+        virtual: true,
+      })
+    );
+  } else {
+    const lens = LENS_MODULES[style];
+    if (!lens || typeof lens.render !== "function") {
+      throw new Error("Unknown lens style: " + style);
+    }
+    node = Svg.withTheme(theme, () =>
+      lens.render(bundle, state, { width, height, density, theme, virtual: true })
+    );
+  }
   const svg = Svg.serialize(node);
   if (!svg || !svg.startsWith("<svg")) {
     throw new Error("Renderer produced invalid SVG output for style: " + style);
@@ -70,6 +92,7 @@ function parseCliArgs(argv) {
   const out = {
     server: false,
     style: "",
+    panel: "",
     bundle: "",
     out: "",
     width: 1200,
@@ -86,6 +109,8 @@ function parseCliArgs(argv) {
       out.server = true;
     } else if (arg === "--style" && i + 1 < argv.length) {
       out.style = argv[++i];
+    } else if (arg === "--panel" && i + 1 < argv.length) {
+      out.panel = argv[++i];
     } else if (arg === "--bundle" && i + 1 < argv.length) {
       out.bundle = argv[++i];
     } else if (arg === "--out" && i + 1 < argv.length) {
@@ -134,6 +159,7 @@ function runCli(args) {
   }
   const svg = renderRequest({
     style: args.style,
+    panel: args.panel || undefined,
     bundle,
     state,
     width: args.width,

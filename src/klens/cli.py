@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shlex
 import sys
 from typing import List, Optional
 
@@ -18,6 +19,8 @@ from klens.encoders import (
 )
 from klens.engine import (
     AnalysisRequest,
+    CastFilter,
+    _apply_cast_filter,
     compute_analysis_id,
     compute_source_id,
     load_turns_from_file,
@@ -381,6 +384,8 @@ def run_file(
     legacy_mpl: bool = False,
     compact_plot: bool = False,
     plot_theme: str = "auto",
+    max_speakers: Optional[int] = None,
+    narrator_mode: str = "context_only",
 ) -> int:
     if not os.path.exists(transcript_file):
         print(f"Error: file not found: {transcript_file}", file=sys.stderr)
@@ -390,6 +395,7 @@ def run_file(
         print(f"Error: calibration directory not found: {calibration_dir}", file=sys.stderr)
         return 1
 
+    cast_filter = CastFilter(max_manifold_speakers=max_speakers)
     req = AnalysisRequest(
         transcript_path=transcript_file,
         encoder_mode=encoder_mode,
@@ -402,6 +408,8 @@ def run_file(
         solver=solver,
         t_cert_limit=t_cert_limit,
         calibration_dir=calibration_dir,
+        cast_filter=cast_filter,
+        narrator_mode=narrator_mode,
         style=plot_style,
     )
 
@@ -455,8 +463,9 @@ def run_file(
             lambda a: print(f"  [ALERT {a.level.value}] {a.code}: {a.message}")
         )
 
+        manifold_turns = _apply_cast_filter(all_turns, req.cast_filter, req.narrator_mode)
         rounds_seen = set()
-        for t in all_turns:
+        for t in manifold_turns:
             processor.ingest_turn(round_id=t.round_id, speaker=t.speaker, text=t.text, timestamp=t.timestamp)
             rounds_seen.add(t.round_id)
 
@@ -509,11 +518,17 @@ def run_file(
             else os.path.basename(transcript_file)
         )
         resolved_domain = str(file_meta.get("domain") or "dialogue")
+        cli_cmd_tokens = req.to_cli_argv()
+        if max_speakers is not None:
+            cli_cmd_tokens.extend(["--max-speakers", str(max_speakers)])
+        if narrator_mode != "context_only":
+            cli_cmd_tokens.extend(["--narrator-mode", narrator_mode])
+        cli_cmd_str = " ".join(shlex.quote(tok) for tok in cli_cmd_tokens)
         bundle = build_klens_bundle(
             processor,
             title=resolved_title,
             domain=resolved_domain,
-            cli_command=req.to_cli_command(),
+            cli_command=cli_cmd_str,
             encoder_meta={
                 "mode": encoder_mode,
                 "backbone": backbone if encoder_mode in {"dense", "hybrid"} else None,
@@ -521,6 +536,11 @@ def run_file(
                 "proposition": proposition if encoder_mode == "hybrid" else None,
             },
             threshold_mode=threshold_mode,
+            cast_filter={
+                "max_manifold_speakers": max_speakers,
+                "min_utterances": int(cast_filter.min_utterances),
+            },
+            narrator_mode=narrator_mode,
             analysis_id=analysis_id,
             source_id=source_id,
             segments=file_meta.get("segments"),
@@ -614,7 +634,15 @@ def run_file(
     return 0
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+_BACKBONE_HELP = (
+    "Dense ONNX backbone preset for --encoder dense/hybrid: "
+    "minilm (default fast English), bge-base (high-accuracy English), e5-base (asymmetric English), "
+    "gte-modernbert (long-context English), me5-base (multilingual XLM-R), "
+    "pm-mpnet (multilingual paraphrase MPNet), or pm-minilm (fast multilingual MiniLM)"
+)
+
+
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="klens",
         description="Koopman EDMD Spectral Analysis for Multi-Agent Consensus",
@@ -748,7 +776,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         "--backbone",
         choices=list(list_backbone_presets()),
         default="minilm",
-        help="Dense ONNX backbone preset for --encoder dense/hybrid: minilm (default fast & isotropic), bge-base (high-accuracy preset), e5-base, or gte-modernbert",
+        help=_BACKBONE_HELP,
     )
     run_parser.add_argument(
         "--precision",
@@ -766,6 +794,18 @@ def main(argv: Optional[List[str]] = None) -> int:
         choices=["adaptive", "fixed"],
         default="adaptive",
         help="Thresholding regime for Layer 1 Contrarian & Layer 2 tags: adaptive (within-trace round-shuffled null + top-decile/MAD with empirical floor, default) or fixed (legacy static cutoffs for exact replication)",
+    )
+    run_parser.add_argument(
+        "--max-speakers",
+        type=int,
+        default=None,
+        help="Optional cap on top speakers included in the spectral manifold (mapped to CastFilter; remaining turns preserved in context_track)",
+    )
+    run_parser.add_argument(
+        "--narrator-mode",
+        choices=["context_only", "manifold"],
+        default="context_only",
+        help="Handling of [Narrator] turns: context_only (prose context track only, default) or manifold (include in spectral manifold)",
     )
     run_parser.add_argument(
         "--bundle",
@@ -880,7 +920,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         "--backbone",
         choices=list(list_backbone_presets()),
         default="minilm",
-        help="Dense ONNX backbone preset for --encoder dense/hybrid: minilm (default fast & isotropic), bge-base (high-accuracy preset), e5-base, or gte-modernbert",
+        help=_BACKBONE_HELP,
     )
     plot_parser.add_argument(
         "--precision",
@@ -898,6 +938,18 @@ def main(argv: Optional[List[str]] = None) -> int:
         choices=["adaptive", "fixed"],
         default="adaptive",
         help="Thresholding regime for Layer 1 Contrarian & Layer 2 tags: adaptive (within-trace round-shuffled null + top-decile/MAD with empirical floor, default) or fixed (legacy static cutoffs for exact replication)",
+    )
+    plot_parser.add_argument(
+        "--max-speakers",
+        type=int,
+        default=None,
+        help="Optional cap on top speakers included in the spectral manifold (mapped to CastFilter; remaining turns preserved in context_track)",
+    )
+    plot_parser.add_argument(
+        "--narrator-mode",
+        choices=["context_only", "manifold"],
+        default="context_only",
+        help="Handling of [Narrator] turns: context_only (prose context track only, default) or manifold (include in spectral manifold)",
     )
     plot_parser.add_argument(
         "--bundle",
@@ -944,7 +996,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         nargs="+",
         choices=list(list_backbone_presets()) + ["tfidf"],
         default=["minilm"],
-        help="One or more backbones to evaluate (pass 2+ for cross-backbone dense agreement)",
+        help="One or more backbones to evaluate (minilm, bge-base, e5-base, gte-modernbert, me5-base, pm-mpnet, pm-minilm, or tfidf; pass 2+ for cross-backbone dense agreement)",
     )
     cal_parser.add_argument(
         "--precision",
@@ -977,6 +1029,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         help="Optional path to write full JSON calibration report",
     )
 
+    return parser
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = build_parser()
     args = parser.parse_args(argv)
 
     if args.command == "demo":
@@ -1014,6 +1071,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             legacy_mpl=args.legacy_mpl,
             compact_plot=args.compact,
             plot_theme=args.theme,
+            max_speakers=args.max_speakers,
+            narrator_mode=args.narrator_mode,
         )
     elif args.command == "plot":
         temp_csv = args.csv or os.path.join("out", f"_tmp_{os.path.basename(args.transcript)}.csv")
@@ -1081,6 +1140,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             legacy_mpl=args.legacy_mpl,
             compact_plot=args.compact,
             plot_theme=args.theme,
+            max_speakers=args.max_speakers,
+            narrator_mode=args.narrator_mode,
         )
         if args.csv is None and os.path.exists(temp_csv):
             try:

@@ -20,6 +20,8 @@ CSS_FILES: Tuple[str, ...] = ("styles.css",)
 SCRIPT_FILES: Tuple[str, ...] = (
     "vendor/three.min.js",
     "core/svg_dom.js",
+    "core/glyphs.js",
+    "core/panel_engine.js",
     "core/doi.js",
     "core/state.js",
     "lenses/dynamics_iso.js",

@@ -1,6 +1,6 @@
 # ADR-003: The Archival Observatory — Unified Design System & Narrative Elaboration Specification
 
-**Status:** Proposed Master Design Specification (Builds on ADR-001 and ADR-002)  
+**Status:** Approved & Active Implementation Specification (Builds on ADR-001 and ADR-002)  
 **Builds On:** [`docs/ARCHITECTURE_ADR.md`](ARCHITECTURE_ADR.md) (ADR-001), [`docs/ARCHITECTURE_FURNAS_API.md`](ARCHITECTURE_FURNAS_API.md) (ADR-002)  
 **Visual Lineage:** Giorgia Lupi (*Data Humanism*) × Nadieh Bremer (*Celestial Custom SVG/Canvas*) × Catalogtree (*Swiss Statistical Broadsheets*) × Chris Olah / Anthropic (*Mechanistic Explorable Explanations*) × George Furnas (*Generalized Fisheye DOI*)
 
@@ -151,10 +151,10 @@ Live streaming dialogue (multi-agent swarms, real-time meetings, WebSocket feeds
 
 ### 5.4 Live Agent Swarm vs. Spoiler-Free Unfolding Narrative
 - **Live Dialogue / Agent Swarm (`WS /api/v1/streams/{session_id}`):** Agents pulse an ochre thinking/tool-call orbit while executing (`kind="tool_call"`), shoot an ink filament into their target basin on commit, and surface proactive **Live Intervention Cards** whenever `FALSE_CONSENSUS_RISK`, `CONFORMAL_DEADLINE_BREACH`, or `DIVERGENT_DYNAMICS` fires (linking DISSENT adaptive control directly to live `shortcut` counterfactuals).
-- **Unfolding Narrative (`Spoiler-Free Stream Mode`):**
-  1. **Spoiler-Free Causal Curtain** veils all rounds $> t_{\text{now}}$ on the Fisheye Timeline (chapter/act ticks only; zero leaked future verdicts or terminal cluster names).
-  2. **Scene-Curtain Cast Handoffs (`scene_boundaries`):** Departing characters fold cleanly into marginalia (`Offstage · Last seen Sc. 2`) while entering characters materialize on the linen terrain — zero phantom orbs.
-  3. **Prose-as-Atmosphere:** `ContextBlock(kind="prose")` flows in `Noto Serif` between dialogue turns while modulating ambient shocks; toggleable `Narrator Overlay` reveals free indirect discourse.
+- **Unfolding Narrative (`Spoiler-Free Stream Mode` & 4-Track Narrative Model):**
+  1. **Four Parallel Video-Style Embedding Tracks:** Separates **(a) Setting & World Landmarks** (stable geographic/world anchors on the terrain floor), **(b) Character Voice Tracks** (moving relative to both peers and setting/event anchors), **(c) Event / Shock Track** (discrete plot/ruling impulses embedded separately so *where an event lands* is measurable apart from *how characters narrate it*), and **(d) Narrator Track** (`context_only` prose vs. toggleable `Narrator Overlay` revealing free indirect discourse when converging on a character vs. ironic/unreliable narration when remaining orthogonal).
+  2. **Spoiler-Free Causal Curtain** veils all rounds $> t_{\text{now}}$ on the Fisheye Timeline (chapter/act ticks only; zero leaked future verdicts or terminal cluster names).
+  3. **Scene-Curtain Cast Handoffs (`scene_boundaries`):** Departing characters fold cleanly into marginalia (`Offstage · Last seen Sc. 2`) while entering characters materialize on the linen terrain — zero phantom orbs.
   4. **Living Field Notes (*"Ship Log Updated"*):** Discovery Beats emerge at the exact turn they crystallize rather than spoiling the ending upfront.
 
 ### 5.5 Three-Tier Incremental `StreamDelta` Protocol (`< 60ms` Turn Latency)
@@ -164,9 +164,38 @@ Live streaming dialogue (multi-agent swarms, real-time meetings, WebSocket feeds
 
 ---
 
-## 6. Complete 25-Plate Coverage Matrix (Zero Orphaned Science)
+## 6. Paper-by-Paper Interpretive Semantics & Epistemic Visual Guards
 
-### 6.1 The 20 Analytical Plates
+Grounded in KLens's real-app replications (272+400 benchmark debates, 975-trace × 4-backbone congruence, 286-trace philosophy corpus, 4-language Rosetta Stone, and controlled placebo audits), every paper and empirical discovery enforces a concrete **Visual Interpretive Guard** in the Archival Observatory grammar:
+
+| Paper / Discovery | Empirical Truth from KLens Replications | Naive Reading Trap | Harmonized Visual Idiom |
+| :--- | :--- | :--- | :--- |
+| **1. Khan & Dey (`2608.05956`)** | Walk-forward EDMD wins **93.8–97.1%** of 272 traces; non-normal $\|K_{\text{sub}}^k\|_2$ can bulge `>1.0` despite $\|\lambda_2\|<1$; `λ₂` loadings track bilateral bargaining (`mean GT rank 3.53`), not 3rd-party saboteurs. | Assuming monotone decay when $\|\lambda_2\|<1$, or calling top `λ₂` loader "rogue." | Overlay exact **Aubergine $\|K_{\text{sub}}^k\|_2$** over dashed Indigo $\|\lambda_2\|^k$ with Ochre **Transient Overshoot Dome**; pair $T_{\text{cert}}$ with `WF Fit Conf`; label Panel B *"Bilateral Mode Tug-of-War."* |
+| **2. Dey & Marchetti (`2610.28285`)** | Split CP gets **91.75%** pooled coverage vs **7.0%** for $C=1$, `1.16–1.56×` tighter than $\kappa(W)$ (which under-covers `74–82%` on MALLM). Thm 2 rises `0% → 28.8%` only under cross-session `split_cp_sessions` + NLI. | Treating single-trace non-exchangeable bands as formal $1-\delta$ guarantees, or hiding `q_exact = ∞` at $n<9$. | **Solid Indigo (`SPLIT CP`) vs Dashed Ochre (`SINGLE-TRACE EMPIRICAL`)** envelope borders; flag `q_exact = ∞`; show **Counterfactual $\rho$-Sensitivity** when $\|\lambda_2\|\ge 1$; badge Thm 2 calibration mode. |
+| **3. Bakker (`2506.15589`)** | Multi-agent coupling amplifies transient growth; static mean-trajectory clustering blurs mid-debate side-switchers. | Masking fast defections inside blurred macro-centroid averages. | **Dual-Scale Split Rail** (`N≥12` / `--hierarchical`): Macro Faction Spectrum above aligned Micro Residuals + **Hungarian Migration Arcs**. |
+| **4. Yang et al. (`2602.03794`)** | Human $K^*=3.58\text{–}5.85$ vs LLM `1.28–3.16`; matched neg AUROC **`0.858`**. Narrow-cone BGE crushes Plato $K^*$ `6.59→2.38`; `RANDOM_NULL` gets $K^*$ $\rho=+0.996$ from headcount. | Comparing raw uncentered $K^*$ across different backbones or cast sizes. | Pair $K^*$ with **`K* / N_active` Utilization Gauge**, backbone stamp, and backbone-matched reference band; unify LOO $\Delta K^*$ (`+` = Diversity Keystone). |
+| **5. Maryanskyy et al. (`2603.20324`)** | `orthogonal_z` hits **100% (30/30)** adv saboteurs (`AUROC 0.930`); `d=30` Contrarian hits FOMC `{Kocherlakota, Plosser}` (`2/2`), but fixed `-0.60` drops to `0/25` at `d=300`. Human `90°` often flags chairs (`Bonner`, `Hymes`). | Moralizing `90° Orthogonal` as "saboteur," or missing consensus-mimicking wolves (`Game_203`). | **Split Orthogonal Glyph by `procedural_score`:** Filled Aubergine star **`✦`** (*Substantive Off-Axis*) vs Outlined Slate compass rose **`✧`** (*Procedural Chair*); show adaptive MAD vs fixed cutoff on rim. |
+| **6. Kong (`2612.03780`) & 8. Hao (`2606.00820`)** | **ECP PASS:** `hybrid_onnx` + adaptive $\tau$ triggers ECP on **78%** of MALLM (med R5), keeping `81.0%` acc & saving **`18.4%`** tokens. **EPISTEMIC LIMIT:** Unsupervised `FCR` (`0.371`) and `echo_ratio` (`0.472`) **cannot detect factual error** (truth saturates faster; 37% self-flip baseline). | Reading red `"False-Consensus Risk"` / `"Echo Assimilation"` as factual error or harmful conformity. | Reframe Panel A as **`Evidence Saturation & ECP Audit`** (Warm Ochre); label Panel B **`Novel-Evidence vs. Low-Novelty Convergence`** with explicit hairline verifier/self-reflection footnote. |
+| **7. Yang et al. (`2605.15343`)** | BoW **FAIL** (`post r=0.099`) → `hybrid_onnx` NLI **PASS** (`pre +0.567`, `post +0.491`, `RMSE 0.425`, zero oracle); within-session mean $R^2=0.11\text{–}0.16$; DeBERTa polarity asymmetry on rewording. | Over-reading low-$R^2$ `(u, a)` points or negation-blind SVD fallback stances. | Badge **Stance Source** (`NLI Explicit | Auto Anchors | SVD Negation-Blind`); **dim low-$R^2$ (`<0.25`) glyphs into dashed outlines**; overlay predicted $\hat{s}_i(t)$ on click. |
+| **9. Okawa (`2608.02827`) & 10. He (`2602.12583`)** | Homogeneous low-$T$ swarms converge fastest when locking into bias; ungated silent carry-forward fabricated `Anchor=1.0`. | Coloring fast low-diversity lock-in Viridian green, or crediting silent speakers as Anchors. | **2D Convergence Verdict:** Fast + diverse = **Viridian** (`Grounded`); Fast + collapsed $K^*$/novelty = **Warm Ochre** (`Lock-In Risk`); **tapered Bremer chords** for asymmetric $L_{ij}$; $\ge\lceil 0.5T\rceil$ gate for `Anchor`. |
+| **11. Aranda et al. (`2410.19685`)** & **12. Acemoglu et al. (`1009.2653`)** | Formalized `SOM−`/`SOM+` silence equilibria and stubborn-agent ergodic fluctuations; drove `SilencePolicy.GATED` + read-only `Z_cf` and observed-speech gating on `Anchor`. | Treating silence as invisible preprocessing or letting 1-turn silent ghosts impersonate stubborn anchors. | Solid Voice Glyph core (`spoken`) vs **hollow dotted Warm-Stone rim (`SOM+` silent carry-forward)**; strict $\ge\lceil 0.5T\rceil$ spoken gate for closed `Anchor` lock-rings. |
+| **13. Guo et al. (AISTATS 2015)** & **14. Danescu-Niculescu-Mizil et al. (`1112.3670`)** | Motivated SCOTUS/FOMC Hawkes accommodation & power/agenda testing; KLens falsified universal dense Hawkes decay (Simpson's Paradox, `α_95%≤0.5%`) while surfacing *"Power Sets Agenda"* (`analyze_agenda_provenance`). | Plotting pooled lag echoes without origin stratification or equating null same-topic echo with absent agenda power. | Plate `C2` pairs **Origin-Stratified Rows (`t=1..4`)** + **Two-Axis `(Cohesion, Directionality)` Plane** + **Q7 `α_95%` ruler** + **Agenda Provenance** panel. |
+| **Foundational Lineages** *(Koopman/Mezić/Brunton/Rahimi–Recht/Williams/Klus; DeGroot/FJ/HK/Moscovici; Kriegeskorte RDM/Mantel; Furnas 1986)* | Core mathematical, minority-conversion, mask-immune RSA/RDM, and fisheye DOI foundations of KLens. | Disconnecting modern arXiv diagnostics from classical dynamical-systems and HCI ancestry. | Indexed in **`C5 · Provenance`** under a dedicated **Foundational Lineage Rail** linking every plate to its classical origin. |
+| **A–D. KLens Empirical Calibration Suite** | `per_trace_rms 0.266` rescues `8/13` (`T1 7/7`) before `0.35` cliff; `bridge` applicable on only `31–44%` (`584/975` leaks cured); unit-sphere `Orbiter` needed `Z_null≥1.65`; pooled echo was **100% Simpson's Paradox** (`α_95%≤0.5%`); `RANDOM_NULL` hits Tier-1 **`+0.831`** on sparse grids; `P2` breaks `orbiter`. | Showing `0.00` for `n/a`, pooled lag echoes, or raw cross-lingual Tier-1 without mask-null ceiling. | `C4` **Pareto Leverage Ruler** + R1 anchors; hatched Warm-Stone **`n/a`** cells + `★ Z_null` pips; `C2` **Origin-Stratified Rows + `(Cohesion, Directionality)` Plane + Q7 MDE ruler**; `C3` **crimson dashed `RANDOM_NULL` floor** + mask-immune primary triad (`Cell Cos`, `Step Cos`, `RDM Mantel`) + `P1–P4` radar. |
+
+### 5.6 First-Principles Root Redesigns (Two Parallel Surfaces & Unbounded Streams)
+Supporting **two parallel surfaces** — **Surface A (The Observatory Workbench)** and **Surface B (Interactive Paper/Narrative Monograph & Video Compiler via `klens.story.v1`)** — alongside genuine **emergent real-time streams** establishes five foundational contracts:
+1. **Composable Atomic Panels (`core/panel_engine.js`):** Every lens exposes individual atomic panel renderers (`renderPanel(id, data, rect)`) plus a full broadsheet compositor, powering Surface A, Surface B scrollytelling essays, static `--plot` figures, and choreographed MP4/WebM walkthrough videos from one codebase.
+2. **Append-Only Causal Event Ledger (`causal_stream.py`):** Open cast $N(t)$ and 4 narrative tracks append monotonically by `(seq, speaker_uid)` while exposing read-only `InteractionState` causal slices preserving ADR-001 invariants.
+3. **Continuous Additive Potential Field:** Replaces turn-by-turn K-Means refitting with an additive kernel density potential $V(x, z; t) = -\sum w_k \exp(-\|p - \mu_k\|^2 / 2\sigma^2)$ (`< 1ms` per turn) plus topological watershed birth/persistence so basins physically crater out of the terrain without jumping cluster IDs.
+4. **Keyed 3-Layer Stateful Scene Graph (`FrameLayer` / `InkTrailLayer` / `EntityLayer`):** Eliminates stateless `innerHTML` teardown; `FrameLayer` rescales hysteretically (`1.0 → 1.5 → 2.25`), `InkTrailLayer` appends strictly forward, and `EntityLayer` springs keyed entities (`spk:<uid>`) smoothly in place (60 FPS live DOM + single-shot virtual DOM SVG export).
+5. **Dual-Clock Time (`Micro-Turns` vs. `Adaptive Macro-Beats`) + Sliding Spectral Windows:** Decouples `<60ms` turn arrival from speaker-return quorum macro-beats (preventing `P2` unilateral turn-splitting artifacts) and supports sliding causal Koopman windows (`W = 15..30` beats) alongside cumulative EDMD.
+
+---
+
+## 7. Complete 25-Plate Coverage Matrix (Zero Orphaned Science)
+
+### 7.1 The 20 Analytical Plates
 1. `dynamics` *(Act I · Space)* — 3D Potential Wells + restored L0 telemetry + **Topological State Banner & Hungarian Migrations** + Diegetic Seeds + Context Track with inline Voice Glyphs.
 2. `paths` *(Act II · Space)* — 4-panel Archival broadsheet (basin contours, concept stars, tapered paths + Voice Glyphs, drift, `K*(t)` + similarity, serif marginalia).
 3. `footprints` *(Act II · Voices)* — Overlap-ordered polar silhouettes (`H`/`Δ`, orthogonal ring, inline concept + PC3 `z` labels).
@@ -188,16 +217,16 @@ Live streaming dialogue (multi-agent swarms, real-time meetings, WebSocket feeds
 19. `telemetry` *(Act III · Certify — Tier-B → Tier-A)* — 4-quadrant executive Koopman summary featuring 3-step forward trajectory projection.
 20. `diagnostic` *(Act III · Space — Tier-B → Tier-A)* — Terminal cosine similarity heatmap + full formatted semantic faction synthesis dossier.
 
-### 6.2 The 5 Epistemic Bedrock & Calibration Plates (Act IV)
+### 7.2 The 5 Epistemic Bedrock & Calibration Plates (Act IV)
 21. **`C1 · applicability`**: All 14 descriptors grouped by stability tier (`tier1_dense_core`..`tier3_sparse`), 3-way applicability (`computed_active | not_applicable | sparse_zero`), percentiles, `MAD Z`, and round-shuffled `null_z_scores`.
 22. **`C2 · placebos`**: LOTO innovation echoes (`fwd` vs `time-reversed` vs `matched-topic cross-trace`), bootstrap 95% CIs, origin-round stratification (`t=1..4`), two-axis `(Cohesion, Directionality)` phase plane, Q7 `implied_alpha_95_upper_bound`, and Agenda Provenance.
 23. **`C3 · congruence`**: 11-point Segmentation Congruence Gate, `EditionSensitivityTier`, `mask_jaccard`, `T×T` RDM Mantel $\rho$, 3-seed `RANDOM_NULL` mask-null excess, `P1–P4` perturbation curves, and Multilingual Rosetta Stone congruence.
 24. **`C4 · encoder`**: All 7 backbones (4 English + 3 multilingual), `int8` vs `fp32` batch-invariance note, `per_trace_rms` self-calibration telemetry, Round-1 auto-selected anchor excerpts, per-turn NLI confidence matrix, `SilencePolicy.GATED` / `scene_boundaries` / `CastFilter` / `narrator_mode`.
-25. **`C5 · provenance`**: All 10 canonical papers with equation & module links, live 9-code `AlertMonitor` feed, validated `Copy CLI`, and 1-click `active_source | fast | full` replication with `.replication.json` receipts.
+25. **`C5 · provenance`**: All **14 primary papers** (`10` core + `2410.19685`, `1009.2653`, Guo et al. 2015, `1112.3670`) + **4 classical lineages** with equation & module links, live 9-code `AlertMonitor` feed, validated `Copy CLI`, and 1-click `active_source | fast | full` replication with `.replication.json` receipts.
 
 ---
 
-## 7. Prerequisite Hygiene Fixes & Phased Rollout
+## 8. Prerequisite Hygiene Fixes & Phased Rollout
 
 ### Prerequisite Audit Hygiene Fixes
 1. Unify LOO $\Delta K^*$ sign between `bundle.py:821` and `vis_leverage.py` (`k_star_full - k_star_drop`).
@@ -206,8 +235,9 @@ Live streaming dialogue (multi-agent swarms, real-time meetings, WebSocket feeds
 4. Expose all 7 backbones in `cli.py:751` help text and unify package version (`0.2.0`).
 5. Wire `topological_state`, `agent_migrations`, structured `alerts`, `hybrid_nli_telemetry`, `deliberation_synthesis`, `CastFilter`, and `narrator_mode` into `bundle.py` & `cli.py`.
 
-### Rollout Waves
-- **Wave 1 (Foundation, Hygiene & Causal Stream Core):** `ARCHIVAL_THEME` in `core/svg_dom.js`, shared `core/glyphs.js` (including warm-up dotted ring states), 5 audit bugfixes, **Procrustes-locked causal projection**, and enriched `bundle.py` fields.
-- **Wave 2 (Tier-A Archival Upgrade, Diegetic Seeds & Unfolding Narrative UX):** Upgrade all 8 Tier-A lenses, inline Context Track Voice Glyphs, Topological Banner, Diegetic Anomaly Seeds, **4-Phase Instrument Warm-Up**, **Spoiler-Free Causal Curtain + Living Field Notes**, **Dual-Head Time-Slip cursor**, and FLIP/camera choreography.
-- **Wave 3 (Full 20/20 Matplotlib-Free Migration):** Port all 12 Tier-B styles to Archival Observatory SVG and refresh all `31/31` `assets/vis/` figures cleanly.
-- **Wave 4 (Live `StreamDelta` WS Engine, Act IV Bedrock & `klens[api]`):** Ship 3-tier `<60ms` `StreamDelta` WebSocket + live DISSENT/`shortcut` Intervention Cards + Causal/Retrospective toggle, `C1–C5` Epistemic plates, `klens[api]` FastAPI + `klens ui`, Act 0 Corpus Atlas, `klens.ingest` book diarizer (with scene-curtain cast handoffs), and `klens references`/`replicate`.
+### Rollout Waves (5-Wave Sequence)
+- **Wave 1 (Root Primitives, Hygiene & Keyed Atomic Foundation):** `CausalStreamLedger` + Dual-Clock Adaptive Macro-Beats + `ProcrustesOnlineProjector` + `AdditivePotentialField` + 4-phase warm-up (`causal_stream.py`); `ARCHIVAL_THEME` in `core/svg_dom.js`, shared `core/glyphs.js`, Keyed 3-Layer Atomic Panel Engine (`core/panel_engine.js`); fix all 5 audit bugs; expand canon to 14 primary papers + 4 lineages; wire `topological_state`, `agent_migrations`, structured `alerts`, `hybrid_nli_telemetry`, `deliberation_synthesis`, and `--max-speakers`/`--narrator-mode`.
+- **Wave 2 (Surface A — Tier-A Archival Workbench, Diegetic Seeds & Unfolding Narrative UX):** Upgrade all 8 Tier-A lenses into atomic keyed Archival Observatory plates with Section 6 epistemic visual guards; add inline Voice Glyphs in Context Track, Topological Banner, Hungarian Migration Arcs, Diegetic Anomaly Seeds, 4-Phase Instrument Warm-Up, Spoiler-Free 4-Track Narrative Curtain + Living Field Notes, Dual-Head Time-Slip cursor, and FLIP/camera morph choreography.
+- **Wave 3 (Complete 20/20 Matplotlib-Free Migration):** Port all 12 Tier-B styles to atomic keyed Archival Observatory SVG and refresh all `31/31` `assets/vis/` figures cleanly.
+- **Wave 4 (Surface B — Interactive Narrative Monograph, 14-Paper Replication Showcase & Video Compiler):** Ship `klens.story.v1` scrollytelling essay surface (both self-contained offline HTML and live API-backed), deterministic Archival storyboard-to-video (`ffmpeg`) & screenshot compiler, `C1–C5` Epistemic Bedrock plates, and 14 living paper-replication walkthroughs (using original datasets + accepting any new user transcript/stream).
+- **Wave 5 (Live `StreamDelta` WebSocket Server, Act 0 Corpus Atlas & 4-Track Book Diarizer):** Ship 3-tier `<60ms` `StreamDelta` over `WS /api/v1/streams/{session_id}`, live `Z.npz` counterfactual `shortcut`, proactive DISSENT Intervention Cards, Scale-0 Act 0 Corpus Atlas, and `klens.ingest` 4-track local book diarizer.

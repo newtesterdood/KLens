@@ -12,11 +12,14 @@ import numpy as np
 from sklearn.decomposition import PCA
 from sklearn.metrics.pairwise import cosine_similarity
 
+from klens.causal_stream import compute_warmup_phase
 from klens.geometry import analyze_geometric_relationships
 from klens.models import TranscriptTurn
 from klens.spectral import (
+    classify_topological_state,
     compute_effective_channels_k_star,
     compute_multi_cluster_residuals,
+    detect_cluster_migrations,
     extract_last_active_states,
 )
 from klens.state import InteractionState
@@ -134,7 +137,96 @@ CANONICAL_PAPERS: List[Dict[str, object]] = [
         "authors": "He et al.",
         "modules": ["geometry.py", "vis_leverage.py", "evidence.py"],
     },
+    {
+        "id": "2410.19685",
+        "short": "Aranda et al. (2024)",
+        "title": "The Sound of Silence in Social Networks",
+        "authors": "Aranda, Díaz, Gaona & Valencia (2024)",
+        "modules": ["state.py", "calibration/placebos.py"],
+    },
+    {
+        "id": "1009.2653",
+        "short": "Acemoglu et al. (2013)",
+        "title": "Opinion Fluctuations and Disagreement in Social Networks",
+        "authors": "Acemoglu, Como, Fagnani & Ozdaglar (2013)",
+        "modules": ["geometry.py", "state.py"],
+    },
+    {
+        "id": "guo2015_echo",
+        "short": "Guo et al. (AISTATS 2015)",
+        "title": "The Bayesian Echo Chamber: Modeling Social Influence via Linguistic Accommodation",
+        "authors": "Guo, Blundell, Wallach & Heller (AISTATS 2015)",
+        "modules": ["calibration/placebos.py"],
+    },
+    {
+        "id": "1112.3670",
+        "short": "Danescu-Niculescu-Mizil et al. (WWW 2012)",
+        "title": "Echoes of Power: Language Effects and Power Differences in Social Interaction",
+        "authors": "Danescu-Niculescu-Mizil, Lee, Pang & Kleinberg (WWW 2012)",
+        "modules": ["calibration/placebos.py"],
+    },
 ]
+
+FOUNDATIONAL_LINEAGES: List[Dict[str, object]] = [
+    {
+        "id": "koopman_edmd_rff",
+        "title": "Koopman Operator & EDMD/RFF",
+        "citations": [
+            "Koopman (1931)",
+            "Mezić; Schmid; Rowley; Brunton & Kutz",
+            "Rahimi & Recht (2007)",
+            "Williams, Kevrekidis & Rowley (2015)",
+            "Klus et al.",
+        ],
+        "summary": "Linear operator lifting of nonlinear deliberation trajectories via Random Fourier Feature EDMD and modal spectral decomposition.",
+        "modules": ["spectral.py", "vis_spectrum.py", "vis_basins.py"],
+    },
+    {
+        "id": "sociophysics_minority_conversion",
+        "title": "Sociophysics & Minority Conversion",
+        "citations": [
+            "DeGroot (1974)",
+            "Friedkin & Johnsen (1990)",
+            "Hegselmann & Krause (2002)",
+            "Moscovici (1980)",
+        ],
+        "summary": "Iterative consensus averaging, prior anchoring, bounded-confidence factionalization, and persistent minority conversion dynamics.",
+        "modules": ["evidence.py", "geometry.py", "spectral.py"],
+    },
+    {
+        "id": "representational_congruence",
+        "title": "Representational Congruence",
+        "citations": [
+            "Kriegeskorte, Mur & Bandettini (2008)",
+            "Mantel (1967)",
+        ],
+        "summary": "Mask-immune T×T representational dissimilarity matrix (RDM) Mantel invariance across encoders and languages.",
+        "modules": ["calibration/congruence.py", "calibration/descriptors.py"],
+    },
+    {
+        "id": "generalized_fisheye_views",
+        "title": "Generalized Fisheye Views",
+        "citations": [
+            "Furnas (1986)",
+        ],
+        "summary": "Degree-of-Interest (DOI = API − D) focal distortion for navigating multi-scale deliberation timelines and speaker casts.",
+        "modules": ["bundle.py", "ui_assets/core/doi.js"],
+    },
+]
+
+ALERT_PAPER_MAP: Dict[str, str] = {
+    "DIVERGENT_DYNAMICS": "2608.05956",
+    "CRITICAL_SPECTRAL_RADIUS": "2608.05956",
+    "SLOW_CONVERGENCE": "2608.05956",
+    "T_CERT_EXCEEDED": "2608.05956",
+    "CONFORMAL_DEADLINE_BREACH": "2610.28285",
+    "SPURIOUS_EIGENVALUE_WARNING": "2610.28285",
+    "FALSE_CONSENSUS_RISK": "2612.03780",
+    "ORTHOGONAL_PERSISTENCE": "2603.20324",
+    "PERSISTENT_ROGUE": "2603.20324",
+    "REFRAMING_PIVOT": "2602.12583",
+    "EVIDENCE_COLLAPSE_POINT": "2612.03780",
+}
 
 LENS_CATALOG: List[Dict[str, str]] = [
     {"id": "dynamics", "group": "space", "tier": "A", "label": "3D Wells"},
@@ -418,9 +510,11 @@ def _compute_mad_z_by_speaker(
     Z_cf: np.ndarray,
     present_mask: np.ndarray,
     seed: int = 42,
+    local_res: Optional[np.ndarray] = None,
 ) -> Tuple[Dict[str, float], np.ndarray]:
     T, N, _ = Z_cf.shape
-    local_res, _, _ = compute_multi_cluster_residuals(Z_cf, seed=seed, active_mask=present_mask)
+    if local_res is None:
+        local_res, _, _ = compute_multi_cluster_residuals(Z_cf, seed=seed, active_mask=present_mask)
     mean_res = np.zeros(N, dtype=float)
     for i in range(N):
         act = present_mask[:, i]
@@ -430,6 +524,116 @@ def _compute_mad_z_by_speaker(
     scale = max(1.4826 * mad, 1e-6)
     z_scores = (mean_res - med) / scale
     return {str(i): round(float(z_scores[i]), 4) for i in range(N)}, mean_res
+
+
+def _compute_warmup_metadata(num_rounds: int, n_scenes: int = 1) -> Dict[str, object]:
+    info = compute_warmup_phase(num_rounds, n_scenes=n_scenes)
+    info["num_rounds"] = int(num_rounds)
+    return info
+
+
+def _extract_hybrid_nli_telemetry(
+    processor: LiveTranscriptStreamProcessor,
+    state: InteractionState,
+    spoken_mask: np.ndarray,
+) -> Dict[str, object]:
+    enc = getattr(processor, "encoder", None)
+    raw_prop = getattr(enc, "proposition", None)
+    proposition = str(raw_prop).strip() if isinstance(raw_prop, str) and raw_prop.strip() else None
+    raw_anchors = getattr(enc, "latest_anchors", None)
+    anchors = [str(a) for a in raw_anchors] if raw_anchors else []
+    has_nli_stance = bool(
+        state.stance_matrix is not None
+        or getattr(enc, "latest_stance_matrix", None) is not None
+        or anchors
+    )
+    if has_nli_stance and proposition:
+        stance_source = "nli_explicit"
+    elif has_nli_stance:
+        stance_source = "nli_auto_anchors"
+    else:
+        stance_source = "svd_fallback"
+
+    raw_conf = getattr(enc, "latest_stance_confidence", None)
+    if raw_conf is None:
+        raw_conf = state.stance_confidence
+    conf_matrix: Optional[List[List[float]]] = None
+    mean_confidence: Optional[float] = None
+    if raw_conf is not None:
+        conf_arr = np.asarray(raw_conf, dtype=float)
+        if conf_arr.shape == spoken_mask.shape:
+            conf_matrix = conf_arr.tolist()
+            if np.any(spoken_mask):
+                mean_confidence = float(np.mean(conf_arr[spoken_mask]))
+            elif conf_arr.size > 0:
+                mean_confidence = float(np.mean(conf_arr))
+
+    def _opt_float(attr: str) -> Optional[float]:
+        val = getattr(enc, attr, None)
+        return float(val) if val is not None else None
+
+    return {
+        "stance_source": stance_source,
+        "enabled": bool(has_nli_stance),
+        "proposition": proposition,
+        "stance_calibration": getattr(enc, "stance_calibration", None),
+        "target_stance_ratio": _opt_float("target_stance_ratio"),
+        "effective_stance_scale": _opt_float("latest_effective_stance_scale"),
+        "dense_rms": _opt_float("latest_dense_rms"),
+        "stance_std": _opt_float("latest_stance_std"),
+        "achieved_stance_ratio": _opt_float("latest_achieved_stance_ratio"),
+        "anchors": anchors,
+        "mean_stance_confidence": mean_confidence,
+        "stance_confidence": conf_matrix,
+    }
+
+
+def _serialize_faction_stance(
+    stance: object,
+    spk_to_id: Dict[str, int],
+) -> Dict[str, object]:
+    members = [str(m) for m in (getattr(stance, "members", None) or [])]
+    return {
+        "id": int(getattr(stance, "id", 0)),
+        "topic": str(getattr(stance, "topic", "")),
+        "members": members,
+        "speaker_ids": [spk_to_id[m] for m in members if m in spk_to_id],
+        "keywords": [str(k) for k in (getattr(stance, "keywords", None) or [])],
+        "dynamical_role": str(getattr(stance, "dynamical_role", "")),
+        "consensus_weight": float(getattr(stance, "consensus_weight", 0.0)),
+        "orthogonality_sin_theta": float(getattr(stance, "orthogonality_sin_theta", 0.0)),
+        "contributed_terms": [str(t) for t in (getattr(stance, "contributed_terms", None) or [])],
+        "representative_statement": str(getattr(stance, "representative_statement", "")),
+        "position_summary": str(getattr(stance, "position_summary", "")),
+    }
+
+
+def _serialize_deliberation_synthesis(
+    synth: Optional[object],
+    spk_to_id: Dict[str, int],
+) -> Optional[Dict[str, object]]:
+    if synth is None:
+        return None
+    poles_raw = getattr(synth, "disagreement_poles", None) or ()
+    ortho_raw = getattr(synth, "orthogonal_stance", None) or getattr(synth, "rogue_stance", None)
+    return {
+        "center_of_disagreement": str(getattr(synth, "center_of_disagreement", "")),
+        "center_of_disagreement_statement": str(getattr(synth, "center_of_disagreement_statement", "")),
+        "disagreement_poles": [str(p) for p in poles_raw],
+        "disagreement_keywords": [str(k) for k in (getattr(synth, "disagreement_keywords", None) or [])],
+        "centroid_concept": str(getattr(synth, "centroid_concept", "")),
+        "centroid_statement": str(getattr(synth, "centroid_statement", "")),
+        "effective_channels_k_star": float(getattr(synth, "effective_channels_k_star", 1.0)),
+        "initial_k_star": float(getattr(synth, "initial_k_star", 1.0)),
+        "total_channels_identified": int(getattr(synth, "total_channels_identified", 1)),
+        "factions": [
+            _serialize_faction_stance(f, spk_to_id)
+            for f in (getattr(synth, "factions", None) or [])
+        ],
+        "orthogonal_stance": (
+            _serialize_faction_stance(ortho_raw, spk_to_id) if ortho_raw is not None else None
+        ),
+    }
 
 
 def build_klens_bundle(
@@ -805,7 +1009,20 @@ def build_klens_bundle(
             mean_basin_weights[i] = 1.0 / float(K_basins)
 
     basin_overlap_omega = _js_similarity_matrix(mean_basin_weights)
-    mad_z_isolation, mean_residuals = _compute_mad_z_by_speaker(Z_cf, present_mask, seed=seed)
+    local_residuals, cluster_assignments, _ = compute_multi_cluster_residuals(
+        Z_cf, seed=seed, active_mask=present_mask
+    )
+    mad_z_isolation, mean_residuals = _compute_mad_z_by_speaker(
+        Z_cf, present_mask, seed=seed, local_res=local_residuals
+    )
+
+    step_migrations_by_t: List[List[str]] = [[] for _ in range(T)]
+    for t_m in range(1, T):
+        r_m_id = int(rounds[t_m])
+        for mig_str in detect_cluster_migrations(cluster_assignments[t_m - 1 : t_m + 1], speakers):
+            step_migrations_by_t[t_m].append(
+                re.sub(r"at Round \d+\)$", f"at Round {r_m_id})", mig_str)
+            )
 
     term_present = np.where(present_mask[-1])[0]
     if len(term_present) >= 2:
@@ -818,7 +1035,7 @@ def build_klens_bundle(
         keep = [j for j in term_present if j != i] if len(term_present) >= 2 else [j for j in range(N) if j != i]
         if len(keep) >= 2:
             k_drop = float(compute_effective_channels_k_star(Z_cf[-1, keep]))
-            loo_delta_k_star.append(k_drop - k_star_full)
+            loo_delta_k_star.append(k_star_full - k_drop)
         else:
             loo_delta_k_star.append(0.0)
 
@@ -990,10 +1207,40 @@ def build_klens_bundle(
         )
 
     ecp_round = integrity_data.get("ecp_round")
-    proc_alerts_by_round: Dict[int, List[str]] = {}
-    if processor.latest_metrics and getattr(processor.latest_metrics, "alerts", None):
-        for alert in processor.latest_metrics.alerts:
-            proc_alerts_by_round.setdefault(int(alert.round_id), []).append(str(alert.code))
+    metrics_by_round: Dict[int, object] = {}
+    for hist_src in (
+        getattr(processor, "metrics_history", None),
+        getattr(getattr(processor, "alert_monitor", None), "history", None),
+    ):
+        if hist_src:
+            for m_hist in hist_src:
+                r_m = getattr(m_hist, "round_id", None)
+                if r_m is not None:
+                    metrics_by_round[int(r_m)] = m_hist
+    if processor.latest_metrics is not None:
+        metrics_by_round[int(processor.latest_metrics.round_id)] = processor.latest_metrics
+
+    proc_alert_details_by_round: Dict[int, List[Dict[str, object]]] = {}
+    seen_proc_alerts: set[Tuple[int, str]] = set()
+    for r_m in sorted(metrics_by_round.keys()):
+        m_hist = metrics_by_round[r_m]
+        for alert in getattr(m_hist, "alerts", None) or []:
+            a_r = int(getattr(alert, "round_id", r_m))
+            a_code = str(getattr(alert, "code", ""))
+            if not a_code or (a_r, a_code) in seen_proc_alerts:
+                continue
+            seen_proc_alerts.add((a_r, a_code))
+            raw_lvl = getattr(alert, "level", "INFO")
+            lvl_str = str(raw_lvl.value if hasattr(raw_lvl, "value") else raw_lvl)
+            proc_alert_details_by_round.setdefault(a_r, []).append(
+                {
+                    "round_id": a_r,
+                    "code": a_code,
+                    "level": lvl_str,
+                    "message": str(getattr(alert, "message", "")),
+                    "paper_id": ALERT_PAPER_MAP.get(a_code),
+                }
+            )
 
     max_curv = max((float(r["curvature_deg"]) for r in dyn_rounds), default=1.0)
     max_abs_rate = max((abs(float(r["rate"])) for r in dyn_rounds), default=1e-4)
@@ -1006,6 +1253,7 @@ def build_klens_bundle(
 
     round_entries: List[Dict[str, object]] = []
     k_star_by_round: List[float] = []
+    all_alerts: List[Dict[str, object]] = []
     for t in range(T):
         dr = dyn_rounds[t]
         fc = dr["forecast"]
@@ -1029,13 +1277,61 @@ def build_klens_bundle(
         )
         r_api = float(np.clip(0.12 + 0.88 * r_api, 0.12, 1.0))
 
-        alerts_t: List[str] = list(proc_alerts_by_round.get(r_id, []))
-        if fc.get("spurious_mode_warning") and "SPURIOUS_EIGENVALUE_WARNING" not in alerts_t:
-            alerts_t.append("SPURIOUS_EIGENVALUE_WARNING")
-        if is_piv and "REFRAMING_PIVOT" not in alerts_t:
-            alerts_t.append("REFRAMING_PIVOT")
-        if ecp_round is not None and int(ecp_round) == r_id and "EVIDENCE_COLLAPSE_POINT" not in alerts_t:
-            alerts_t.append("EVIDENCE_COLLAPSE_POINT")
+        details_t: List[Dict[str, object]] = [dict(d) for d in proc_alert_details_by_round.get(r_id, [])]
+        codes_t: set[str] = {str(d["code"]) for d in details_t}
+        if fc.get("spurious_mode_warning") and "SPURIOUS_EIGENVALUE_WARNING" not in codes_t:
+            codes_t.add("SPURIOUS_EIGENVALUE_WARNING")
+            details_t.append(
+                {
+                    "round_id": r_id,
+                    "code": "SPURIOUS_EIGENVALUE_WARNING",
+                    "level": "WARNING",
+                    "message": f"Ill-conditioned Koopman eigenbasis flagged at Round {r_id} (arXiv:2610.28285 §IV-4).",
+                    "paper_id": ALERT_PAPER_MAP["SPURIOUS_EIGENVALUE_WARNING"],
+                }
+            )
+        if is_piv and "REFRAMING_PIVOT" not in codes_t:
+            codes_t.add("REFRAMING_PIVOT")
+            details_t.append(
+                {
+                    "round_id": r_id,
+                    "code": "REFRAMING_PIVOT",
+                    "level": "INFO",
+                    "message": f"Reframing pivot detected at Round {r_id} (trajectory curvature {curv_t:.1f}°).",
+                    "paper_id": ALERT_PAPER_MAP["REFRAMING_PIVOT"],
+                }
+            )
+        if ecp_round is not None and int(ecp_round) == r_id and "EVIDENCE_COLLAPSE_POINT" not in codes_t:
+            codes_t.add("EVIDENCE_COLLAPSE_POINT")
+            details_t.append(
+                {
+                    "round_id": r_id,
+                    "code": "EVIDENCE_COLLAPSE_POINT",
+                    "level": "WARNING",
+                    "message": f"Evidence Collapse Point (ECP) detected at Round {r_id} (arXiv:2612.03780).",
+                    "paper_id": ALERT_PAPER_MAP["EVIDENCE_COLLAPSE_POINT"],
+                }
+            )
+        alerts_t: List[str] = [str(d["code"]) for d in details_t]
+        all_alerts.extend(details_t)
+
+        m_t = metrics_by_round.get(r_id)
+        if m_t is not None:
+            topo_state_t = str(getattr(m_t, "topological_state", "") or "Convergence")
+            agent_migrations_t = [str(x) for x in (getattr(m_t, "agent_migrations", None) or [])]
+        else:
+            pres_res = local_residuals[t, pres_t] if np.any(pres_t) else local_residuals[t]
+            max_res_t = float(np.max(pres_res)) if pres_res.size > 0 else 0.0
+            med_res_t = float(np.median(pres_res)) if pres_res.size > 0 else 0.0
+            l2_for_topo = float(fc["lambda2"]) if fc.get("lambda2") is not None else 0.0
+            agent_migrations_t = list(step_migrations_by_t[t])
+            topo_state_t = classify_topological_state(
+                l2_magnitude=l2_for_topo,
+                faction_count=len(flow_columns[t]["clusters"]),
+                migrations=agent_migrations_t,
+                max_residual=max_res_t,
+                median_residual=med_res_t,
+            )
 
         spk_states: List[Dict[str, object]] = []
         for i in range(N):
@@ -1097,6 +1393,8 @@ def build_klens_bundle(
                 "regime_label": str(fc["regime_label"]),
                 "regime_color": str(fc["regime_color"]),
                 "projected_turns_label": str(fc["projected_turns_label"]),
+                "topological_state": topo_state_t,
+                "agent_migrations": agent_migrations_t,
                 "nearest_basin_id": int(dr["nearest_basin_id"]),
                 "nearest_basin_label": str(dr["nearest_basin_label"]),
                 "dissenter_idx": dr["dissenter_idx"],
@@ -1105,9 +1403,15 @@ def build_klens_bundle(
                 "centroid_surface_y": float(dr["centroid_surface_y"]),
                 "forecast_cone_3d": forecast_cone_3d,
                 "alerts": alerts_t,
+                "alert_details": details_t,
                 "speaker_states": spk_states,
             }
         )
+
+    round_id_set = {int(r) for r in rounds}
+    for r_m, extra_list in sorted(proc_alert_details_by_round.items()):
+        if r_m not in round_id_set:
+            all_alerts.extend(extra_list)
 
     paths_inflections: List[Dict[str, object]] = []
     seen_inf_keys: set[Tuple[int, Optional[int]]] = set()
@@ -1586,6 +1890,20 @@ def build_klens_bundle(
             "label": entry["label"],
         }
 
+    terminal_topological_state = (
+        str(processor.latest_metrics.topological_state)
+        if processor.latest_metrics is not None and getattr(processor.latest_metrics, "topological_state", None)
+        else (str(round_entries[-1]["topological_state"]) if round_entries else "Convergence")
+    )
+    warmup_meta = _compute_warmup_metadata(T, n_scenes=len(resolved_scenes))
+    hybrid_nli_telemetry = _extract_hybrid_nli_telemetry(processor, state, spoken_mask)
+    synthesis_data = _serialize_deliberation_synthesis(
+        getattr(processor.latest_metrics, "topic_synthesis", None)
+        if processor.latest_metrics is not None
+        else None,
+        spk_to_id,
+    )
+
     bundle: Dict[str, object] = {
         "schema_version": BUNDLE_SCHEMA_VERSION,
         "analysis_id": analysis_id,
@@ -1602,6 +1920,8 @@ def build_klens_bundle(
             "cli_command": cli_command,
             "axis_poles": dict(dyn["axis_poles"]),
             "summary": summary,
+            "terminal_topological_state": terminal_topological_state,
+            "warmup": warmup_meta,
             "center_of_disagreement": (
                 str(processor.latest_metrics.center_of_disagreement)
                 if processor.latest_metrics is not None
@@ -1618,6 +1938,7 @@ def build_klens_bundle(
         "speakers": speaker_entries,
         "basins": basin_entries,
         "rounds": round_entries,
+        "alerts": all_alerts,
         "terrain": terrain_out,
         "dspace_summaries": {
             "pairwise_cos_start": cos_start.tolist(),
@@ -1642,14 +1963,17 @@ def build_klens_bundle(
             "geometry": geometry_audit,
             "leverage": leverage_data,
             "spectrum": spectrum_data,
+            "synthesis": synthesis_data,
         },
         "lens_catalog": [dict(item) for item in LENS_CATALOG],
         "lens_salience": lens_salience,
         "context_track": context_track,
         "provenance": {
             "applicable_papers": [dict(p) for p in CANONICAL_PAPERS],
+            "foundational_lineages": [dict(lin) for lin in FOUNDATIONAL_LINEAGES],
             "descriptor_applicability": dict(geometry_audit.get("descriptor_applicability") or {}),
             "descriptor_tiers": dict(geometry_audit.get("descriptor_tiers") or {}),
+            "hybrid_nli_telemetry": hybrid_nli_telemetry,
         },
     }
     return _sanitize_json(bundle)

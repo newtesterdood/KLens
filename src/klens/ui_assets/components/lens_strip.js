@@ -9,6 +9,195 @@
       .replace(/"/g, "&quot;");
   }
 
+  const TIER_LABELS = {
+    tier1_dense_core: "T1 · Dense",
+    tier1_hybrid_core: "T1 · Hybrid",
+    tier2_sensitive: "T2 · Sensitive",
+    tier2_applicability_gated: "T2 · Gated",
+    tier3_sensitive: "T3 · Sensitive",
+    tier3_sparse: "T3 · Sparse",
+  };
+
+  function formatApplicabilityEntry(entry) {
+    let status = "";
+    let reason = "";
+    let applicable = true;
+    if (entry && typeof entry === "object") {
+      applicable =
+        entry.applicable !== undefined
+          ? Boolean(entry.applicable)
+          : String(entry.status || "") !== "not_applicable";
+      status = String(entry.status || (applicable ? "applicable" : "not_applicable"));
+      reason = entry.reason ? String(entry.reason) : "";
+    } else if (entry !== null && entry !== undefined) {
+      status = String(entry);
+      applicable = status !== "not_applicable";
+    }
+
+    let badgeTxt = status ? status.replace(/_/g, " ") : "n/a";
+    let badgeCls = "neutral";
+    if (status === "not_applicable" || !applicable) {
+      badgeTxt = "n/a";
+      badgeCls = "na";
+    } else if (status === "computed_active" || status === "applicable") {
+      badgeTxt = "Active";
+      badgeCls = "active";
+    } else if (status === "computed_zero") {
+      badgeTxt = "0 (computed)";
+      badgeCls = "zero";
+    } else if (status === "sparse_zero") {
+      badgeTxt = "0 (sparse)";
+      badgeCls = "zero";
+    }
+
+    const reasonLabel = reason ? reason.replace(/_/g, " ") : "";
+    return {
+      status,
+      applicable,
+      reason,
+      reasonLabel,
+      badgeTxt,
+      badgeCls,
+    };
+  }
+
+  function formatTierEntry(entry) {
+    let tier = "";
+    let family = "";
+    let signed = false;
+    if (entry && typeof entry === "object") {
+      tier = entry.tier ? String(entry.tier) : "";
+      family = entry.family ? String(entry.family) : "";
+      signed = Boolean(entry.signed);
+    } else if (entry !== null && entry !== undefined) {
+      tier = String(entry);
+    }
+
+    const baseLabel = TIER_LABELS[tier] || (tier ? tier.replace(/_/g, " ") : "");
+    const label = baseLabel && signed ? `${baseLabel} ±` : baseLabel;
+    const tipParts = [];
+    if (tier) tipParts.push(tier);
+    if (family) tipParts.push(`family: ${family}`);
+    if (signed) tipParts.push("signed");
+    return {
+      tier,
+      family,
+      signed,
+      label,
+      tooltip: tipParts.join(" · "),
+    };
+  }
+
+  function buildProvenanceMarkup(prov, cliCmd) {
+    const safeProv = prov || {};
+    const papers = Array.isArray(safeProv.applicable_papers) ? safeProv.applicable_papers : [];
+    const lineages = Array.isArray(safeProv.foundational_lineages)
+      ? safeProv.foundational_lineages
+      : [];
+    const applicability = safeProv.descriptor_applicability || {};
+    const tiers = safeProv.descriptor_tiers || {};
+
+    const papersHtml =
+      papers.length > 0
+        ? papers
+            .map((p) => {
+              if (typeof p === "string") {
+                return `<li class="prov-paper"><span class="prov-id">arXiv:${escapeHtml(p)}</span></li>`;
+              }
+              const mods = Array.isArray(p.modules) && p.modules.length > 0
+                ? `<span class="prov-authors">${escapeHtml(p.modules.join(" · "))}</span>`
+                : "";
+              return `
+                <li class="prov-paper">
+                  <span class="prov-id">${escapeHtml(p.id || "")}</span>
+                  <div class="prov-paper-info">
+                    <strong>${escapeHtml(p.title || p.short || p.id)}</strong>
+                    ${p.authors ? `<span class="prov-authors">${escapeHtml(p.authors)}</span>` : ""}
+                    ${mods}
+                  </div>
+                </li>
+              `;
+            })
+            .join("")
+        : `<li class="prov-empty">No papers attached to this bundle.</li>`;
+
+    const lineagesHtml =
+      lineages.length > 0
+        ? lineages
+            .map((lin) => {
+              const cites = Array.isArray(lin.citations) ? lin.citations.join("; ") : String(lin.citations || "");
+              return `
+                <li class="prov-paper">
+                  <span class="prov-id">${escapeHtml(lin.title || lin.id || "")}</span>
+                  <div class="prov-paper-info">
+                    <strong>${escapeHtml(cites)}</strong>
+                    ${lin.summary ? `<span class="prov-authors">${escapeHtml(lin.summary)}</span>` : ""}
+                  </div>
+                </li>
+              `;
+            })
+            .join("")
+        : "";
+
+    const appKeys = Object.keys(applicability);
+    const appRows =
+      appKeys.length > 0
+        ? appKeys
+            .map((k) => {
+              const appInfo = formatApplicabilityEntry(applicability[k]);
+              const tierInfo = formatTierEntry(tiers[k]);
+              const tierHtml = tierInfo.label
+                ? `<span class="prov-tier" title="${escapeHtml(tierInfo.tooltip || tierInfo.label)}">${escapeHtml(tierInfo.label)}</span>`
+                : "";
+              const statusTip = appInfo.reasonLabel
+                ? `${appInfo.badgeTxt}: ${appInfo.reasonLabel}`
+                : appInfo.badgeTxt;
+              const reasonHtml = appInfo.reasonLabel
+                ? `<span class="prov-authors" title="${escapeHtml(appInfo.reason)}">${escapeHtml(appInfo.reasonLabel)}</span>`
+                : "";
+              return `
+                <div class="prov-app-row" title="${escapeHtml(statusTip)}">
+                  <div class="prov-paper-info">
+                    <span class="prov-metric-name">${escapeHtml(k)}</span>
+                    ${reasonHtml}
+                  </div>
+                  <div class="prov-app-badges">${tierHtml}<span class="prov-status ${appInfo.badgeCls}" title="${escapeHtml(statusTip)}">${escapeHtml(appInfo.badgeTxt)}</span></div>
+                </div>
+              `;
+            })
+            .join("")
+        : `<div class="prov-empty">Descriptor applicability metadata not present.</div>`;
+
+    const lineageSection =
+      lineages.length > 0
+        ? `
+          <section class="prov-section">
+            <h3 class="prov-sec-title">Foundational Lineages (${lineages.length})</h3>
+            <ul class="prov-paper-list">${lineagesHtml}</ul>
+          </section>
+        `
+        : "";
+
+    return `
+      <section class="prov-section">
+        <h3 class="prov-sec-title">Reproducible CLI Command</h3>
+        <div class="prov-cli-box">
+          <code class="prov-cli-code">${escapeHtml(cliCmd)}</code>
+          <button type="button" class="prov-copy-btn" data-action="copy-active-cli">Copy CLI</button>
+        </div>
+      </section>
+      <section class="prov-section">
+        <h3 class="prov-sec-title">Descriptor Applicability (Not Applicable ≠ 0)</h3>
+        <div class="prov-app-list">${appRows}</div>
+      </section>
+      <section class="prov-section">
+        <h3 class="prov-sec-title">Applicable Literature (${papers.length})</h3>
+        <ul class="prov-paper-list">${papersHtml}</ul>
+      </section>
+      ${lineageSection}
+    `;
+  }
+
   function installLightDismissFallback(dialogEl) {
     if (!dialogEl) return;
     if ("closedBy" in HTMLDialogElement.prototype) return;
@@ -257,77 +446,8 @@
 
     function renderProvenanceDialog() {
       const prov = (bundle && bundle.provenance) || {};
-      const papers = Array.isArray(prov.applicable_papers) ? prov.applicable_papers : [];
-      const applicability = prov.descriptor_applicability || {};
-      const tiers = prov.descriptor_tiers || {};
       const cliCmd = store.buildCliCommand();
-
-      const papersHtml =
-        papers.length > 0
-          ? papers
-              .map((p) => {
-                if (typeof p === "string") {
-                  return `<li class="prov-paper"><span class="prov-id">arXiv:${escapeHtml(p)}</span></li>`;
-                }
-                return `
-                  <li class="prov-paper">
-                    <span class="prov-id">${escapeHtml(p.id || "")}</span>
-                    <div class="prov-paper-info">
-                      <strong>${escapeHtml(p.title || p.short || p.id)}</strong>
-                      ${p.authors ? `<span class="prov-authors">${escapeHtml(p.authors)}</span>` : ""}
-                    </div>
-                  </li>
-                `;
-              })
-              .join("")
-          : `<li class="prov-empty">No papers attached to this bundle.</li>`;
-
-      const appKeys = Object.keys(applicability);
-      const appRows =
-        appKeys.length > 0
-          ? appKeys
-              .map((k) => {
-                const raw = String(applicability[k] || "");
-                let badgeTxt = raw;
-                let badgeCls = "neutral";
-                if (raw === "not_applicable") {
-                  badgeTxt = "n/a";
-                  badgeCls = "na";
-                } else if (raw === "computed_active") {
-                  badgeTxt = "Active";
-                  badgeCls = "active";
-                } else if (raw === "computed_zero") {
-                  badgeTxt = "0 (computed)";
-                  badgeCls = "zero";
-                }
-                const tier = tiers[k] ? `<span class="prov-tier">${escapeHtml(tiers[k])}</span>` : "";
-                return `
-                  <div class="prov-app-row">
-                    <span class="prov-metric-name">${escapeHtml(k)}</span>
-                    <div class="prov-app-badges">${tier}<span class="prov-status ${badgeCls}">${escapeHtml(badgeTxt)}</span></div>
-                  </div>
-                `;
-              })
-              .join("")
-          : `<div class="prov-empty">Descriptor applicability metadata not present.</div>`;
-
-      provBodyEl.innerHTML = `
-        <section class="prov-section">
-          <h3 class="prov-sec-title">Reproducible CLI Command</h3>
-          <div class="prov-cli-box">
-            <code class="prov-cli-code">${escapeHtml(cliCmd)}</code>
-            <button type="button" class="prov-copy-btn" data-action="copy-active-cli">Copy CLI</button>
-          </div>
-        </section>
-        <section class="prov-section">
-          <h3 class="prov-sec-title">Descriptor Applicability (Not Applicable ≠ 0)</h3>
-          <div class="prov-app-list">${appRows}</div>
-        </section>
-        <section class="prov-section">
-          <h3 class="prov-sec-title">Applicable Literature (${papers.length})</h3>
-          <ul class="prov-paper-list">${papersHtml}</ul>
-        </section>
-      `;
+      provBodyEl.innerHTML = buildProvenanceMarkup(prov, cliCmd);
     }
 
     function openViewsDialog() {
@@ -368,7 +488,7 @@
       const cp = e.target.closest("[data-copy-style]");
       if (cp) {
         const styleKey = cp.dataset.copyStyle;
-        const cmd = `klens plot --style ${styleKey}`;
+        const cmd = store.buildCliCommand(styleKey);
         onCopyText(cmd, `Copied: ${cmd}`);
       }
     });
@@ -413,5 +533,8 @@
   global.KLensLensStrip = {
     mount,
     exportSvgElement,
+    formatApplicabilityEntry,
+    formatTierEntry,
+    buildProvenanceMarkup,
   };
-})(window);
+})(typeof window !== "undefined" ? window : globalThis);
