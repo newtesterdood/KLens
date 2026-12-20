@@ -129,10 +129,119 @@
     const DSPACE = (bundle && bundle.dspace_summaries) || {};
     const DYN_SUMMARY =
       (bundle && bundle.lenses && bundle.lenses.dynamics && bundle.lenses.dynamics.summary) || {};
+    const INTEGRITY_DATA = (bundle && bundle.lenses && bundle.lenses.integrity) || {};
+    const NLI_TELEMETRY =
+      (bundle && bundle.provenance && bundle.provenance.hybrid_nli_telemetry) || {};
+    const WARMUP = (bundle && bundle.meta && bundle.meta.warmup) || null;
     const RAW_BLOCKS = (bundle && bundle.context_track && Array.isArray(bundle.context_track.blocks)
       ? bundle.context_track.blocks
       : []);
     const T = ROUNDS.length;
+    const WARMUP_PHASE_INDEX =
+      WARMUP && WARMUP.phase_index != null
+        ? Number(WARMUP.phase_index)
+        : T <= 2
+          ? 1
+          : T <= 4
+            ? 2
+            : T <= 7
+              ? 3
+              : 4;
+    const MANIFOLD_N = Math.max(
+      1,
+      SPEAKERS.filter((s) => s && s.in_manifold !== false).length || SPEAKERS.length
+    );
+
+    const SPEAKER_PROFILES =
+      global.KLensGlyphs && typeof global.KLensGlyphs.buildSpeakerProfileMap === "function"
+        ? global.KLensGlyphs.buildSpeakerProfileMap(bundle)
+        : new Map();
+    const integrityById = new Map();
+    const integrityByName = new Map();
+    const rawIntProfiles = Array.isArray(INTEGRITY_DATA.agent_profiles)
+      ? INTEGRITY_DATA.agent_profiles
+      : [];
+    for (let i = 0; i < rawIntProfiles.length; i++) {
+      const p = rawIntProfiles[i];
+      if (!p) continue;
+      if (p.speaker_id != null) integrityById.set(Number(p.speaker_id), p);
+      if (p.speaker != null) integrityByName.set(String(p.speaker), p);
+    }
+
+    const glyphSvgCache = new Map();
+    function buildInlineVoiceGlyphSvg(speakerId, active, sizePx) {
+      const sz = sizePx || 18;
+      const act = Boolean(active);
+      const cacheKey = `${speakerId}:${act ? 1 : 0}:${sz}`;
+      if (glyphSvgCache.has(cacheKey)) return glyphSvgCache.get(cacheKey);
+
+      const spk = store.speakerById.get(speakerId);
+      const svgLib = global.KLensSvg;
+      const glyphsLib = global.KLensGlyphs;
+      if (!svgLib || !glyphsLib || typeof glyphsLib.drawVoiceGlyph !== "function") {
+        const dot = `<span class="rr-dot" style="background:${escapeHtml((spk && spk.color) || "#38bdf8")}"></span>`;
+        glyphSvgCache.set(cacheKey, dot);
+        return dot;
+      }
+
+      const prof = SPEAKER_PROFILES.get(speakerId) || SPEAKER_PROFILES.get(Number(speakerId)) || {};
+      const xml = svgLib.withTheme("dark", () => {
+        const ctx = svgLib.createContext({ virtual: true });
+        const svg = ctx.el("svg", {
+          xmlns: svgLib.SVG_NS,
+          className: "klens-inline-glyph",
+          viewBox: "1 1 20 20",
+          width: sz,
+          height: sz,
+          "aria-hidden": "true",
+        });
+        glyphsLib.drawVoiceGlyph(svg, {
+          cx: 11,
+          cy: 11,
+          role: prof.role || (spk && spk.triad_role) || "Consensus",
+          isProcedural: Boolean(prof.isProcedural),
+          anchoringNorm: prof.anchoringNorm != null ? prof.anchoringNorm : 0.45,
+          uptakeNorm: prof.uptakeNorm != null ? prof.uptakeNorm : 0.4,
+          active: act,
+          r2: prof.r2,
+          lowConfidence: Boolean(prof.lowConfidence),
+          warmupLocked: WARMUP_PHASE_INDEX <= 2,
+          baseRadius: 3.8,
+          showArc: true,
+          showAura: false,
+        });
+        return svgLib.serialize(svg);
+      });
+      glyphSvgCache.set(cacheKey, xml);
+      return xml;
+    }
+
+    function stanceSourceLabel() {
+      const src = String(NLI_TELEMETRY.stance_source || "").toLowerCase();
+      if (src === "nli_explicit") return "NLI Explicit";
+      if (src === "nli_auto_anchors") return "NLI Auto Anchors";
+      return "SVD Fallback";
+    }
+
+    function isOkawaLockInWatch(rIdx, rObj) {
+      const reg = String((rObj && rObj.regime) || DYN_SUMMARY.final_regime || "").toUpperCase();
+      if (reg !== "CONVERGING") return false;
+      const rId = rObj && rObj.round_id != null ? Number(rObj.round_id) : rIdx + 1;
+      const ecpR = INTEGRITY_DATA.ecp_round != null ? Number(INTEGRITY_DATA.ecp_round) : null;
+      if (ecpR !== null && rId >= ecpR) return true;
+      const kStar =
+        rObj && typeof rObj.k_star === "number" && Number.isFinite(rObj.k_star)
+          ? rObj.k_star
+          : null;
+      const novArr = Array.isArray(INTEGRITY_DATA.round_novelty_rates)
+        ? INTEGRITY_DATA.round_novelty_rates
+        : null;
+      const nov =
+        novArr && typeof novArr[rIdx] === "number" && Number.isFinite(novArr[rIdx])
+          ? novArr[rIdx]
+          : null;
+      return kStar !== null && kStar / MANIFOLD_N < 0.45 && nov !== null && nov < 0.3;
+    }
 
     const roundSpeeds = ROUNDS.map((r, idx) => {
       if (idx === 0) return 0;
@@ -291,10 +400,10 @@
         <section class="focus-card dual-card">
           <div class="fc-head">
             <div class="fc-pair-title">
-              <span class="fc-dot" style="background:${escapeHtml(spA.color || "#38bdf8")}"></span>
+              ${buildInlineVoiceGlyphSvg(idA, isSpoken(stA), 19)}
               <span>${escapeHtml(spA.short_name || spA.name)}</span>
               <span class="fc-vs">vs</span>
-              <span class="fc-dot" style="background:${escapeHtml(spB.color || "#f472b6")}"></span>
+              ${buildInlineVoiceGlyphSvg(idB, isSpoken(stB), 19)}
               <span>${escapeHtml(spB.short_name || spB.name)}</span>
             </div>
             <button type="button" class="fc-clear-btn" data-action="clear-focus">Clear</button>
@@ -373,17 +482,48 @@
       }
 
       const miniSvg = BASINS.length > 0 ? buildMiniFootprintSvg(BASINS, wBase, wNow, spk.color || "#38bdf8") : "";
+      const intProf =
+        integrityById.get(Number(fid)) ||
+        (spk.name ? integrityByName.get(String(spk.name)) : null) ||
+        null;
+      const sLabel = stanceSourceLabel();
+      let beliefPart = "";
+      if (WARMUP_PHASE_INDEX <= 2) {
+        beliefPart = `<span class="fc-tel-sep">·</span><span class="fc-tel-cal">Calibrating (Phase ${WARMUP_PHASE_INDEX === 1 ? "I" : "II"})</span>`;
+      } else if (
+        intProf &&
+        typeof intProf.anchoring_a === "number" &&
+        typeof intProf.uptake_u === "number"
+      ) {
+        const r2Val =
+          typeof intProf.belief_fit_r2 === "number" && Number.isFinite(intProf.belief_fit_r2)
+            ? intProf.belief_fit_r2
+            : null;
+        const r2Cls = r2Val !== null && r2Val < 0.25 ? " fc-r2-low" : "";
+        const r2Txt =
+          r2Val !== null
+            ? `<span class="fc-tel-sep">·</span><span class="fc-tel-r2${r2Cls}" title="${r2Val < 0.25 ? "Low within-session Belief Engine fit (arXiv:2605.15343)" : "Belief Engine fit R²"}">R²=${r2Val.toFixed(2)}${r2Val < 0.25 ? " low" : ""}</span>`
+            : "";
+        beliefPart = `<span class="fc-tel-sep">·</span><span>a=${intProf.anchoring_a.toFixed(2)} u=${intProf.uptake_u.toFixed(2)}</span>${r2Txt}`;
+      }
+      const telemetryLineHtml = `
+        <div class="fc-telemetry-line">
+          <span>Stance: <strong>${escapeHtml(sLabel)}</strong></span>
+          ${beliefPart}
+        </div>
+      `;
 
       return `
         <section class="focus-card follow-card" style="border-left-color:${escapeHtml(spk.color || "#38bdf8")}">
           <div class="fc-head">
             <div class="fc-title-wrap">
-              <span class="fc-dot" style="background:${escapeHtml(spk.color || "#38bdf8")}"></span>
+              ${buildInlineVoiceGlyphSvg(fid, spoken, 20)}
               <span class="fc-name">${escapeHtml(spk.name || spk.short_name)}</span>
             </div>
             <button type="button" class="fc-clear-btn" data-action="clear-focus">Clear</button>
           </div>
           <div class="fc-tags">${tags.join("")}</div>
+          ${telemetryLineHtml}
           <div class="fc-body-grid">
             <div class="fc-stats-col">
               <div class="fc-stat-row"><span>|λ₂| load</span><strong>${lamLoad}</strong></div>
@@ -478,16 +618,18 @@
       const pctLabel = Math.round(maxAbs * 100);
       const slot = plotW / Math.max(1, T);
       const barW = Math.max(2, Math.min(18, slot * 0.62));
+      const spoilerFree = Boolean(store.getState().spoilerFree);
       const bars = [];
       for (let i = 0; i < T; i++) {
         const rv = rates[i];
         const cx = padL + i * slot + slot * 0.5;
-        const bh = Math.max(1.4, (Math.abs(rv) / maxAbs) * (plotH * 0.46));
-        const y = rv >= 0 ? midY - bh : midY;
-        const col = rv > 0.008 ? "#10b981" : rv < -0.008 ? "#f43f5e" : "#64748b";
+        const veiled = spoilerFree && i > rIdx;
+        const bh = veiled ? 2.4 : Math.max(1.4, (Math.abs(rv) / maxAbs) * (plotH * 0.46));
+        const y = veiled ? midY - 1.2 : rv >= 0 ? midY - bh : midY;
+        const col = veiled ? "#475569" : rv > 0.008 ? "#10b981" : rv < -0.008 ? "#f43f5e" : "#64748b";
         const isNow = i === rIdx;
         bars.push(
-          `<rect class="dyn-seek-bar" data-seek-round="${i}" x="${(cx - barW * 0.5).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="1.6" fill="${col}" fill-opacity="${isNow ? "1" : "0.78"}"${isNow ? ' stroke="#f8fafc" stroke-width="1"' : ""}/>`
+          `<rect class="dyn-seek-bar" data-seek-round="${i}" x="${(cx - barW * 0.5).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="1.6" fill="${col}" fill-opacity="${veiled ? "0.28" : isNow ? "1" : "0.78"}"${isNow ? ' stroke="#f8fafc" stroke-width="1"' : ""}/>`
         );
       }
       const nowX = padL + rIdx * slot + slot * 0.5;
@@ -539,13 +681,16 @@
       const xOf = (s) => padL + (s / totalSteps) * plotW;
       const yOf = (v) => padT + plotH - (Math.max(0, v) / maxD) * plotH;
 
+      const spoilerFree = Boolean(store.getState().spoilerFree);
       const obsPts = [];
       for (let i = 0; i <= rIdx; i++) {
         obsPts.push(`${xOf(i).toFixed(1)},${yOf(obsD[i]).toFixed(1)}`);
       }
       const futPts = [];
-      for (let i = rIdx; i < T; i++) {
-        futPts.push(`${xOf(i).toFixed(1)},${yOf(obsD[i]).toFixed(1)}`);
+      if (!spoilerFree) {
+        for (let i = rIdx; i < T; i++) {
+          futPts.push(`${xOf(i).toFixed(1)},${yOf(obsD[i]).toFixed(1)}`);
+        }
       }
 
       const regCol = rObj.regime_color || DYN_SUMMARY.final_regime_color || "#38bdf8";
@@ -587,7 +732,7 @@
         <circle cx="${nowX.toFixed(1)}" cy="${nowY.toFixed(1)}" r="3.2" fill="#38bdf8" stroke="#060a14" stroke-width="1.1"/>
         <text x="${padL}" y="${H - 2}" fill="#64748b" font-size="8" font-family="monospace">${escapeHtml(r1Lbl)}</text>
         <text x="${nowX.toFixed(1)}" y="${H - 2}" text-anchor="middle" fill="#e2e8f0" font-size="8" font-family="monospace">${escapeHtml(rNowLbl)}</text>
-        ${horizon > 0 ? `<text x="${W - padR}" y="${H - 2}" text-anchor="end" fill="${escapeHtml(regCol)}" font-size="8" font-family="monospace">+${horizon}t</text>` : ""}
+        ${horizon > 0 ? `<text x="${W - padR}" y="${H - 2}" text-anchor="end" fill="${escapeHtml(regCol)}" font-size="8" font-family="monospace">+${horizon}t</text>` : WARMUP_PHASE_INDEX <= 2 ? `<text x="${W - padR}" y="${H - 2}" text-anchor="end" fill="#9E978B" font-size="7.6" font-family="monospace">Calibrating (Ph ${WARMUP_PHASE_INDEX === 1 ? "I" : "II"})</text>` : ""}
       </svg>`;
     }
 
@@ -652,19 +797,35 @@
       }
       const maxPullStr = maxPullSpk ? `max pull: ${maxPullSpk.short_name || maxPullSpk.name}` : "click orb to follow";
 
-      const regLbl = String(rObj.regime_label || DYN_SUMMARY.final_regime_label || "Active").toUpperCase();
-      const regCol = rObj.regime_color || DYN_SUMMARY.final_regime_color || "#38bdf8";
-      const projLbl = rObj.projected_turns_label || DYN_SUMMARY.final_projected_label || "Tracking dynamics";
+      const okawaGuard = isOkawaLockInWatch(rIdx, rObj);
+      const regLbl = okawaGuard
+        ? "LOCK-IN WATCH"
+        : String(rObj.regime_label || DYN_SUMMARY.final_regime_label || "Active").toUpperCase();
+      const regCol = okawaGuard
+        ? "#FBBF24"
+        : rObj.regime_color || DYN_SUMMARY.final_regime_color || "#38bdf8";
+      const projLbl = okawaGuard
+        ? "Low K*/N or saturated novelty (Okawa 2608.02827)"
+        : rObj.projected_turns_label || DYN_SUMMARY.final_projected_label || "Tracking dynamics";
       const tCk = DYN_SUMMARY.final_t_cert_conformal;
-      const tCkStr = typeof tCk === "number" && Number.isFinite(tCk) && tCk < 999 ? `T_CK=${Math.round(tCk)}r` : "";
+      const tCkStr =
+        WARMUP_PHASE_INDEX <= 2
+          ? `Phase ${WARMUP_PHASE_INDEX === 1 ? "I" : "II"}`
+          : typeof tCk === "number" && Number.isFinite(tCk) && tCk < 999
+            ? `T_CK=${Math.round(tCk)}r`
+            : "";
       const basinLbl = rObj.nearest_basin_label || "";
+      const warmupBadge =
+        WARMUP_PHASE_INDEX <= 2
+          ? `<span class="warmup-pill" title="Short trace (${T} rounds): higher Koopman &amp; belief operators unlock at Phase III (T≥5)">Calibrating (Phase ${WARMUP_PHASE_INDEX === 1 ? "I" : "II"})</span>`
+          : "";
 
       return `
         <div class="dyn-stack">
           <section class="dyn-card">
             <div class="dyn-card-hdr">
               <span class="dyn-card-title">LIVE DELIBERATION STATE</span>
-              ${basinLbl ? `<span class="dyn-card-meta">${escapeHtml(basinLbl)}</span>` : ""}
+              ${warmupBadge || (basinLbl ? `<span class="dyn-card-meta">${escapeHtml(basinLbl)}</span>` : "")}
             </div>
             <div class="dyn-kpis">
               <div class="dyn-kpi">
@@ -683,7 +844,7 @@
                 <span class="dyn-kpi-sub">${escapeHtml(maxPullStr)}</span>
               </div>
             </div>
-            <div class="dyn-verdict" style="border-color:${escapeHtml(regCol)}66;color:${escapeHtml(regCol)};background:${escapeHtml(regCol)}18">
+            <div class="dyn-verdict" style="border-color:${escapeHtml(regCol)}66;color:${escapeHtml(regCol)};background:${escapeHtml(regCol)}18"${okawaGuard ? ' title="Okawa 2D Convergence Guard (arXiv:2608.02827): Fast convergence with collapsed channel diversity K*/N or saturated evidence novelty"' : ""}>
               <span class="dyn-verdict-txt">${escapeHtml(regLbl)}: ${escapeHtml(projLbl)}</span>
               ${tCkStr ? `<span class="dyn-verdict-tck">${escapeHtml(tCkStr)}</span>` : ""}
             </div>
@@ -700,7 +861,7 @@
           <section class="dyn-card">
             <div class="dyn-card-hdr">
               <span class="dyn-card-title">SPREAD D(T) &amp; KOOPMAN FUNNEL</span>
-              <span class="dyn-card-meta">90% Conformal Band</span>
+              ${WARMUP_PHASE_INDEX <= 2 ? warmupBadge : '<span class="dyn-card-meta">90% Conformal Band</span>'}
             </div>
             ${buildSpreadFunnelSvg(rIdx)}
           </section>
@@ -792,9 +953,11 @@
         }
 
         const spark = buildSparklineSvg(spk.sparkline_pull, spk.color || "#38bdf8", rIdx, T);
+        const stNow = store.getSpeakerStateAt(rIdx, sid);
+        const spokeNow = isSpoken(stNow);
+        const glyphSvg = buildInlineVoiceGlyphSvg(sid, spokeNow, 19);
         let quoteSnippet = "";
         if (isL0Overview && rowIndex < 3) {
-          const stNow = ((ROUNDS[rIdx] && ROUNDS[rIdx].speaker_states) || []).find((x) => x.speaker_id === sid);
           const pullStr = stNow && typeof stNow.pull === "number" ? `pull ${stNow.pull.toFixed(2)}` : "";
           const blk = normalizedBlocks.find((b) => b.round_index === rIdx && b.speaker_id === sid && b.text);
           if (blk) {
@@ -805,7 +968,7 @@
         return `
           <button type="button" class="roster-row${isFoc ? " is-focused" : ""}${isHov ? " is-hovered" : ""}${quoteSnippet ? " has-quote" : ""}" data-speaker-id="${escapeHtml(sid)}">
             <span class="rr-top">
-              <span class="rr-dot" style="background:${escapeHtml(spk.color || "#38bdf8")}"></span>
+              ${glyphSvg}
               <span class="rr-name">${escapeHtml(spk.short_name || spk.name)}</span>
               ${relLabel ? `<span class="rr-rel tone-${relTone}">${escapeHtml(relLabel)}</span>` : ""}
               ${spark}
@@ -844,7 +1007,7 @@
       const lines = Math.max(1, Math.ceil(shownLen / 38));
       const warnExtra = blk.attribution && blk.attribution.confidence < 0.75 ? 18 : 0;
       const moreExtra = blk.text.length > 260 ? 18 : 0;
-      return Math.min(340, 38 + lines * 16 + warnExtra + moreExtra);
+      return Math.min(360, 42 + lines * 18 + warnExtra + moreExtra);
     }
 
     function rebuildVirtualItems() {
@@ -853,14 +1016,22 @@
       const tNow = st.time.now;
       const focusSet = new Set(st.focus);
 
+      const spoilerFree = Boolean(st.spoilerFree);
       const scoped = [];
+      let veiledFutureCount = 0;
       for (let i = 0; i < normalizedBlocks.length; i++) {
         const b = normalizedBlocks[i];
         if (range && (b.round_index < range[0] || b.round_index > range[1])) continue;
+        if (spoilerFree && b.round_index > tNow) {
+          veiledFutureCount++;
+          continue;
+        }
         scoped.push(b);
       }
 
-      ctxCountBadge.textContent = `${scoped.length} block${scoped.length === 1 ? "" : "s"}`;
+      ctxCountBadge.textContent = spoilerFree
+        ? `${scoped.length}${veiledFutureCount > 0 ? ` · ${veiledFutureCount} veiled` : " shown"}`
+        : `${scoped.length} block${scoped.length === 1 ? "" : "s"}`;
 
       const items = [];
       if (st.contextMode === "full") {
@@ -909,6 +1080,18 @@
           }
         }
         flushPending();
+      }
+
+      if (spoilerFree && veiledFutureCount > 0) {
+        const rNowId =
+          ROUNDS[tNow] && ROUNDS[tNow].round_id != null ? ROUNDS[tNow].round_id : tNow + 1;
+        items.push({
+          type: "curtain",
+          count: veiledFutureCount,
+          roundId: rNowId,
+          round_index: tNow + 1,
+          height: 38,
+        });
       }
 
       virtualItems = items;
@@ -973,6 +1156,14 @@
           `);
           continue;
         }
+        if (item.type === "curtain") {
+          html.push(`
+            <div class="ctx-spoiler-curtain" role="status">
+              Causal Curtain active · ${item.count} future turn${item.count === 1 ? "" : "s"} after R${item.roundId} veiled
+            </div>
+          `);
+          continue;
+        }
         const b = item.block;
         const isCurrent = b.round_index === tNow;
         const isFoc = focusSet.has(b.speaker_id);
@@ -984,6 +1175,10 @@
         const warnTag = lowConf
           ? `<span class="ctx-warn-chip" title="Attribution confidence below 75%">⚠ ${Math.round(b.attribution.confidence * 100)}%</span>`
           : "";
+        const spkGlyph =
+          b.speaker_id !== null && b.speaker_id !== undefined && store.speakerById.has(b.speaker_id)
+            ? buildInlineVoiceGlyphSvg(b.speaker_id, true, 18)
+            : "";
 
         const isLong = b.text.length > 260;
         const isExpanded = expandedBlockIds.has(b.id);
@@ -996,6 +1191,7 @@
           <article class="ctx-block${isCurrent ? " is-current" : ""}${isFoc ? " is-focused" : ""}${dimmed ? " is-dimmed" : ""}" data-round-index="${b.round_index}" style="border-left-color:${escapeHtml(isFoc ? b.speaker_color : isCurrent ? "#38bdf8" : "rgba(148,163,184,0.22)")}">
             <div class="ctx-block-hdr">
               <span class="ctx-round-tag">R${b.round_id}</span>
+              ${spkGlyph}
               <span class="ctx-spk-name" style="color:${escapeHtml(b.speaker_color)}">${escapeHtml(b.speaker_name)}</span>
               ${kindTag}
               ${warnTag}
@@ -1152,7 +1348,8 @@
       if (!contextPane.hidden) {
         rebuildVirtualItems();
         renderVisibleContextSlice();
-        if (meta && (meta.roundChanged || meta.tabChanged || meta.contextModeChanged)) {
+        if (meta && (meta.roundChanged || meta.tabChanged || meta.contextModeChanged || meta.optionChanged === "spoilerFree")) {
+          if (meta.optionChanged === "spoilerFree") lastAutoScrolledRound = -1;
           autoScrollContextToRound(st.time.now);
         }
       }

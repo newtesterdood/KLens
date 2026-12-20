@@ -788,7 +788,8 @@
       "stroke-opacity": 0.35,
     });
     const kicker =
-      (letter ? String(letter) + "  ·  " : "") + String(heading || "").toUpperCase();
+      (letter ? String(letter) + "  ·  " : "") +
+      String(heading || "").replace(/[a-z]/g, (c) => c.toUpperCase());
     el(
       g,
       "text",

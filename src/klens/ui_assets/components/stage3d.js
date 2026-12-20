@@ -98,6 +98,30 @@
         z_pos: "Axis 2 (+)",
       };
     const DSPACE = (bundle && bundle.dspace_summaries) || {};
+    const ECP_ROUND =
+      bundle && bundle.lenses && bundle.lenses.integrity && bundle.lenses.integrity.ecp_round != null
+        ? Number(bundle.lenses.integrity.ecp_round)
+        : null;
+    const LIMIT_CYCLE_DETECTED = Boolean(
+      bundle &&
+        bundle.lenses &&
+        bundle.lenses.geometry &&
+        bundle.lenses.geometry.limit_cycle &&
+        bundle.lenses.geometry.limit_cycle.detected
+    );
+    const SPEAKER_PROFILES =
+      global.KLensGlyphs && typeof global.KLensGlyphs.buildSpeakerProfileMap === "function"
+        ? global.KLensGlyphs.buildSpeakerProfileMap(bundle)
+        : new Map();
+    const speakerIdByName = new Map();
+    for (let i = 0; i < SPEAKERS.length; i++) {
+      const spk = SPEAKERS[i];
+      const sid = getSpeakerId(spk, i);
+      if (spk && spk.name) speakerIdByName.set(String(spk.name), sid);
+      if (spk && spk.short_name && !speakerIdByName.has(String(spk.short_name))) {
+        speakerIdByName.set(String(spk.short_name), sid);
+      }
+    }
     const T = ROUNDS.length;
     const N = SPEAKERS.length;
 
@@ -172,6 +196,7 @@
           hostEl.classList.toggle("is-pip", isPip);
         },
         setOrbitAngles() {},
+        morphForLens() {},
         renderNow() {},
       };
     }
@@ -244,19 +269,155 @@
     const trailsGroup = new THREE.Group();
     const tethersGroup = new THREE.Group();
     const focusGroup = new THREE.Group();
+    const migrationsGroup = new THREE.Group();
     const forecastGroup = new THREE.Group();
     const orbsGroup = new THREE.Group();
-    dynamicGroup.add(ribbonGroup, pivotGroup, trailsGroup, tethersGroup, focusGroup, forecastGroup, orbsGroup);
+    dynamicGroup.add(
+      ribbonGroup,
+      pivotGroup,
+      trailsGroup,
+      tethersGroup,
+      focusGroup,
+      migrationsGroup,
+      forecastGroup,
+      orbsGroup
+    );
 
     const basinRings = [];
+    let terrainMeshRef = null;
+    let terrainWireRef = null;
     const speakerMeshById = new Map();
     const speakerHaloById = new Map();
     const speakerDropById = new Map();
+    const speakerCrownById = new Map();
     const speakerMeshes = [];
 
     const orbGeo = new THREE.SphereGeometry(0.19, 24, 24);
     const haloGeo = new THREE.RingGeometry(0.24, 0.31, 24);
     haloGeo.rotateX(-Math.PI / 2);
+
+    function createStarHaloGroup(rOuter, rInner) {
+      const grp = new THREE.Group();
+      const shape = new THREE.Shape();
+      const loopPts = [];
+      for (let k = 0; k < 8; k++) {
+        const ang = (k * Math.PI) / 4;
+        const rad = k % 2 === 0 ? rOuter : rInner;
+        const px = Math.cos(ang) * rad;
+        const py = Math.sin(ang) * rad;
+        if (k === 0) shape.moveTo(px, py);
+        else shape.lineTo(px, py);
+        loopPts.push(new THREE.Vector3(px, 0.015, -py));
+      }
+      shape.closePath();
+      const fillGeo = new THREE.ShapeGeometry(shape);
+      fillGeo.rotateX(-Math.PI / 2);
+      const fillMat = new THREE.MeshBasicMaterial({
+        color: 0xc084fc,
+        transparent: true,
+        opacity: 0.28,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const fillMesh = new THREE.Mesh(fillGeo, fillMat);
+      fillMesh.position.y = 0.01;
+      grp.add(fillMesh);
+
+      const lineGeo = new THREE.BufferGeometry().setFromPoints(loopPts);
+      const lineMat = new THREE.LineBasicMaterial({
+        color: 0xd8b4fe,
+        transparent: true,
+        opacity: 0.9,
+      });
+      grp.add(new THREE.LineLoop(lineGeo, lineMat));
+      return {
+        group: grp,
+        parts: [
+          { mat: fillMat, baseOpacity: 0.28 },
+          { mat: lineMat, baseOpacity: 0.9 },
+        ],
+      };
+    }
+
+    function buildRoleCrown(profile) {
+      if (!profile) return null;
+      const roleLow = String(profile.role || "").toLowerCase();
+      const triadLow = String(profile.triadRole || "").toLowerCase();
+      const isProc = Boolean(profile.isProcedural);
+      const isContra = !isProc && (roleLow.includes("contra") || triadLow.includes("contra"));
+      const isOrtho = !isProc && Boolean(profile.isOrthogonal);
+      if (!isProc && !isContra && !isOrtho) return null;
+
+      const crown = new THREE.Group();
+      const parts = [];
+
+      if (isProc) {
+        const ringGeo = new THREE.TorusGeometry(0.285, 0.017, 8, 28);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: 0x94a3b8,
+          transparent: true,
+          opacity: 0.84,
+        });
+        const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+        ringMesh.rotation.x = Math.PI / 2;
+        crown.add(ringMesh);
+        parts.push({ mat: ringMat, baseOpacity: 0.84 });
+
+        const tickPts = [
+          new THREE.Vector3(-0.36, 0, 0),
+          new THREE.Vector3(-0.24, 0, 0),
+          new THREE.Vector3(0.24, 0, 0),
+          new THREE.Vector3(0.36, 0, 0),
+          new THREE.Vector3(0, 0, -0.36),
+          new THREE.Vector3(0, 0, -0.24),
+          new THREE.Vector3(0, 0, 0.24),
+          new THREE.Vector3(0, 0, 0.36),
+        ];
+        const tickMat = new THREE.LineBasicMaterial({
+          color: 0xcbd5e1,
+          transparent: true,
+          opacity: 0.78,
+        });
+        crown.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(tickPts), tickMat));
+        parts.push({ mat: tickMat, baseOpacity: 0.78 });
+      }
+
+      if (isOrtho) {
+        const star = createStarHaloGroup(0.43, 0.17);
+        crown.add(star.group);
+        for (let k = 0; k < star.parts.length; k++) parts.push(star.parts[k]);
+      }
+
+      if (isContra) {
+        const triGeo = new THREE.ConeGeometry(0.115, 0.17, 3);
+        const triMat = new THREE.MeshStandardMaterial({
+          color: 0xf87171,
+          emissive: 0xef4444,
+          emissiveIntensity: 0.72,
+          roughness: 0.25,
+          transparent: true,
+          opacity: 0.94,
+        });
+        const triMesh = new THREE.Mesh(triGeo, triMat);
+        triMesh.position.y = 0.33;
+        crown.add(triMesh);
+        parts.push({ mat: triMat, baseOpacity: 0.94 });
+
+        const cRingGeo = new THREE.TorusGeometry(0.255, 0.018, 8, 24);
+        const cRingMat = new THREE.MeshBasicMaterial({
+          color: 0xf87171,
+          transparent: true,
+          opacity: 0.86,
+        });
+        const cRing = new THREE.Mesh(cRingGeo, cRingMat);
+        cRing.rotation.x = Math.PI / 2;
+        crown.add(cRing);
+        parts.push({ mat: cRingMat, baseOpacity: 0.86 });
+      }
+
+      crown.userData = { parts };
+      return crown;
+    }
 
     for (let i = 0; i < N; i++) {
       const spk = SPEAKERS[i];
@@ -276,6 +437,12 @@
       orbsGroup.add(mesh);
       speakerMeshById.set(sid, mesh);
       speakerMeshes.push(mesh);
+
+      const crown = buildRoleCrown(SPEAKER_PROFILES.get(sid));
+      if (crown) {
+        orbsGroup.add(crown);
+        speakerCrownById.set(sid, crown);
+      }
 
       const hMat = new THREE.MeshBasicMaterial({
         color: col,
@@ -408,6 +575,7 @@
       const terrainMesh = new THREE.Mesh(geo, mat);
       terrainMesh.renderOrder = 1;
       terrainGroup.add(terrainMesh);
+      terrainMeshRef = terrainMesh;
 
       const wireMat = new THREE.MeshBasicMaterial({
         color: 0x38bdf8,
@@ -420,6 +588,7 @@
       wireMesh.position.y = 0.008;
       wireMesh.renderOrder = 2;
       terrainGroup.add(wireMesh);
+      terrainWireRef = wireMesh;
 
       (TERRAIN.contours || []).forEach((cObj, cIdx) => {
         if (!cObj.segments || cObj.segments.length === 0) return;
@@ -444,15 +613,20 @@
         const rad = Number(b.radius || 0.85);
         const ringGeo = new THREE.RingGeometry(Math.max(0.28, rad * 0.44), Math.max(0.35, rad * 0.52), 40);
         ringGeo.rotateX(-Math.PI / 2);
+        const ringBaseCol = new THREE.Color(b.color || "#38bdf8");
         const ringMat = new THREE.MeshBasicMaterial({
-          color: new THREE.Color(b.color || "#38bdf8"),
+          color: ringBaseCol.clone(),
           transparent: true,
           opacity: isWells ? 0.68 : 0.55,
           side: THREE.DoubleSide,
         });
         const ring = new THREE.Mesh(ringGeo, ringMat);
         ring.position.set(bc.x, surfaceYFromDensity(bc.surfaceY) + 0.035, bc.z);
-        ring.userData = { basinId: b.id !== undefined ? b.id : bIdx, baseOpacity: isWells ? 0.68 : 0.55 };
+        ring.userData = {
+          basinId: b.id !== undefined ? b.id : bIdx,
+          baseOpacity: isWells ? 0.68 : 0.55,
+          baseColor: ringBaseCol,
+        };
         terrainGroup.add(ring);
         basinRings.push(ring);
       });
@@ -647,6 +821,7 @@
       clearGroup(trailsGroup);
       clearGroup(tethersGroup);
       clearGroup(focusGroup);
+      clearGroup(migrationsGroup);
       clearGroup(forecastGroup);
       activeArcBadge = null;
 
@@ -758,12 +933,14 @@
         const mesh = speakerMeshById.get(sid);
         const halo = speakerHaloById.get(sid);
         const dLine = speakerDropById.get(sid);
+        const crown = speakerCrownById.get(sid);
         if (!mesh || !halo || !dLine) continue;
 
         const visible = isPresent(s0) || (frac > 0.1 && isPresent(s1));
         const activeNow = frac < 0.5 ? isSpoken(s0) : isSpoken(s1);
         mesh.visible = visible;
         dLine.visible = visible;
+        if (crown) crown.visible = visible;
         if (!visible) {
           halo.visible = false;
           continue;
@@ -849,6 +1026,15 @@
         mesh.material.emissiveIntensity = emissive;
         halo.visible = showHalo;
         halo.material.opacity = isFocused ? 0.82 : 0.45;
+        if (crown) {
+          crown.position.copy(pNow);
+          crown.scale.setScalar(scale);
+          const crownFactor = isFocused ? 1.0 : hasSpeakerFocus ? 0.24 : activeNow ? 0.94 : 0.36;
+          const parts = crown.userData && crown.userData.parts ? crown.userData.parts : [];
+          for (let p = 0; p < parts.length; p++) {
+            parts[p].mat.opacity = Math.min(1, parts[p].baseOpacity * crownFactor);
+          }
+        }
 
         const posAttr = dLine.geometry.attributes.position;
         posAttr.setXYZ(0, pNow.x, syNow + 0.02, pNow.z);
@@ -888,20 +1074,139 @@
         }
       }
 
+      const rCurrId = rCurr.round_id !== undefined ? rCurr.round_id : rCurrIdx + 1;
+      const ecpActive = ECP_ROUND !== null && Number(rCurrId) >= ECP_ROUND;
+      const stoneTint = new THREE.Color(0x9e978b);
+      if (terrainMeshRef && terrainMeshRef.material) {
+        terrainMeshRef.material.color.setHex(ecpActive ? 0xc4beb4 : 0xffffff);
+      }
+      if (terrainWireRef && terrainWireRef.material) {
+        terrainWireRef.material.color.setHex(ecpActive ? 0x9e978b : 0x38bdf8);
+      }
+
       basinRings.forEach((ring) => {
         const bid = ring.userData.basinId;
+        const baseCol = ring.userData.baseColor || new THREE.Color(0x38bdf8);
+        if (ecpActive) {
+          ring.material.color.copy(baseCol).lerp(stoneTint, 0.62);
+        } else {
+          ring.material.color.copy(baseCol);
+        }
+        const ecpOpMul = ecpActive ? 0.72 : 1.0;
         if (basinFocus !== null) {
-          ring.material.opacity = bid === basinFocus ? 0.96 : 0.16;
+          ring.material.opacity = (bid === basinFocus ? 0.96 : 0.16) * ecpOpMul;
           ring.scale.setScalar(bid === basinFocus ? 1.14 : 0.96);
         } else if (isDualFocus && occupiedDualBasins.size > 0) {
           const hit = occupiedDualBasins.has(bid);
-          ring.material.opacity = hit ? 0.9 : 0.18;
+          ring.material.opacity = (hit ? 0.9 : 0.18) * ecpOpMul;
           ring.scale.setScalar(hit ? 1.08 : 0.98);
         } else {
-          ring.material.opacity = ring.userData.baseOpacity;
+          ring.material.opacity = ring.userData.baseOpacity * ecpOpMul;
           ring.scale.setScalar(1.0);
         }
       });
+
+      if (rCurrIdx >= 1) {
+        const migIds = new Set();
+        const rawMigs = Array.isArray(rCurr.agent_migrations) ? rCurr.agent_migrations : [];
+        for (let m = 0; m < rawMigs.length; m++) {
+          const entry = rawMigs[m];
+          if (typeof entry === "string") {
+            const rMatch = entry.match(/at Round (\d+)\)\s*$/i);
+            if (rMatch && Number(rMatch[1]) !== Number(rCurrId)) continue;
+            const spkName = entry.split(" (")[0].trim();
+            if (speakerIdByName.has(spkName)) migIds.add(speakerIdByName.get(spkName));
+          } else if (entry && typeof entry === "object") {
+            if (entry.round_id != null && Number(entry.round_id) !== Number(rCurrId)) continue;
+            if (entry.speaker_id != null) migIds.add(entry.speaker_id);
+            else if (entry.speaker && speakerIdByName.has(String(entry.speaker))) {
+              migIds.add(speakerIdByName.get(String(entry.speaker)));
+            }
+          }
+        }
+        if (migIds.size === 0) {
+          for (let i = 0; i < N; i++) {
+            const sid = getSpeakerId(SPEAKERS[i], i);
+            const prevSt = store.getSpeakerStateAt(rCurrIdx - 1, sid);
+            const curSt = store.getSpeakerStateAt(rCurrIdx, sid);
+            if (!isPresent(prevSt) || !isPresent(curSt)) continue;
+            const bPrev = dominantBasinIndex(prevSt);
+            const bCur = dominantBasinIndex(curSt);
+            if (bPrev >= 0 && bCur >= 0 && bPrev !== bCur) migIds.add(sid);
+          }
+        }
+
+        const migArcs = [];
+        migIds.forEach((sid) => {
+          const prevSt = store.getSpeakerStateAt(rCurrIdx - 1, sid);
+          const pCurr = speakerPosNow.get(sid);
+          if (!isPresent(prevSt) || !pCurr) return;
+          const pPrevL = liftPoint(getPos(prevSt), prevSt.surface_y);
+          const pPrev = new THREE.Vector3(pPrevL[0], pPrevL[1], pPrevL[2]);
+          const dist = pPrev.distanceTo(pCurr);
+          if (dist < 0.15) return;
+          migArcs.push({ sid, pPrev, pCurr, dist, focused: focus.indexOf(sid) !== -1 });
+        });
+        migArcs.sort((a, b) => (b.focused ? 100 : 0) + b.dist - ((a.focused ? 100 : 0) + a.dist));
+        const shownArcs = migArcs.slice(0, 8);
+        for (let k = 0; k < shownArcs.length; k++) {
+          const item = shownArcs[k];
+          const dimmed = hasSpeakerFocus && !item.focused;
+          const mid = new THREE.Vector3().lerpVectors(item.pPrev, item.pCurr, 0.5);
+          mid.y = Math.max(item.pPrev.y, item.pCurr.y) + Math.max(0.68, Math.min(2.05, item.dist * 0.36));
+          const curve = new THREE.QuadraticBezierCurve3(item.pPrev, mid, item.pCurr);
+          const arcPts = curve.getPoints(28);
+
+          const dashGeo = new THREE.BufferGeometry().setFromPoints(arcPts);
+          const dashMat = new THREE.LineDashedMaterial({
+            color: 0xfbbf24,
+            dashSize: 0.22,
+            gapSize: 0.12,
+            transparent: true,
+            opacity: dimmed ? 0.2 : 0.92,
+          });
+          const dashLine = new THREE.Line(dashGeo, dashMat);
+          dashLine.computeLineDistances();
+          migrationsGroup.add(dashLine);
+
+          const glowPts = arcPts.map((pt) => new THREE.Vector3(pt.x, pt.y - 0.035, pt.z));
+          const glowGeo = new THREE.BufferGeometry().setFromPoints(glowPts);
+          const glowMat = new THREE.LineBasicMaterial({
+            color: 0x60a5fa,
+            transparent: true,
+            opacity: dimmed ? 0.08 : 0.36,
+          });
+          migrationsGroup.add(new THREE.Line(glowGeo, glowMat));
+
+          const tipPos = curve.getPoint(0.72);
+          const tipTan = curve.getTangent(0.72).normalize();
+          const chev = new THREE.Mesh(
+            new THREE.ConeGeometry(0.078, 0.19, 8),
+            new THREE.MeshStandardMaterial({
+              color: 0xfbbf24,
+              emissive: 0xd97706,
+              emissiveIntensity: 0.85,
+              transparent: true,
+              opacity: dimmed ? 0.22 : 0.94,
+            })
+          );
+          chev.position.copy(tipPos);
+          chev.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tipTan);
+          migrationsGroup.add(chev);
+
+          const srcRing = new THREE.Mesh(
+            new THREE.TorusGeometry(0.135, 0.017, 8, 20),
+            new THREE.MeshBasicMaterial({
+              color: 0x60a5fa,
+              transparent: true,
+              opacity: dimmed ? 0.14 : 0.62,
+            })
+          );
+          srcRing.rotation.x = Math.PI / 2;
+          srcRing.position.copy(item.pPrev);
+          migrationsGroup.add(srcRing);
+        }
+      }
 
       if (focus.length === 1) {
         const fid = focus[0];
@@ -952,6 +1257,7 @@
       const fcRadii = fcObj ? fcObj.radii || fcObj.forecast_radius_3d : null;
 
       if (st.showForecast && Array.isArray(fcPath) && fcPath.length >= 2) {
+        const coneColor = LIMIT_CYCLE_DETECTED ? new THREE.Color(0xfbbf24) : regColor;
         const fPts = [cPos.clone()];
         fcPath.forEach((p, fIdx) => {
           const fh = Array.isArray(fcSurf) && fcSurf[fIdx] !== undefined ? fcSurf[fIdx] : 0;
@@ -961,7 +1267,7 @@
 
         const spineGeo = new THREE.BufferGeometry().setFromPoints(fPts);
         const spineMat = new THREE.LineDashedMaterial({
-          color: regColor,
+          color: coneColor,
           dashSize: 0.24,
           gapSize: 0.14,
           transparent: true,
@@ -990,9 +1296,9 @@
 
           const cylGeo = new THREE.CylinderGeometry(radB * 0.55, radA * 0.55, segLen, 18, 1, true);
           const cylMat = new THREE.MeshStandardMaterial({
-            color: regColor,
-            emissive: regColor,
-            emissiveIntensity: 0.35,
+            color: coneColor,
+            emissive: coneColor,
+            emissiveIntensity: LIMIT_CYCLE_DETECTED ? 0.5 : 0.35,
             transparent: true,
             opacity: (hasSpeakerFocus ? 0.35 : 1.0) * Math.max(0.1, 0.26 - k * 0.03),
             side: THREE.DoubleSide,
@@ -1005,7 +1311,7 @@
 
           const outerGeo = new THREE.CylinderGeometry(radB * 0.78, radA * 0.78, segLen, 14, 1, true);
           const outerMat = new THREE.MeshBasicMaterial({
-            color: regColor,
+            color: coneColor,
             wireframe: true,
             transparent: true,
             opacity: (hasSpeakerFocus ? 0.25 : 1.0) * Math.max(0.05, 0.15 - k * 0.015),
@@ -1015,6 +1321,21 @@
           outerCyl.position.copy(cyl.position);
           outerCyl.quaternion.copy(cyl.quaternion);
           forecastGroup.add(outerCyl);
+
+          if (LIMIT_CYCLE_DETECTED) {
+            const lcRing = new THREE.Mesh(
+              new THREE.TorusGeometry(Math.max(0.18, ((radA + radB) * 0.5) * 0.62), 0.02, 8, 24),
+              new THREE.MeshBasicMaterial({
+                color: 0xf59e0b,
+                transparent: true,
+                opacity: (hasSpeakerFocus ? 0.2 : 0.72) * Math.max(0.35, 1 - k * 0.16),
+              })
+            );
+            lcRing.position.copy(cyl.position);
+            lcRing.quaternion.copy(cyl.quaternion);
+            lcRing.rotateX(Math.PI / 2);
+            forecastGroup.add(lcRing);
+          }
         }
 
         const endRad =
@@ -1022,7 +1343,7 @@
         const targetMarker = new THREE.Mesh(
           new THREE.TorusGeometry(Math.max(0.2, endRad * 0.55), 0.028, 10, 26),
           new THREE.MeshBasicMaterial({
-            color: regColor,
+            color: coneColor,
             transparent: true,
             opacity: hasSpeakerFocus ? 0.3 : 0.85,
           })
@@ -1292,24 +1613,96 @@
       });
     }
 
+    let camMorph = null;
+
+    function prefersReducedMotion() {
+      return Boolean(
+        global.matchMedia && global.matchMedia("(prefers-reduced-motion: reduce)").matches
+      );
+    }
+
+    function shortestAngleDelta(fromRad, toRad) {
+      let diff = (toRad - fromRad) % (Math.PI * 2);
+      if (diff > Math.PI) diff -= Math.PI * 2;
+      if (diff < -Math.PI) diff += Math.PI * 2;
+      return diff;
+    }
+
+    function startCameraMorph(dest, durationMs) {
+      const dur = prefersReducedMotion() ? 0 : Math.max(0, Number(durationMs || 320));
+      const toTarget = dest.target
+        ? dest.target.clone()
+        : new THREE.Vector3(0, store.getState().terrainMode === "wells" ? 1.0 : 0.85, 0);
+      if (dur <= 0) {
+        camMorph = null;
+        orbit.azimuth = dest.azimuth;
+        orbit.polar = dest.polar;
+        orbit.distance = dest.distance;
+        orbit.target.copy(toTarget);
+        syncCameraFromOrbit();
+        markDirty(false);
+        return;
+      }
+      camMorph = {
+        startTs: performance.now(),
+        duration: dur,
+        fromAz: orbit.azimuth,
+        deltaAz: shortestAngleDelta(orbit.azimuth, dest.azimuth),
+        fromPol: orbit.polar,
+        toPol: dest.polar,
+        fromDist: orbit.distance,
+        toDist: dest.distance,
+        fromTarget: orbit.target.clone(),
+        toTarget,
+      };
+      markDirty(false);
+    }
+
+    function morphForLens(lensKey) {
+      const key = String(lensKey || "dynamics").toLowerCase();
+      const isWells = store.getState().terrainMode === "wells";
+      const baseY = isWells ? 1.0 : 0.85;
+      const roomCenter = new THREE.Vector3(0, baseY, 0);
+      const centroidTarget = centroidOrb ? centroidOrb.position.clone() : roomCenter;
+
+      if (key === "paths") {
+        startCameraMorph(
+          { azimuth: Math.PI * 0.5, polar: 0.07, distance: 14.8, target: roomCenter },
+          320
+        );
+      } else if (key === "triad" || key === "footprints") {
+        startCameraMorph(
+          { azimuth: 0.58, polar: 0.58, distance: 11.8, target: centroidTarget },
+          320
+        );
+      } else if (key === "flow") {
+        startCameraMorph(
+          { azimuth: 0.14, polar: 1.24, distance: 13.6, target: roomCenter },
+          320
+        );
+      } else if (key === "dynamics") {
+        startCameraMorph(
+          { azimuth: 0.82, polar: isWells ? 0.8 : 0.92, distance: 13.8, target: roomCenter },
+          320
+        );
+      } else {
+        startCameraMorph(
+          { azimuth: 1.02, polar: 0.76, distance: 13.4, target: centroidTarget },
+          320
+        );
+      }
+    }
+
     function applyCameraPreset(preset) {
       const isWells = store.getState().terrainMode === "wells";
-      orbit.target.set(0, isWells ? 1.0 : 0.85, 0);
+      const target = new THREE.Vector3(0, isWells ? 1.0 : 0.85, 0);
       if (preset === "top") {
-        orbit.azimuth = Math.PI * 0.5;
-        orbit.polar = 0.07;
-        orbit.distance = 14.8;
+        startCameraMorph({ azimuth: Math.PI * 0.5, polar: 0.07, distance: 14.8, target }, 320);
       } else if (preset === "side") {
-        orbit.azimuth = 0.22;
-        orbit.polar = 1.24;
-        orbit.distance = 13.4;
+        startCameraMorph({ azimuth: 0.22, polar: 1.24, distance: 13.4, target }, 320);
       } else {
-        orbit.azimuth = 0.82;
-        orbit.polar = isWells ? 0.8 : 0.92;
-        orbit.distance = 13.8;
+        startCameraMorph({ azimuth: 0.82, polar: isWells ? 0.8 : 0.92, distance: 13.8, target }, 320);
       }
-      syncCameraFromOrbit();
-      markDirty(false);
     }
 
     const activePointers = new Map();
@@ -1329,6 +1722,7 @@
     }
 
     canvas.addEventListener("pointerdown", (e) => {
+      camMorph = null;
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       orbit.dragging = true;
       orbit.panning = e.button === 2 || e.shiftKey;
@@ -1450,6 +1844,7 @@
       "wheel",
       (e) => {
         e.preventDefault();
+        camMorph = null;
         orbit.distance *= Math.exp(e.deltaY * 0.001);
         syncCameraFromOrbit();
         markDirty(false);
@@ -1532,20 +1927,33 @@
         }
       }
 
-      if (st.autoSpin && !orbit.dragging) {
+      if (camMorph) {
+        const elapsed = now - camMorph.startTs;
+        const u = camMorph.duration > 0 ? Math.min(1, Math.max(0, elapsed / camMorph.duration)) : 1;
+        const ease = 1 - Math.pow(1 - u, 3);
+        orbit.azimuth = camMorph.fromAz + camMorph.deltaAz * ease;
+        orbit.polar = camMorph.fromPol + (camMorph.toPol - camMorph.fromPol) * ease;
+        orbit.distance = camMorph.fromDist + (camMorph.toDist - camMorph.fromDist) * ease;
+        orbit.target.lerpVectors(camMorph.fromTarget, camMorph.toTarget, ease);
+        syncCameraFromOrbit();
+        needsRender = true;
+        if (u >= 1) camMorph = null;
+      }
+
+      if (st.autoSpin && !orbit.dragging && !camMorph) {
         orbit.azimuth += dt * 0.35;
         syncCameraFromOrbit();
         needsRender = true;
       }
 
-      if (st.cameraMode === "track" && st.focus.length >= 1 && !orbit.dragging) {
+      if (st.cameraMode === "track" && st.focus.length >= 1 && !orbit.dragging && !camMorph) {
         const mesh = speakerMeshById.get(st.focus[0]);
         if (mesh && mesh.visible && orbit.target.distanceTo(mesh.position) > 0.015) {
           orbit.target.lerp(mesh.position, 0.09);
           syncCameraFromOrbit();
           needsRender = true;
         }
-      } else if (st.cameraMode === "room" && !orbit.dragging && !orbit.panning) {
+      } else if (st.cameraMode === "room" && !orbit.dragging && !orbit.panning && !camMorph) {
         const defaultTarget = new THREE.Vector3(0, st.terrainMode === "wells" ? 1.0 : 0.85, 0);
         if (st.focus.length === 0 && orbit.target.distanceTo(defaultTarget) > 0.015 && orbit.movedDist === 0) {
           orbit.target.lerp(defaultTarget, 0.08);
@@ -1588,6 +1996,7 @@
         global.requestAnimationFrame(resize);
       },
       setOrbitAngles(azimuthRad, polarRad, distance) {
+        camMorph = null;
         orbit.target.set(0, store.getState().terrainMode === "wells" ? 1.0 : 0.85, 0);
         orbit.azimuth = Number(azimuthRad);
         orbit.polar = Math.max(0.06, Math.min(Math.PI * 0.47, Number(polarRad)));
@@ -1596,6 +2005,7 @@
         markDirty(false);
         renderFrame();
       },
+      morphForLens,
       renderNow() {
         markDirty(true);
         renderFrame();

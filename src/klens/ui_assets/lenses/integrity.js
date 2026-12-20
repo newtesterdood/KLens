@@ -6,24 +6,15 @@
 })(typeof globalThis !== "undefined" ? globalThis : window, function (root) {
   const Svg =
     root.KLensSvg || (typeof require === "function" ? require("../core/svg_dom.js") : null);
+  const Glyphs =
+    root.KLensGlyphs || (typeof require === "function" ? require("../core/glyphs.js") : null);
+  const PanelEngine =
+    root.KLensPanelEngine ||
+    (typeof require === "function" ? require("../core/panel_engine.js") : null);
+  const Panels = root.KLensPanels || (PanelEngine ? PanelEngine.Panels : null);
   const T = Svg.THEME;
   const U = Svg.util;
-
-  function verdictColor(verdict, fcRisk) {
-    const v = String(verdict || "").toLowerCase();
-    if (v.includes("false") || v.includes("echo") || v.includes("compromis") || v.includes("high")) {
-      return T.rose;
-    }
-    if (v.includes("caution") || v.includes("mixed") || v.includes("warn") || v.includes("moderate")) {
-      return T.amber;
-    }
-    if (v.includes("genuine") || v.includes("healthy") || v.includes("evidence") || v.includes("high_integrity")) {
-      return T.emerald;
-    }
-    if (U.safeNum(fcRisk, 0) >= 0.65) return T.rose;
-    if (U.safeNum(fcRisk, 0) >= 0.4) return T.amber;
-    return T.emerald;
-  }
+  const el = Svg.el;
 
   function resolveEcpIdx(ecpRound, roundsArr) {
     if (ecpRound == null) return -1;
@@ -45,12 +36,6 @@
     return -1;
   }
 
-  function speakerColorForTheme(rawColor, idx) {
-    const palCol = T.palette[Math.abs(idx || 0) % T.palette.length];
-    if (T.name === "paper") return palCol;
-    return rawColor || palCol;
-  }
-
   function formatRoundTag(rawVal, fallbackIdx) {
     if (rawVal == null) return "R" + (fallbackIdx + 1);
     const s = String(rawVal).trim();
@@ -61,26 +46,6 @@
   function signedFmt(v, digits) {
     const n = U.safeNum(v, 0);
     return (n >= 0 ? "+" : "−") + U.fmt(Math.abs(n), digits);
-  }
-
-  function diamondPoints(cx, cy, r) {
-    return (
-      U.r2(cx) +
-      "," +
-      U.r2(cy - r) +
-      " " +
-      U.r2(cx + r) +
-      "," +
-      U.r2(cy) +
-      " " +
-      U.r2(cx) +
-      "," +
-      U.r2(cy + r) +
-      " " +
-      U.r2(cx - r) +
-      "," +
-      U.r2(cy)
-    );
   }
 
   function trianglePoints(cx, cy, r) {
@@ -112,789 +77,691 @@
   }
 
   function archetypeColor(arch) {
-    if (arch === "Anchored Holdout") return T.violet;
-    if (arch === "High-Uptake Conceder") return T.emerald;
-    if (arch === "Balanced Deliberator") return T.palette[0];
-    if (arch === "Unexplained Drifter") return T.rose;
-    return T.name === "paper" ? T.inkDim : T.inkMuted;
+    const a = String(arch || "");
+    if (a.includes("Holdout")) return T.aubergine;
+    if (a.includes("Conceder")) return T.viridian;
+    if (a.includes("Balanced")) return T.indigo;
+    if (a.includes("Drifter")) return T.terracotta;
+    return T.stone;
   }
 
-  function boxesOverlap(a, b, pad) {
-    const p = pad || 0;
-    return !(
-      a.x + a.w + p <= b.x ||
-      b.x + b.w + p <= a.x ||
-      a.y + a.h + p <= b.y ||
-      b.y + b.h + p <= a.y
-    );
-  }
+  function resolveStanceProvenance(bundle, iData) {
+    const prov = (bundle && bundle.provenance) || {};
+    const tel = prov.hybrid_nli_telemetry || {};
+    const provSrc = String(tel.stance_source || "").toLowerCase();
+    const dataSrc = String((iData && iData.stance_source) || "").toLowerCase();
+    const hasProp = Boolean(tel.proposition && String(tel.proposition).trim());
 
-  function segmentsIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
-    const ccw = (p1x, p1y, p2x, p2y, p3x, p3y) =>
-      (p3y - p1y) * (p2x - p1x) > (p2y - p1y) * (p3x - p1x);
-    return (
-      ccw(ax, ay, cx, cy, dx, dy) !== ccw(bx, by, cx, cy, dx, dy) &&
-      ccw(ax, ay, bx, by, cx, cy) !== ccw(ax, ay, bx, by, dx, dy)
-    );
-  }
-
-  function segmentHitsBox(x1, y1, x2, y2, box) {
-    const rx1 = box.x;
-    const ry1 = box.y;
-    const rx2 = box.x + box.w;
-    const ry2 = box.y + box.h;
     if (
-      (x1 >= rx1 && x1 <= rx2 && y1 >= ry1 && y1 <= ry2) ||
-      (x2 >= rx1 && x2 <= rx2 && y2 >= ry1 && y2 <= ry2)
+      provSrc === "nli_explicit" ||
+      dataSrc === "nli_explicit" ||
+      (dataSrc === "nli_polarity" && hasProp)
     ) {
-      return true;
+      return {
+        key: "nli_explicit",
+        label: "NLI Explicit",
+        shortLabel: "NLI Explicit",
+        color: T.viridian,
+        soft: T.viridianSoft,
+        caution: false,
+      };
     }
-    return (
-      segmentsIntersect(x1, y1, x2, y2, rx1, ry1, rx2, ry1) ||
-      segmentsIntersect(x1, y1, x2, y2, rx2, ry1, rx2, ry2) ||
-      segmentsIntersect(x1, y1, x2, y2, rx2, ry2, rx1, ry2) ||
-      segmentsIntersect(x1, y1, x2, y2, rx1, ry2, rx1, ry1)
-    );
+    if (
+      provSrc === "nli_auto_anchors" ||
+      dataSrc === "nli_auto_anchors" ||
+      dataSrc === "nli_polarity" ||
+      tel.enabled === true
+    ) {
+      return {
+        key: "nli_auto_anchors",
+        label: "NLI Auto R1 Anchors",
+        shortLabel: "NLI Auto R1",
+        color: T.ochre,
+        soft: T.ochreSoft,
+        caution: false,
+      };
+    }
+    return {
+      key: "svd_fallback",
+      label: "SVD Fallback · Negation-Blind",
+      shortLabel: "SVD · Negation-Blind",
+      color: T.stone,
+      soft: T.stoneSoft,
+      caution: true,
+    };
   }
 
-  function solveScatterLabels(items, bounds, obstacles, threshX, threshY) {
-    const minX = bounds.x;
-    const minY = bounds.y;
-    const maxX = bounds.x + bounds.w;
-    const maxY = bounds.y + bounds.h;
-    const pad = 3.5;
-
-    const prepared = items.map((it, idx) => {
-      const fs = it.fontSize || 8.8;
-      const w = Math.ceil(U.approxTextWidth(it.text, fs, false) + (it.padX || 6) * 2);
-      const h = Math.ceil(fs + (it.padY || 4) * 2);
-      return Object.assign({}, it, { idx, fs, w, h });
-    });
-
-    const neighborCount = prepared.map((a) => {
-      let cnt = 0;
-      for (let j = 0; j < prepared.length; j++) {
-        if (Math.hypot(a.x - prepared[j].x, a.y - prepared[j].y) < 42) cnt++;
-      }
-      return cnt;
-    });
-
-    const order = prepared
-      .map((it, i) => ({ it, i, dense: neighborCount[i] }))
-      .sort((a, b) => {
-        if (a.it.focused !== b.it.focused) return a.it.focused ? -1 : 1;
-        if (a.dense !== b.dense) return a.dense - b.dense;
-        return b.it.priority - a.it.priority;
-      });
-
-    function buildCandidates(it) {
-      const cands = [];
-      const r = it.dotR || 6;
-      const w = it.w;
-      const h = it.h;
-      const close = [
-        [r + 6, -h / 2],
-        [-r - 6 - w, -h / 2],
-        [-w / 2, -r - h - 5],
-        [-w / 2, r + 5],
-        [r + 5, -r - h - 2],
-        [-r - 5 - w, -r - h - 2],
-        [r + 5, r + 2],
-        [-r - 5 - w, r + 2],
-      ];
-      for (let i = 0; i < close.length; i++) {
-        cands.push({
-          bx: U.clamp(it.x + close[i][0], minX, Math.max(minX, maxX - w)),
-          by: U.clamp(it.y + close[i][1], minY, Math.max(minY, maxY - h)),
-        });
-      }
-      const radii = [20, 34, 50, 68, 88, 112, 140, 172];
-      const nAng = 16;
-      for (let ri = 0; ri < radii.length; ri++) {
-        const rad = radii[ri];
-        for (let ai = 0; ai < nAng; ai++) {
-          const ang = (ai / nAng) * Math.PI * 2 + (ri % 2) * (Math.PI / nAng);
-          const cx = it.x + Math.cos(ang) * rad;
-          const cy = it.y + Math.sin(ang) * rad;
-          cands.push({
-            bx: U.clamp(cx - w / 2, minX, Math.max(minX, maxX - w)),
-            by: U.clamp(cy - h / 2, minY, Math.max(minY, maxY - h)),
-          });
-        }
-      }
-      return cands;
+  function resolveMarginCalibration(decMargin) {
+    const raw = String((decMargin && decMargin.calibration_mode) || "single_trace_empirical").toLowerCase();
+    if (raw.includes("split") || raw.includes("cross")) {
+      return {
+        isCrossSession: true,
+        label: "cross-session (split_cp_sessions)",
+        color: T.viridian,
+        soft: T.viridianSoft,
+      };
     }
-
-    function scoreCandidate(it, bx, by, others) {
-      const box = { x: bx, y: by, w: it.w, h: it.h };
-      const ax = U.clamp(it.x, bx, bx + it.w);
-      const ay = U.clamp(it.y, by, by + it.h);
-      const dist = Math.hypot(ax - it.x, ay - it.y);
-      let score = dist * 1.15;
-
-      for (let j = 0; j < others.length; j++) {
-        const o = others[j];
-        if (!o || o.it.idx === it.idx) continue;
-        if (boxesOverlap(box, o.box, pad)) score += 100000;
-        if (
-          dist > 6 &&
-          o.dist > 6 &&
-          segmentsIntersect(it.x, it.y, ax, ay, o.it.x, o.it.y, o.ax, o.ay)
-        ) {
-          score += 550;
-        }
-      }
-      for (let j = 0; j < obstacles.length; j++) {
-        const ob = obstacles[j];
-        if (boxesOverlap(box, ob, ob.pad != null ? ob.pad : 2)) {
-          score += ob.weight || 4000;
-        }
-        if (ob.blockLeader && dist > 6 && segmentHitsBox(it.x, it.y, ax, ay, ob)) {
-          score += 900;
-        }
-      }
-      if (threshX >= bx - 2 && threshX <= bx + it.w + 2) score += 28;
-      if (threshY >= by - 2 && threshY <= by + it.h + 2) score += 28;
-      return { score, box, ax, ay, dist };
-    }
-
-    const slots = new Array(prepared.length).fill(null);
-    for (let k = 0; k < order.length; k++) {
-      const it = order[k].it;
-      const cands = buildCandidates(it);
-      let best = null;
-      for (let c = 0; c < cands.length; c++) {
-        const res = scoreCandidate(it, cands[c].bx, cands[c].by, slots);
-        if (!best || res.score < best.score) {
-          best = Object.assign({ it, lx: cands[c].bx, ly: cands[c].by, w: it.w, h: it.h }, res);
-        }
-      }
-      slots[it.idx] = best;
-    }
-
-    for (let pass = 0; pass < 2; pass++) {
-      for (let k = 0; k < order.length; k++) {
-        const it = order[k].it;
-        const cands = buildCandidates(it);
-        let best = slots[it.idx];
-        const curScore = scoreCandidate(it, best.lx, best.ly, slots).score;
-        best = Object.assign({}, best, { score: curScore });
-        for (let c = 0; c < cands.length; c++) {
-          const res = scoreCandidate(it, cands[c].bx, cands[c].by, slots);
-          if (res.score + 0.5 < best.score) {
-            best = Object.assign({ it, lx: cands[c].bx, ly: cands[c].by, w: it.w, h: it.h }, res);
-          }
-        }
-        slots[it.idx] = best;
-      }
-    }
-
-    return slots.filter(Boolean);
+    return {
+      isCrossSession: false,
+      label: "in-session (single_trace_empirical)",
+      color: T.ochre,
+      soft: T.ochreSoft,
+    };
   }
 
-  function drawNoveltyPanel(svg, ctx, box, opts) {
-    const { x, y, w, h } = box;
-    const { iData, roundsArr, novelty, normDis, fcRisk, verdict, vCol, time, isDossier } = opts;
+  function extractContext(bundle, state) {
+    const b = bundle || {};
+    const st = state || {};
+    const meta = b.meta || {};
+    const iData = (b.lenses && b.lenses.integrity) || {};
+    const focusSet = U.normalizeFocus(st.focus);
+    const time = U.resolveTime(b, st);
+    const roundsArr = Array.isArray(iData.rounds) ? iData.rounds : [];
+    const novelty = Array.isArray(iData.round_novelty_rates) ? iData.round_novelty_rates : [];
     const novMargins = Array.isArray(iData.round_novelty_margins) ? iData.round_novelty_margins : [];
-
-    svg.add(
-      U.drawPanel(ctx, x, y, w, h, {
-        title: "A · EVIDENCE NOVELTY DECAY & DISAGREEMENT",
-        rightText:
-          iData.ecp_round != null ? "ECP Collapse @ R" + String(iData.ecp_round).replace(/^R/i, "") : "No ECP Collapse",
-        rightColor: iData.ecp_round != null ? T.rose : T.emerald,
-      })
+    const normDis = Array.isArray(iData.normalized_disagreement) ? iData.normalized_disagreement : [];
+    const transitions = Array.isArray(iData.round_transitions) ? iData.round_transitions : [];
+    const totals = iData.totals || {};
+    const decMargin = iData.decision_margin || {};
+    const profiles = Array.isArray(iData.agent_profiles) ? iData.agent_profiles : [];
+    const fcRisk = U.clamp(U.safeNum(iData.false_consensus_risk, 0), 0, 1);
+    const verdict = String(
+      iData.integrity_verdict ||
+        (iData.ecp_round != null
+          ? "Evidence Saturated (ECP at " + formatRoundTag(iData.ecp_round, 0) + ")"
+          : fcRisk >= 0.65
+            ? "Evidence Saturation Elevated"
+            : "Active Dissent Preserved")
     );
+    const echoNum = U.safeNum(totals.echo_share, 0);
+    const echoShare = totals.echo_share != null ? Math.round(echoNum * 100) + "%" : "—";
+    const stanceProv = resolveStanceProvenance(b, iData);
+    return {
+      bundle: b,
+      st,
+      meta,
+      iData,
+      focusSet,
+      time,
+      roundsArr,
+      novelty,
+      novMargins,
+      normDis,
+      transitions,
+      totals,
+      decMargin,
+      profiles,
+      fcRisk,
+      verdict,
+      echoNum,
+      echoShare,
+      stanceProv,
+    };
+  }
 
+  function drawPanelEmpty(layer, w, h, message) {
+    el(layer, "rect", {
+      x: 4,
+      y: 4,
+      width: U.r2(Math.max(20, w - 8)),
+      height: U.r2(Math.max(20, h - 8)),
+      fill: T.strata,
+      stroke: T.rule,
+      "stroke-dasharray": "4 3",
+      "stroke-width": 0.85,
+    });
+    el(
+      layer,
+      "text",
+      {
+        x: U.r2(w / 2),
+        y: U.r2(h / 2),
+        dy: "0.35em",
+        "text-anchor": "middle",
+        fill: T.inkMuted,
+        "font-family": T.fontSerif,
+        "font-style": "italic",
+        "font-size": 11.2,
+      },
+      message
+    );
+  }
+
+  function renderNoveltyPanel(panel, bundle, state, opts) {
+    const cfg = opts || {};
+    const w = Math.max(180, U.safeNum(cfg.width, panel.rect.width));
+    const h = Math.max(150, U.safeNum(cfg.height, panel.rect.height));
+    const ctxData = extractContext(bundle, state);
+    const { iData, roundsArr, novelty, novMargins, normDis, fcRisk, verdict, time } = ctxData;
     const nPts = Math.max(roundsArr.length, novelty.length, novMargins.length, normDis.length);
-    const gaugeH = isDossier ? 62 : 72;
-    const legY = y + 43;
-    const plotX = x + 52;
-    const rightPad = 48;
-    const plotY = y + 57;
-    const plotW = Math.max(140, w - 52 - rightPad);
-    const plotH = Math.max(104, h - 57 - gaugeH - 36);
+    const ecpIdx = resolveEcpIdx(iData.ecp_round, roundsArr);
+    const isElevated = fcRisk >= 0.35 || iData.ecp_round != null;
+    const meterCol = isElevated ? T.ochre : T.viridian;
 
-    if (nPts >= 2) {
-      const novColor = T.teal;
-      const marginColor = T.cyan;
-      const disColor = T.ink;
+    panel.clearInk();
+    const activeEntities = [];
 
-      const legFs = w < 540 ? 8.1 : 8.5;
-      const legItems = [
-        { kind: "circle", label: "Novel Rate (%)", col: novColor, dash: null },
-        { kind: "square", label: "Novelty Margin 1−s_max (%)", col: marginColor, dash: "4 2.5" },
-        { kind: "tri", label: "Disagreement d_k/d_0", col: disColor, dash: "2 2" },
-      ];
-      let lx = x + 16;
-      legItems.forEach((li) => {
-        const mx = lx + 9;
-        svg.add(
-          ctx.el("line", {
-            x1: U.r2(lx),
-            y1: U.r2(legY),
-            x2: U.r2(lx + 18),
-            y2: U.r2(legY),
-            stroke: li.col,
-            "stroke-width": 1.9,
-            "stroke-dasharray": li.dash,
-          })
-        );
-        if (li.kind === "circle") {
-          svg.add(
-            ctx.el("circle", {
-              cx: U.r2(mx),
-              cy: U.r2(legY),
-              r: 2.8,
-              fill: li.col,
-              stroke: T.panel,
-              "stroke-width": 0.7,
-            })
-          );
-        } else if (li.kind === "square") {
-          svg.add(
-            ctx.el("rect", {
-              x: U.r2(mx - 2.4),
-              y: U.r2(legY - 2.4),
-              width: 4.8,
-              height: 4.8,
-              fill: li.col,
-              stroke: T.panel,
-              "stroke-width": 0.7,
-            })
-          );
-        } else {
-          svg.add(
-            ctx.el("polygon", {
-              points: trianglePoints(mx, legY, 3.1),
-              fill: li.col,
-              stroke: T.panel,
-              "stroke-width": 0.65,
-            })
-          );
-        }
-        svg.add(
-          ctx.text(li.label, {
-            x: U.r2(lx + 22),
-            y: U.r2(legY),
-            dy: "0.35em",
-            className: "k-sans",
-            "font-size": legFs,
-            fill: T.inkMuted,
-          })
-        );
-        lx += 22 + U.approxTextWidth(li.label, legFs, false) + 14;
+    if (nPts < 2) {
+      panel.mountFrame("empty:" + w + "x" + h + ":" + T.name, (frame) => {
+        drawPanelEmpty(frame, w, h, "Insufficient round history for evidence novelty audit");
+      });
+      panel.pruneEntities(activeEntities);
+      return;
+    }
+
+    const gaugeH = 52;
+    const legY = 10;
+    const plotX = 40;
+    const plotY = 22;
+    const plotW = Math.max(120, w - 78);
+    const plotH = Math.max(82, h - plotY - gaugeH - 22);
+    const maxNormDis = Math.max(0.1, ...normDis.map((v) => U.safeNum(v, 0)));
+    const rightMax = Math.max(1.35, maxNormDis * 1.18);
+    const leftMax = 110;
+    const tauVal =
+      iData.novelty_threshold != null && Number.isFinite(Number(iData.novelty_threshold))
+        ? Number(iData.novelty_threshold)
+        : null;
+
+    const mapTX = (i) => plotX + (i / Math.max(1, nPts - 1)) * plotW;
+    const mapLeftY = (pct) =>
+      plotY + plotH - (U.clamp(U.safeNum(pct, 0), 0, leftMax) / leftMax) * plotH;
+    const mapRightY = (v) =>
+      plotY + plotH - (U.clamp(U.safeNum(v, 0), 0, rightMax) / rightMax) * plotH;
+
+    const frameSig =
+      "nov:" + w + "x" + h + ":" + nPts + ":" + U.r2(rightMax) + ":" + U.r2(fcRisk) + ":" + T.name;
+
+    panel.mountFrame(frameSig, (frame) => {
+      el(frame, "rect", {
+        x: U.r2(plotX),
+        y: U.r2(plotY),
+        width: U.r2(plotW),
+        height: U.r2(plotH),
+        fill: T.strata,
+        stroke: T.ruleSoft,
+        "stroke-width": 0.75,
       });
 
-      const leftMax = 110;
-      const maxNormDis = Math.max(0.1, ...normDis.map((v) => U.safeNum(v, 0)));
-      const rightMax = Math.max(1.35, maxNormDis * 1.25);
-
-      const mapTX = (i) => plotX + (i / Math.max(1, nPts - 1)) * plotW;
-      const mapLeftY = (pct) =>
-        plotY + plotH - (U.clamp(U.safeNum(pct, 0), 0, leftMax) / leftMax) * plotH;
-      const mapRightY = (v) =>
-        plotY + plotH - (U.clamp(U.safeNum(v, 0), 0, rightMax) / rightMax) * plotH;
+      const legItems = [
+        { label: "Novel Rate (%)", col: T.viridian, dash: null },
+        { label: "Margin 1−s_max (%)", col: T.indigo, dash: "4 2.5" },
+        { label: "Disagreement d_k/d_0", col: T.inkStrong, dash: "2 2.2" },
+      ];
+      let lx = plotX;
+      const legFs = w < 460 ? 7.6 : 8.0;
+      legItems.forEach((li) => {
+        el(frame, "line", {
+          x1: U.r2(lx),
+          y1: U.r2(legY),
+          x2: U.r2(lx + 15),
+          y2: U.r2(legY),
+          stroke: li.col,
+          "stroke-width": 1.9,
+          "stroke-dasharray": li.dash,
+        });
+        el(
+          frame,
+          "text",
+          {
+            x: U.r2(lx + 19),
+            y: U.r2(legY + 3),
+            fill: li.col,
+            "font-family": T.fontMono,
+            "font-size": legFs,
+            "font-weight": 700,
+          },
+          li.label
+        );
+        lx += 19 + U.approxTextWidth(li.label, legFs, true) + 14;
+      });
 
       [0, 25, 50, 75, 100].forEach((pct) => {
         const gy = mapLeftY(pct);
-        svg.add(
-          ctx.el("line", {
-            x1: U.r2(plotX),
-            y1: U.r2(gy),
-            x2: U.r2(plotX + plotW),
-            y2: U.r2(gy),
-            stroke: T.grid,
-            "stroke-width": 0.85,
-          }),
-          ctx.el("line", {
-            x1: U.r2(plotX - 3.5),
-            y1: U.r2(gy),
-            x2: U.r2(plotX),
-            y2: U.r2(gy),
-            stroke: novColor,
-            "stroke-opacity": 0.75,
-            "stroke-width": 0.9,
-          }),
-          ctx.text(pct + "%", {
+        el(frame, "line", {
+          x1: U.r2(plotX),
+          y1: U.r2(gy),
+          x2: U.r2(plotX + plotW),
+          y2: U.r2(gy),
+          stroke: T.ruleSoft,
+          "stroke-width": 0.65,
+        });
+        el(
+          frame,
+          "text",
+          {
             x: U.r2(plotX - 6),
-            y: U.r2(gy),
-            dy: "0.35em",
+            y: U.r2(gy + 3),
             "text-anchor": "end",
-            className: "k-mono",
-            "font-size": 8.4,
-            fill: novColor,
-          })
+            fill: T.viridian,
+            "font-family": T.fontMono,
+            "font-size": 7.9,
+          },
+          pct + "%"
         );
       });
 
-      const rightTicks = U.niceTicks(0, rightMax, 5);
-      const rightNeedTwo = rightTicks.some((tv) => Math.abs(tv * 10 - Math.round(tv * 10)) > 1e-4);
-      rightTicks.forEach((tv) => {
-        const gy = mapRightY(tv);
-        if (gy < plotY - 2 || gy > plotY + plotH + 2) return;
-        svg.add(
-          ctx.el("line", {
-            x1: U.r2(plotX + plotW),
-            y1: U.r2(gy),
-            x2: U.r2(plotX + plotW + 3.5),
-            y2: U.r2(gy),
-            stroke: T.inkMuted,
-            "stroke-opacity": 0.75,
-            "stroke-width": 0.9,
-          }),
-          ctx.text(U.fmt(tv, rightNeedTwo ? 2 : 1), {
+      [0, 0.33, 0.66, 1.0].forEach((frac) => {
+        const val = rightMax * frac;
+        const gy = plotY + plotH * (1 - frac);
+        el(
+          frame,
+          "text",
+          {
             x: U.r2(plotX + plotW + 6),
-            y: U.r2(gy),
-            dy: "0.35em",
-            "text-anchor": "start",
-            className: "k-mono",
-            "font-size": 8.4,
+            y: U.r2(gy + 3),
             fill: T.inkMuted,
-          })
+            "font-family": T.fontMono,
+            "font-size": 7.9,
+          },
+          U.fmt(val, 1)
         );
       });
 
-      const novPts = novelty.map((v, i) => [mapTX(i), mapLeftY(U.safeNum(v, 0) * 100)]);
+      el(frame, "line", {
+        x1: U.r2(plotX),
+        y1: U.r2(plotY + plotH),
+        x2: U.r2(plotX + plotW),
+        y2: U.r2(plotY + plotH),
+        stroke: T.inkMuted,
+        "stroke-width": 0.85,
+      });
+      el(frame, "line", {
+        x1: U.r2(plotX),
+        y1: U.r2(plotY),
+        x2: U.r2(plotX),
+        y2: U.r2(plotY + plotH),
+        stroke: T.viridian,
+        "stroke-width": 0.85,
+      });
+      el(frame, "line", {
+        x1: U.r2(plotX + plotW),
+        y1: U.r2(plotY),
+        x2: U.r2(plotX + plotW),
+        y2: U.r2(plotY + plotH),
+        stroke: T.inkMuted,
+        "stroke-width": 0.85,
+      });
+
+      const xTicks =
+        nPts <= 12
+          ? Array.from({ length: nPts }, (_, i) => i)
+          : U.sampleIndices(nPts, 8, [
+              ecpIdx >= 0 ? ecpIdx : 0,
+              Math.min(nPts - 1, time.nowIdx),
+            ]);
+      xTicks.forEach((ri) => {
+        const isEcp = ri === ecpIdx;
+        const isNow = ri === time.nowIdx;
+        el(
+          frame,
+          "text",
+          {
+            x: U.r2(mapTX(ri)),
+            y: U.r2(plotY + plotH + 14),
+            "text-anchor": "middle",
+            fill: isEcp ? T.ochre : isNow ? T.ochre : T.inkMuted,
+            "font-family": T.fontMono,
+            "font-size": 8.0,
+            "font-weight": isEcp || isNow ? 700 : 500,
+          },
+          formatRoundTag(roundsArr[ri], ri)
+        );
+      });
+
+      const gaugeY = plotY + plotH + 28;
+      const trackY = gaugeY + 8;
+      const trackH = 6.5;
+      const meterW = w;
+      const rightTxt = U.trunc(verdict, 34) + " · " + U.fmt(fcRisk, 2);
+
+      el(
+        frame,
+        "text",
+        {
+          x: 0,
+          y: U.r2(gaugeY),
+          fill: T.inkMuted,
+          "font-family": T.fontMono,
+          "font-size": 7.9,
+          "font-weight": 700,
+          "letter-spacing": "0.08em",
+        },
+        "EVIDENCE SATURATION INDEX"
+      );
+      el(
+        frame,
+        "text",
+        {
+          x: U.r2(meterW),
+          y: U.r2(gaugeY),
+          "text-anchor": "end",
+          fill: meterCol,
+          "font-family": T.fontMono,
+          "font-size": 8.2,
+          "font-weight": 700,
+        },
+        rightTxt
+      );
+
+      el(frame, "rect", {
+        x: 0,
+        y: U.r2(trackY),
+        width: U.r2(meterW),
+        height: trackH,
+        rx: 2,
+        fill: T.stoneSoft,
+      });
+      el(frame, "rect", {
+        x: 0,
+        y: U.r2(trackY),
+        width: U.r2(meterW * 0.35),
+        height: trackH,
+        rx: 2,
+        fill: T.viridian,
+        "fill-opacity": 0.28,
+      });
+      el(frame, "rect", {
+        x: U.r2(meterW * 0.35),
+        y: U.r2(trackY),
+        width: U.r2(meterW * 0.3),
+        height: trackH,
+        fill: T.ochre,
+        "fill-opacity": 0.28,
+      });
+      el(frame, "rect", {
+        x: U.r2(meterW * 0.65),
+        y: U.r2(trackY),
+        width: U.r2(meterW * 0.35),
+        height: trackH,
+        rx: 2,
+        fill: T.ochre,
+        "fill-opacity": 0.48,
+      });
+
+      const watchX = meterW * 0.65;
+      el(frame, "line", {
+        x1: U.r2(watchX),
+        y1: U.r2(trackY - 3),
+        x2: U.r2(watchX),
+        y2: U.r2(trackY + trackH + 4),
+        stroke: T.ochre,
+        "stroke-width": 1.1,
+        "stroke-dasharray": "2 1.5",
+      });
+      el(
+        frame,
+        "text",
+        {
+          x: U.r2(watchX + 4),
+          y: U.r2(trackY + trackH + 13),
+          fill: T.ochre,
+          "font-family": T.fontMono,
+          "font-size": 7.4,
+          "font-weight": 600,
+        },
+        "0.65 saturation watch"
+      );
+      el(
+        frame,
+        "text",
+        {
+          x: 0,
+          y: U.r2(trackY + trackH + 13),
+          fill: T.inkFaint,
+          "font-family": T.fontMono,
+          "font-size": 7.4,
+        },
+        "0.00"
+      );
+      el(
+        frame,
+        "text",
+        {
+          x: U.r2(meterW),
+          y: U.r2(trackY + trackH + 13),
+          "text-anchor": "end",
+          fill: T.inkFaint,
+          "font-family": T.fontMono,
+          "font-size": 7.4,
+        },
+        "1.00"
+      );
+    });
+
+    const novPts = novelty.map((v, i) => [mapTX(i), mapLeftY(U.safeNum(v, 0) * 100)]);
+    const marginPts = novMargins.map((v, i) => [mapTX(i), mapLeftY(U.safeNum(v, 0) * 100)]);
+    const disPts = normDis.map((v, i) => [mapTX(i), mapRightY(U.safeNum(v, 0))]);
+    const ecpX = ecpIdx >= 0 && ecpIdx < nPts ? mapTX(ecpIdx) : null;
+
+    panel.appendInk("curves", (ink) => {
       if (novPts.length >= 2) {
-        const areaPoly = [
+        const areaPts = [
           U.r2(novPts[0][0]) + "," + U.r2(plotY + plotH),
           ...novPts.map((pt) => U.r2(pt[0]) + "," + U.r2(pt[1])),
           U.r2(novPts[novPts.length - 1][0]) + "," + U.r2(plotY + plotH),
         ].join(" ");
-        svg.add(
-          ctx.el("polygon", {
-            points: areaPoly,
-            fill: novColor,
-            "fill-opacity": T.name === "paper" ? 0.13 : 0.16,
-          }),
-          ctx.el("path", {
-            d: U.polylinePath(novPts),
-            fill: "none",
-            stroke: novColor,
-            "stroke-width": 2.3,
-            "stroke-linejoin": "round",
-          })
-        );
+        el(ink, "polygon", { points: areaPts, fill: T.viridian, "fill-opacity": 0.1 });
+        el(ink, "path", {
+          d: U.polylinePath(novPts),
+          fill: "none",
+          stroke: T.viridian,
+          "stroke-width": 2.1,
+          "stroke-linejoin": "round",
+        });
       }
 
-      const marginPts = novMargins.map((v, i) => [mapTX(i), mapLeftY(U.safeNum(v, 0) * 100)]);
       if (marginPts.length >= 2) {
-        svg.add(
-          ctx.el("path", {
-            d: U.polylinePath(marginPts),
-            fill: "none",
-            stroke: marginColor,
-            "stroke-width": 1.85,
-            "stroke-dasharray": "5 3",
-            "stroke-linejoin": "round",
-          })
-        );
+        el(ink, "path", {
+          d: U.polylinePath(marginPts),
+          fill: "none",
+          stroke: T.indigo,
+          "stroke-width": 1.65,
+          "stroke-dasharray": "5 3",
+          "stroke-linejoin": "round",
+        });
       }
 
-      const ecpIdx = resolveEcpIdx(iData.ecp_round, roundsArr);
-      const ecpX = ecpIdx >= 0 && ecpIdx < nPts ? mapTX(ecpIdx) : null;
-
-      const disPts = normDis.map((v, i) => [mapTX(i), mapRightY(v)]);
-
-      if (iData.novelty_threshold != null && Number.isFinite(Number(iData.novelty_threshold))) {
-        const th = Number(iData.novelty_threshold);
-        const thPct = th <= 1.5 ? th * 100 : th;
-        const thY = mapLeftY(thPct);
-        if (thY >= plotY && thY <= plotY + plotH) {
-          const tauTxt = "τ_nov=" + U.fmt(th, 2);
-          const tauW = Math.ceil(U.approxTextWidth(tauTxt, 8.2, true) + 8);
-          const tauH = 13;
-          const allCurvePts = [...novPts, ...marginPts, ...disPts];
-          const tauCands = [
-            { x: plotX + plotW - tauW - 4, y: thY + 4 },
-            { x: plotX + plotW - tauW - 4, y: thY - tauH - 3 },
-            { x: plotX + 4, y: thY + 4 },
-            { x: plotX + 4, y: thY - tauH - 3 },
-          ];
-          let bestTau = tauCands[0];
-          let bestTauScore = Infinity;
-          tauCands.forEach((cand, cIdx) => {
-            const cx = U.clamp(cand.x, plotX + 3, plotX + plotW - tauW - 3);
-            const cy = U.clamp(cand.y, plotY + 3, plotY + plotH - tauH - 3);
-            let sc = cIdx * 4;
-            if (ecpX != null && ecpX >= cx - 6 && ecpX <= cx + tauW + 6 && cy < plotY + 32) {
-              sc += 500;
-            }
-            for (let k = 0; k < allCurvePts.length; k++) {
-              const pt = allCurvePts[k];
-              if (pt[0] >= cx - 10 && pt[0] <= cx + tauW + 10) {
-                const dy = Math.abs(pt[1] - (cy + tauH / 2));
-                if (dy < 12) sc += (12 - dy) * 20;
-              }
-            }
-            if (sc < bestTauScore) {
-              bestTauScore = sc;
-              bestTau = { x: cx, y: cy };
-            }
+      if (tauVal != null) {
+        const tauPct = tauVal <= 1.5 ? tauVal * 100 : tauVal;
+        const tauY = mapLeftY(tauPct);
+        if (tauY >= plotY && tauY <= plotY + plotH) {
+          el(ink, "line", {
+            x1: U.r2(plotX),
+            y1: U.r2(tauY),
+            x2: U.r2(plotX + plotW),
+            y2: U.r2(tauY),
+            stroke: T.viridian,
+            "stroke-width": 0.9,
+            "stroke-dasharray": "4 3",
+            "stroke-opacity": 0.72,
           });
-          svg.add(
-            ctx.el("line", {
-              x1: U.r2(plotX),
-              y1: U.r2(thY),
-              x2: U.r2(plotX + plotW),
-              y2: U.r2(thY),
-              stroke: T.emerald,
-              "stroke-opacity": 0.65,
-              "stroke-dasharray": "4 3",
-              "stroke-width": 1.1,
-            }),
-            ctx.el("rect", {
-              x: U.r2(bestTau.x),
-              y: U.r2(bestTau.y),
-              width: U.r2(tauW),
-              height: tauH,
-              rx: 3,
-              fill: T.panel,
-              "fill-opacity": 0.94,
-            }),
-            ctx.text(tauTxt, {
-              x: U.r2(bestTau.x + tauW / 2),
-              y: U.r2(bestTau.y + tauH / 2),
-              dy: "0.35em",
-              "text-anchor": "middle",
-              className: "k-mono",
-              "font-size": 8.2,
-              fill: T.emerald,
-            })
+          const tauLbl = "τ_nov=" + U.fmt(tauVal, 2);
+          const lblY = tauY + 11 <= plotY + plotH - 4 ? tauY + 10.5 : tauY - 4;
+          const lblX = ecpX != null && ecpX > plotX + plotW - 76 ? plotX + 4 : plotX + plotW - 4;
+          const anchor = ecpX != null && ecpX > plotX + plotW - 76 ? "start" : "end";
+          el(
+            ink,
+            "text",
+            {
+              x: U.r2(lblX),
+              y: U.r2(lblY),
+              "text-anchor": anchor,
+              fill: T.viridian,
+              "font-family": T.fontMono,
+              "font-size": 7.8,
+            },
+            tauLbl
           );
         }
       }
 
       if (disPts.length >= 2) {
-        svg.add(
-          ctx.el("path", {
-            d: U.polylinePath(disPts),
-            fill: "none",
-            stroke: T.panel,
-            "stroke-opacity": 0.72,
-            "stroke-width": 3.6,
-            "stroke-linejoin": "round",
-          }),
-          ctx.el("path", {
-            d: U.polylinePath(disPts),
-            fill: "none",
-            stroke: disColor,
-            "stroke-width": 2.0,
-            "stroke-dasharray": "2.4 2.4",
-            "stroke-linejoin": "round",
-          })
-        );
-      }
-
-      const markerStride = Math.max(1, Math.ceil(nPts / 18));
-      for (let i = 0; i < novPts.length; i += markerStride) {
-        svg.add(
-          ctx.el("circle", {
-            cx: U.r2(novPts[i][0]),
-            cy: U.r2(novPts[i][1]),
-            r: 3.3,
-            fill: novColor,
-            stroke: T.panel,
-            "stroke-width": 0.95,
-          })
-        );
-      }
-      for (let i = 0; i < marginPts.length; i += markerStride) {
-        svg.add(
-          ctx.el("rect", {
-            x: U.r2(marginPts[i][0] - 2.6),
-            y: U.r2(marginPts[i][1] - 2.6),
-            width: 5.2,
-            height: 5.2,
-            fill: marginColor,
-            stroke: T.panel,
-            "stroke-width": 0.85,
-          })
-        );
-      }
-      for (let i = 0; i < disPts.length; i += markerStride) {
-        svg.add(
-          ctx.el("polygon", {
-            points: trianglePoints(disPts[i][0], disPts[i][1], 3.5),
-            fill: disColor,
-            stroke: T.panel,
-            "stroke-width": 0.85,
-          })
-        );
-      }
-
-      if (ecpX != null) {
-        svg.add(
-          ctx.el("line", {
-            x1: U.r2(ecpX),
-            y1: U.r2(plotY),
-            x2: U.r2(ecpX),
-            y2: U.r2(plotY + plotH),
-            stroke: T.rose,
-            "stroke-width": 1.8,
-            "stroke-dasharray": "5 2.5 1.5 2.5",
-          })
-        );
-        const ecpText = "ECP " + formatRoundTag(roundsArr[ecpIdx], ecpIdx);
-        const ecpW = Math.max(66, Math.ceil(U.approxTextWidth(ecpText, 8.8, true) + 14));
-        const placeLeft = ecpX + 6 + ecpW > plotX + plotW - 4;
-        const ecpPillX = placeLeft
-          ? U.clamp(ecpX - ecpW - 6, plotX + 4, plotX + plotW - ecpW - 4)
-          : U.clamp(ecpX + 6, plotX + 4, plotX + plotW - ecpW - 4);
-        svg.add(
-          ctx.el("rect", {
-            x: U.r2(ecpPillX),
-            y: U.r2(plotY + 5),
-            width: U.r2(ecpW),
-            height: 17,
-            rx: 8.5,
-            fill: T.panel,
-          })
-        );
-        const ecpPill = U.drawPill(ctx, ecpPillX, plotY + 5, ecpText, {
-          color: T.rose,
-          fontSize: 8.8,
-          height: 17,
-          padX: 7,
-          mono: true,
-          minWidth: ecpW,
-        });
-        svg.add(ecpPill.node);
-      }
-
-      if (time.nowIdx < nPts) {
-        const nx = mapTX(time.nowIdx);
-        svg.add(
-          ctx.el("line", {
-            x1: U.r2(nx),
-            y1: U.r2(plotY),
-            x2: U.r2(nx),
-            y2: U.r2(plotY + plotH),
-            stroke: T.gold,
-            "stroke-opacity": 0.55,
-            "stroke-dasharray": "2 3",
-            "stroke-width": 1.1,
-          })
-        );
-      }
-
-      svg.add(
-        ctx.el("rect", {
-          x: U.r2(plotX),
-          y: U.r2(plotY),
-          width: U.r2(plotW),
-          height: U.r2(plotH),
+        el(ink, "path", {
+          d: U.polylinePath(disPts),
           fill: "none",
-          stroke: T.borderStrong,
-          "stroke-opacity": 0.45,
-          "stroke-width": 1,
-        }),
-        ctx.text("Novelty / Margin (%)", {
-          x: U.r2(plotX - 38),
-          y: U.r2(plotY + plotH / 2),
-          "text-anchor": "middle",
-          transform: "rotate(-90 " + U.r2(plotX - 38) + " " + U.r2(plotY + plotH / 2) + ")",
-          className: "k-mono",
-          "font-size": 8.4,
-          fill: novColor,
-        }),
-        ctx.text("Disagreement d_k/d_0", {
-          x: U.r2(plotX + plotW + 37),
-          y: U.r2(plotY + plotH / 2),
-          "text-anchor": "middle",
-          transform: "rotate(90 " + U.r2(plotX + plotW + 37) + " " + U.r2(plotY + plotH / 2) + ")",
-          className: "k-mono",
-          "font-size": 8.4,
-          fill: T.inkMuted,
-        })
-      );
+          stroke: T.inkStrong,
+          "stroke-width": 1.65,
+          "stroke-dasharray": "2 2.5",
+          "stroke-linejoin": "round",
+        });
+      }
 
-      const xTicks =
-        isDossier && nPts <= 12
-          ? Array.from({ length: nPts }, (_, i) => i)
-          : U.sampleIndices(nPts, isDossier ? 8 : 7, [
-              ecpIdx >= 0 ? ecpIdx : 0,
-              Math.min(nPts - 1, time.nowIdx),
-            ]);
-      xTicks.forEach((ri) => {
-        const lbl = isDossier
-          ? formatRoundTag(roundsArr[ri], ri)
-          : roundsArr[ri] != null
-          ? String(roundsArr[ri])
-          : "R" + (ri + 1);
-        svg.add(
-          ctx.text(lbl, {
-            x: U.r2(mapTX(ri)),
-            y: U.r2(plotY + plotH + 14),
-            "text-anchor": "middle",
-            className: "k-mono",
-            "font-size": 8.6,
-            fill: ri === ecpIdx ? T.rose : ri === time.nowIdx ? T.gold : T.inkDim,
-          })
-        );
-      });
+      const stride = Math.max(1, Math.ceil(nPts / 16));
+      for (let i = 0; i < novPts.length; i += stride) {
+        el(ink, "circle", {
+          cx: U.r2(novPts[i][0]),
+          cy: U.r2(novPts[i][1]),
+          r: 3.0,
+          fill: T.viridian,
+          stroke: T.strata,
+          "stroke-width": 0.9,
+        });
+      }
+      for (let i = 0; i < marginPts.length; i += stride) {
+        el(ink, "rect", {
+          x: U.r2(marginPts[i][0] - 2.3),
+          y: U.r2(marginPts[i][1] - 2.3),
+          width: 4.6,
+          height: 4.6,
+          fill: T.indigo,
+          stroke: T.strata,
+          "stroke-width": 0.75,
+        });
+      }
+      for (let i = 0; i < disPts.length; i += stride) {
+        el(ink, "polygon", {
+          points: trianglePoints(disPts[i][0], disPts[i][1], 3.2),
+          fill: T.inkStrong,
+          stroke: T.strata,
+          "stroke-width": 0.7,
+        });
+      }
+
+      if (time.nowIdx < nPts && time.nowIdx !== ecpIdx) {
+        const nx = mapTX(time.nowIdx);
+        el(ink, "line", {
+          x1: U.r2(nx),
+          y1: U.r2(plotY),
+          x2: U.r2(nx),
+          y2: U.r2(plotY + plotH),
+          stroke: T.ochre,
+          "stroke-opacity": 0.45,
+          "stroke-dasharray": "2 3",
+          "stroke-width": 1.0,
+        });
+      }
+    });
+
+    if (ecpX != null) {
+      activeEntities.push("ecp-marker");
+      panel.syncEntity(
+        "ecp-marker",
+        { x: ecpX, y: plotY, contentKey: "ecp:" + ecpIdx + ":" + T.name },
+        (g) => {
+          el(g, "line", {
+            x1: 0,
+            y1: 0,
+            x2: 0,
+            y2: U.r2(plotH),
+            stroke: T.ochre,
+            "stroke-width": 1.6,
+            "stroke-dasharray": "5 2.5 1.5 2.5",
+          });
+          const ecpTxt = "ECP " + formatRoundTag(roundsArr[ecpIdx], ecpIdx);
+          const tagW = Math.ceil(U.approxTextWidth(ecpTxt, 8.0, true) + 10);
+          const toLeft = ecpX + 5 + tagW > plotX + plotW - 4;
+          const bx = toLeft ? -tagW - 5 : 5;
+          el(g, "rect", {
+            x: U.r2(bx),
+            y: 5,
+            width: U.r2(tagW),
+            height: 15,
+            rx: 1.5,
+            fill: T.ochreSoft,
+            stroke: T.ochre,
+            "stroke-width": 0.85,
+          });
+          el(
+            g,
+            "text",
+            {
+              x: U.r2(bx + tagW / 2),
+              y: 15.2,
+              "text-anchor": "middle",
+              fill: T.ochre,
+              "font-family": T.fontMono,
+              "font-size": 8.0,
+              "font-weight": 700,
+            },
+            ecpTxt
+          );
+        }
+      );
     }
 
-    const gBoxX = x + 14;
-    const gBoxY = y + h - gaugeH - (isDossier ? 8 : 10);
-    const gBoxW = w - 28;
-    const gTrackX = gBoxX + 14;
-    const gTrackY = gBoxY + (isDossier ? 35 : 42);
-    const gTrackW = gBoxW - 28;
-    const gTrackH = isDossier ? 10 : 12;
-
-    svg.add(
-      ctx.el("rect", {
-        x: U.r2(gBoxX),
-        y: U.r2(gBoxY),
-        width: U.r2(gBoxW),
-        height: U.r2(gaugeH),
-        rx: 6,
-        fill: T.panelInset,
-        stroke: vCol,
-        "stroke-opacity": 0.35,
-        "stroke-width": 0.9,
-      }),
-      ctx.text("FALSE-CONSENSUS RISK GAUGE", {
-        x: U.r2(gTrackX),
-        y: U.r2(gBoxY + (isDossier ? 16 : 17)),
-        className: "k-mono",
-        "font-size": isDossier ? 8.8 : 9,
-        "font-weight": "700",
-        fill: T.inkMuted,
-      })
+    const gaugeY = plotY + plotH + 28;
+    const needleX = U.clamp(fcRisk, 0, 1) * w;
+    activeEntities.push("sat-needle");
+    panel.syncEntity(
+      "sat-needle",
+      { x: needleX, y: gaugeY + 8, contentKey: "needle:" + U.r2(fcRisk) + ":" + T.name },
+      (g) => {
+        el(g, "rect", {
+          x: -2.8,
+          y: -3.5,
+          width: 5.6,
+          height: 13.5,
+          rx: 1.5,
+          fill: meterCol,
+          stroke: T.inkStrong,
+          "stroke-width": 0.9,
+        });
+      }
     );
 
-    const vFs = isDossier ? 8.8 : 9.4;
-    const vText = U.trunc(verdict, isDossier ? 24 : 18) + " · " + U.fmt(fcRisk, 2);
-    const vPillW = Math.ceil(U.approxTextWidth(vText, vFs, true) + 16);
-    const vPill = U.drawPill(ctx, gBoxX + gBoxW - 12 - vPillW, gBoxY + (isDossier ? 6 : 8), vText, {
-      color: vCol,
-      fontSize: vFs,
-      height: isDossier ? 18 : 20,
-      padX: 8,
-      mono: true,
-    });
-    svg.add(vPill.node);
-
-    svg.add(
-      ctx.el("rect", {
-        x: U.r2(gTrackX),
-        y: U.r2(gTrackY),
-        width: U.r2(gTrackW * 0.4),
-        height: gTrackH,
-        rx: 3,
-        fill: T.emerald,
-        "fill-opacity": T.name === "paper" ? 0.34 : 0.32,
-      }),
-      ctx.el("rect", {
-        x: U.r2(gTrackX + gTrackW * 0.4),
-        y: U.r2(gTrackY),
-        width: U.r2(gTrackW * 0.25),
-        height: gTrackH,
-        fill: T.amber,
-        "fill-opacity": T.name === "paper" ? 0.38 : 0.35,
-      }),
-      ctx.el("rect", {
-        x: U.r2(gTrackX + gTrackW * 0.65),
-        y: U.r2(gTrackY),
-        width: U.r2(gTrackW * 0.35),
-        height: gTrackH,
-        rx: 3,
-        fill: T.rose,
-        "fill-opacity": T.name === "paper" ? 0.38 : 0.38,
-      }),
-      ctx.el("line", {
-        x1: U.r2(gTrackX + gTrackW * 0.65),
-        y1: U.r2(gTrackY - 4),
-        x2: U.r2(gTrackX + gTrackW * 0.65),
-        y2: U.r2(gTrackY + gTrackH + 4),
-        stroke: T.rose,
-        "stroke-width": 1.4,
-        "stroke-dasharray": "2 2",
-      }),
-      ctx.text("0.65 alert", {
-        x: U.r2(gTrackX + gTrackW * 0.65 + 5),
-        y: U.r2(gTrackY + gTrackH + (isDossier ? 11 : 12)),
-        className: "k-mono",
-        "font-size": 8.2,
-        fill: T.rose,
-      }),
-      ctx.text("0.00", {
-        x: U.r2(gTrackX),
-        y: U.r2(gTrackY + gTrackH + (isDossier ? 11 : 12)),
-        className: "k-mono",
-        "font-size": 8.2,
-        fill: T.inkDim,
-      }),
-      ctx.text("1.00", {
-        x: U.r2(gTrackX + gTrackW),
-        y: U.r2(gTrackY + gTrackH + (isDossier ? 11 : 12)),
-        "text-anchor": "end",
-        className: "k-mono",
-        "font-size": 8.2,
-        fill: T.inkDim,
-      })
-    );
-
-    const needleX = gTrackX + fcRisk * gTrackW;
-    svg.add(
-      ctx.el("rect", {
-        x: U.r2(needleX - 3),
-        y: U.r2(gTrackY - 4),
-        width: 6,
-        height: gTrackH + 8,
-        rx: 2,
-        fill: vCol,
-        stroke: T.inkStrong,
-        "stroke-width": 1.2,
-      })
-    );
+    panel.pruneEntities(activeEntities);
   }
 
-  function drawTaxonomyPanel(svg, ctx, box, opts) {
-    const { x, y, w, h } = box;
-    const { iData, totals, echoShare, roundsArr, time } = opts;
+  function renderMovesPanel(panel, bundle, state, opts) {
+    const cfg = opts || {};
+    const w = Math.max(180, U.safeNum(cfg.width, panel.rect.width));
+    const h = Math.max(150, U.safeNum(cfg.height, panel.rect.height));
+    const ctxData = extractContext(bundle, state);
+    const { iData, transitions, totals, roundsArr, time } = ctxData;
 
-    const echoNum = U.safeNum(totals.echo_share, 0);
-    svg.add(
-      U.drawPanel(ctx, x, y, w, h, {
-        title: "B · ROUND-BY-ROUND STANCE-MOVE TAXONOMY (HAO ET AL.)",
-        rightText: "Echo Share " + echoShare,
-        rightColor: echoNum > 0.45 ? T.rose : echoNum > 0.25 ? T.amber : T.emerald,
-      })
-    );
+    panel.clearInk();
+    panel.pruneEntities([]);
 
-    const rawTrans = Array.isArray(iData.round_transitions) ? iData.round_transitions : [];
-    if (!rawTrans.length) {
-      svg.add(
-        U.drawEmptyState(ctx, x + 14, y + 42, w - 28, h - 56, "No round-by-round stance transitions")
-      );
+    if (!transitions.length) {
+      panel.mountFrame("empty-moves:" + w + "x" + h + ":" + T.name, (frame) => {
+        drawPanelEmpty(frame, w, h, "No round-by-round stance transitions recorded");
+      });
       return;
     }
 
-    const ecpRoundNum = iData.ecp_round != null ? String(iData.ecp_round).replace(/^R/i, "") : null;
+    const ecpRoundStr = iData.ecp_round != null ? String(iData.ecp_round).replace(/^R/i, "") : null;
     const ecpRawIdx =
-      ecpRoundNum != null
-        ? rawTrans.findIndex((tr) => String(tr.round).replace(/^R/i, "") === ecpRoundNum)
+      ecpRoundStr != null
+        ? transitions.findIndex((tr) => String(tr.round).replace(/^R/i, "") === ecpRoundStr)
         : -1;
-    const nowRoundVal = roundsArr[time.nowIdx] != null ? String(roundsArr[time.nowIdx]).replace(/^R/i, "") : null;
+    const nowRoundStr =
+      roundsArr[time.nowIdx] != null ? String(roundsArr[time.nowIdx]).replace(/^R/i, "") : null;
     const nowRawIdx =
-      nowRoundVal != null
-        ? rawTrans.findIndex((tr) => String(tr.round).replace(/^R/i, "") === nowRoundVal)
+      nowRoundStr != null
+        ? transitions.findIndex((tr) => String(tr.round).replace(/^R/i, "") === nowRoundStr)
         : -1;
 
-    const pickedIdxs =
-      rawTrans.length > 24
-        ? U.sampleIndices(rawTrans.length, 24, [
+    const picked =
+      transitions.length > 24
+        ? U.sampleIndices(transitions.length, 24, [
             ...(ecpRawIdx >= 0 ? [ecpRawIdx] : []),
             ...(nowRawIdx >= 0 ? [nowRawIdx] : []),
           ])
-        : rawTrans.map((_, idx) => idx);
+        : transitions.map((_, i) => i);
 
-    const rows = pickedIdxs.map((idx) => {
-      const tr = rawTrans[idx] || {};
+    const rows = picked.map((idx) => {
+      const tr = transitions[idx] || {};
       const ev = Math.max(0, U.safeNum(tr.evidence_shift, 0));
       const echo = Math.max(0, U.safeNum(tr.echo_assimilation, 0));
       const iso = Math.max(0, U.safeNum(tr.isolation, 0));
@@ -910,239 +777,247 @@
       };
     });
 
-    const evTot = Math.max(0, U.safeNum(totals.evidence_shift, 0));
-    const echoTot = Math.max(0, U.safeNum(totals.echo_assimilation, 0));
-    const isoTot = Math.max(0, U.safeNum(totals.isolation, 0));
-    const legItems = [
-      { label: "Evidence Shift (" + evTot + ")", fill: T.emerald, fillOp: 0.86, stroke: null },
-      { label: "Echo Assim. (" + echoTot + ")", fill: T.rose, fillOp: 0.86, stroke: null },
-      { label: "Isolation (" + isoTot + ")", fill: T.amber, fillOp: 0.86, stroke: null },
-      { label: "Anchored", fill: T.hairline, fillOp: 0.28, stroke: T.hairline },
+    const footnoteText =
+      "Unsupervised novelty separates novel vs. repetitive convergence; factual harm requires an external verifier or self-reflection control (37% baseline self-flip).";
+    const footLines = U.wrapText(footnoteText, Math.max(180, w - 12), 7.6, 2, false);
+    const footH = footLines.length * 10.5 + 8;
+
+    const plotX = 32;
+    const plotY = 22;
+    const plotW = Math.max(120, w - plotX - 10);
+    const plotH = Math.max(82, h - plotY - 22 - footH);
+
+    const maxStack = Math.max(4, ...rows.map((r) => r.total));
+    const yStep = Math.max(1, Math.ceil(maxStack / 4));
+    const yTickMax = Math.ceil(maxStack / yStep) * yStep;
+    const mapY = (v) => plotY + plotH - (U.clamp(v, 0, yTickMax) / yTickMax) * plotH;
+
+    const moveKeys = [
+      { key: "ev", label: "Novel-Ev. Shift (" + U.safeNum(totals.evidence_shift, 0) + ")", col: T.viridian, anch: false },
+      { key: "echo", label: "Low-Nov. Conv. (" + U.safeNum(totals.echo_assimilation, 0) + ")", col: T.terracotta, anch: false },
+      { key: "iso", label: "Isolation (" + U.safeNum(totals.isolation, 0) + ")", col: T.ochre, anch: false },
+      { key: "anch", label: "Anchored", col: T.stone, anch: true },
     ];
 
-    const legY = y + 44;
-    let lx = x + 46;
-    legItems.forEach((li) => {
-      svg.add(
-        ctx.el("rect", {
-          x: U.r2(lx),
-          y: U.r2(legY - 4.5),
-          width: 9,
-          height: 9,
-          rx: 2,
-          fill: li.fill,
-          "fill-opacity": li.fillOp,
-          stroke: li.stroke || "none",
-          "stroke-opacity": li.stroke ? 0.55 : null,
-          "stroke-width": li.stroke ? 0.8 : null,
-        }),
-        ctx.text(li.label, {
-          x: U.r2(lx + 13),
-          y: U.r2(legY),
-          dy: "0.35em",
-          className: "k-sans",
-          "font-size": 8.9,
-          fill: T.inkMuted,
-        })
-      );
-      lx += 13 + U.approxTextWidth(li.label, 8.9, false) + 14;
-    });
+    const slotW = plotW / Math.max(1, rows.length);
+    const barW = U.clamp(slotW * 0.6, 6, 32);
 
-    const plotX = x + 46;
-    const plotY = y + 60;
-    const plotW = w - 64;
-    const plotH = Math.max(110, h - 60 - 42);
-
-    const maxStack = Math.max(1, ...rows.map((r) => r.total));
-    const rawStep = Math.max(1, Math.ceil((maxStack * 1.08) / 4));
-    const niceSteps = [1, 2, 3, 4, 5, 10, 15, 20, 25, 50, 100];
-    let yStep = niceSteps.find((s) => s >= rawStep);
-    if (!yStep) yStep = Math.ceil(rawStep / 50) * 50;
-    const yMax = Math.max(yStep * 2, Math.ceil((maxStack * 1.06) / yStep) * yStep);
-    const mapY = (v) => plotY + plotH - (U.clamp(v, 0, yMax) / yMax) * plotH;
-
-    for (let iv = 0; iv <= yMax; iv += yStep) {
-      const gy = mapY(iv);
-      svg.add(
-        ctx.el("line", {
-          x1: U.r2(plotX),
-          y1: U.r2(gy),
-          x2: U.r2(plotX + plotW),
-          y2: U.r2(gy),
-          stroke: T.grid,
-          "stroke-width": 0.85,
-        }),
-        ctx.text(String(iv), {
-          x: U.r2(plotX - 7),
-          y: U.r2(gy),
-          dy: "0.35em",
-          "text-anchor": "end",
-          className: "k-mono",
-          "font-size": 8.6,
-          fill: T.inkDim,
-        })
-      );
-    }
-
-    const slotW = plotW / rows.length;
-    const barW = U.clamp(slotW * 0.56, 6, 34);
-    const solidOp = T.name === "paper" ? 0.88 : 0.84;
-
-    rows.forEach((row, i) => {
-      const cx = plotX + (i + 0.5) * slotW;
-      let acc = 0;
-      const stack = [
-        { val: row.ev, fill: T.emerald, op: solidOp, anchored: false },
-        { val: row.echo, fill: T.rose, op: solidOp, anchored: false },
-        { val: row.iso, fill: T.amber, op: solidOp, anchored: false },
-        { val: row.anch, fill: T.hairline, op: 0.28, anchored: true },
-      ];
-
-      stack.forEach((seg) => {
-        if (seg.val <= 0) return;
-        const yBot = mapY(acc);
-        const yTop = mapY(acc + seg.val);
-        const segH = Math.max(1.2, yBot - yTop);
-        acc += seg.val;
-        svg.add(
-          ctx.el("rect", {
-            x: U.r2(cx - barW / 2),
-            y: U.r2(yTop),
-            width: U.r2(barW),
-            height: U.r2(segH),
-            rx: 1.5,
-            fill: seg.fill,
-            "fill-opacity": seg.op,
-            stroke: seg.anchored ? T.hairline : T.panel,
-            "stroke-opacity": seg.anchored ? 0.42 : 0.85,
-            "stroke-width": seg.anchored ? 0.75 : 0.85,
-          })
-        );
-        if (!seg.anchored && segH >= 15 && barW >= 18) {
-          svg.add(
-            ctx.text(String(seg.val), {
-              x: U.r2(cx),
-              y: U.r2(yTop + segH / 2),
-              dy: "0.35em",
-              "text-anchor": "middle",
-              className: "k-mono",
-              "font-size": 8.2,
-              "font-weight": "700",
-              fill: T.onAccent,
-            })
-          );
-        }
-      });
-
-      if (row.rawIdx === ecpRawIdx) {
-        svg.add(
-          ctx.el("line", {
-            x1: U.r2(cx),
-            y1: U.r2(plotY),
-            x2: U.r2(cx),
-            y2: U.r2(plotY + plotH),
-            stroke: T.rose,
-            "stroke-width": 1.3,
-            "stroke-dasharray": "4 3",
-            "stroke-opacity": 0.75,
-          })
-        );
-      }
-    });
-
-    svg.add(
-      ctx.el("rect", {
+    panel.mountFrame("moves:" + w + "x" + h + ":" + rows.length + ":" + yTickMax + ":" + T.name, (frame) => {
+      el(frame, "rect", {
         x: U.r2(plotX),
         y: U.r2(plotY),
         width: U.r2(plotW),
         height: U.r2(plotH),
-        fill: "none",
-        stroke: T.borderStrong,
-        "stroke-opacity": 0.45,
-        "stroke-width": 1,
-      }),
-      ctx.text("Agent Transitions", {
-        x: U.r2(plotX - 31),
-        y: U.r2(plotY + plotH / 2),
-        "text-anchor": "middle",
-        transform: "rotate(-90 " + U.r2(plotX - 31) + " " + U.r2(plotY + plotH / 2) + ")",
-        className: "k-mono",
-        "font-size": 8.6,
-        fill: T.inkMuted,
-      }),
-      ctx.text(
-        rawTrans.length > 24
-          ? "Transition Round (24 of " + rawTrans.length + " sampled)"
-          : "Transition Round",
-        {
-          x: U.r2(plotX + plotW / 2),
-          y: U.r2(plotY + plotH + 30),
-          "text-anchor": "middle",
-          className: "k-mono",
-          "font-size": 8.6,
-          fill: T.inkMuted,
+        fill: T.strata,
+        stroke: T.ruleSoft,
+        "stroke-width": 0.75,
+      });
+
+      let lx = plotX;
+      const legFs = w < 500 ? 7.4 : 7.8;
+      moveKeys.forEach((mk) => {
+        el(frame, "rect", {
+          x: U.r2(lx),
+          y: 5.5,
+          width: 7.5,
+          height: 7.5,
+          rx: 1.2,
+          fill: mk.col,
+          "fill-opacity": mk.anch ? 0.34 : 0.88,
+        });
+        el(
+          frame,
+          "text",
+          {
+            x: U.r2(lx + 11),
+            y: 12.2,
+            fill: T.ink,
+            "font-family": T.fontMono,
+            "font-size": legFs,
+          },
+          mk.label
+        );
+        lx += 11 + U.approxTextWidth(mk.label, legFs, true) + 12;
+      });
+
+      for (let tv = 0; tv <= yTickMax; tv += yStep) {
+        const yy = mapY(tv);
+        el(frame, "line", {
+          x1: U.r2(plotX),
+          y1: U.r2(yy),
+          x2: U.r2(plotX + plotW),
+          y2: U.r2(yy),
+          stroke: T.ruleSoft,
+          "stroke-width": 0.65,
+        });
+        el(
+          frame,
+          "text",
+          {
+            x: U.r2(plotX - 6),
+            y: U.r2(yy + 3),
+            "text-anchor": "end",
+            fill: T.inkFaint,
+            "font-family": T.fontMono,
+            "font-size": 7.9,
+          },
+          String(tv)
+        );
+      }
+
+      el(frame, "line", {
+        x1: U.r2(plotX),
+        y1: U.r2(plotY + plotH),
+        x2: U.r2(plotX + plotW),
+        y2: U.r2(plotY + plotH),
+        stroke: T.inkMuted,
+        "stroke-width": 0.85,
+      });
+
+      const tickSlots =
+        rows.length > 12 ? U.sampleIndices(rows.length, 9, []) : rows.map((_, i) => i);
+      tickSlots.forEach((slotIdx) => {
+        const row = rows[slotIdx];
+        const cxBar = plotX + (slotIdx + 0.5) * slotW;
+        const isEcp = row.rawIdx === ecpRawIdx;
+        const isNow = row.rawIdx === nowRawIdx;
+        el(
+          frame,
+          "text",
+          {
+            x: U.r2(cxBar),
+            y: U.r2(plotY + plotH + 14),
+            "text-anchor": "middle",
+            fill: isEcp || isNow ? T.ochre : T.inkMuted,
+            "font-family": T.fontMono,
+            "font-size": 8.0,
+            "font-weight": isEcp || isNow ? 700 : 500,
+          },
+          formatRoundTag(row.round, slotIdx + 1)
+        );
+      });
+
+      const footTop = plotY + plotH + 22;
+      el(frame, "line", {
+        x1: 0,
+        y1: U.r2(footTop),
+        x2: U.r2(w),
+        y2: U.r2(footTop),
+        stroke: T.ruleSoft,
+        "stroke-width": 0.7,
+      });
+      footLines.forEach((line, idx) => {
+        el(
+          frame,
+          "text",
+          {
+            x: 0,
+            y: U.r2(footTop + 10.5 + idx * 10.2),
+            fill: T.inkMuted,
+            "font-family": T.fontSerif,
+            "font-style": "italic",
+            "font-size": 7.7,
+          },
+          line
+        );
+      });
+    });
+
+    panel.appendInk("bars", (ink) => {
+      rows.forEach((row, idx) => {
+        const cxBar = plotX + (idx + 0.5) * slotW;
+        let acc = 0;
+        moveKeys.forEach((mk) => {
+          const cnt = row[mk.key];
+          if (!cnt) return;
+          const yBot = mapY(acc);
+          const yTop = mapY(acc + cnt);
+          const hSeg = Math.max(1.2, yBot - yTop);
+          acc += cnt;
+          el(ink, "rect", {
+            x: U.r2(cxBar - barW / 2),
+            y: U.r2(yTop),
+            width: U.r2(barW),
+            height: U.r2(Math.max(1, hSeg - 0.8)),
+            rx: 1.2,
+            fill: mk.col,
+            "fill-opacity": mk.anch ? 0.28 : 0.88,
+            stroke: mk.anch ? T.rule : T.strata,
+            "stroke-width": mk.anch ? 0.55 : 0.7,
+          });
+          if (!mk.anch && hSeg >= 13 && barW >= 14) {
+            el(
+              ink,
+              "text",
+              {
+                x: U.r2(cxBar),
+                y: U.r2(yTop + hSeg / 2 + 3.0),
+                "text-anchor": "middle",
+                fill: T.onAccent,
+                "font-family": T.fontMono,
+                "font-size": 8.1,
+                "font-weight": 700,
+              },
+              String(cnt)
+            );
+          }
+        });
+
+        if (row.rawIdx === ecpRawIdx) {
+          el(ink, "line", {
+            x1: U.r2(cxBar),
+            y1: U.r2(plotY),
+            x2: U.r2(cxBar),
+            y2: U.r2(plotY + plotH),
+            stroke: T.ochre,
+            "stroke-width": 1.2,
+            "stroke-dasharray": "4 3",
+            "stroke-opacity": 0.75,
+          });
         }
-      )
-    );
-
-    const mustSlots = new Set(
-      [
-        ecpRawIdx >= 0 ? rows.findIndex((r) => r.rawIdx === ecpRawIdx) : -1,
-        nowRawIdx >= 0 ? rows.findIndex((r) => r.rawIdx === nowRawIdx) : -1,
-      ].filter((k) => k >= 0)
-    );
-    const rawTickSlots =
-      rows.length > 12
-        ? U.sampleIndices(rows.length, 9, Array.from(mustSlots))
-        : rows.map((_, i) => i);
-    const xTickSlots =
-      rows.length > 12
-        ? rawTickSlots.filter((slotIdx) => {
-            if (mustSlots.has(slotIdx)) return true;
-            for (const ms of mustSlots) {
-              if (Math.abs(slotIdx - ms) * slotW < 28) return false;
-            }
-            return true;
-          })
-        : rawTickSlots;
-
-    xTickSlots.forEach((slotIdx) => {
-      const row = rows[slotIdx];
-      const cx = plotX + (slotIdx + 0.5) * slotW;
-      const isEcp = row.rawIdx === ecpRawIdx;
-      const isNow = row.rawIdx === nowRawIdx;
-      svg.add(
-        ctx.text(formatRoundTag(row.round, slotIdx + 1), {
-          x: U.r2(cx),
-          y: U.r2(plotY + plotH + 14),
-          "text-anchor": "middle",
-          className: "k-mono",
-          "font-size": 8.6,
-          fill: isEcp ? T.rose : isNow ? T.gold : T.inkDim,
-        })
-      );
+      });
     });
   }
 
-  function drawBeliefScatterPanel(svg, ctx, box, opts) {
-    const { x, y, w, h } = box;
-    const { title, profiles, bundle, focusSet, st } = opts;
+  function renderBeliefAtlasPanel(panel, bundle, state, opts) {
+    const cfg = opts || {};
+    const w = Math.max(220, U.safeNum(cfg.width, panel.rect.width));
+    const h = Math.max(220, U.safeNum(cfg.height, panel.rect.height));
+    const ctxData = extractContext(bundle, state);
+    const { profiles, focusSet, st, stanceProv } = ctxData;
 
-    svg.add(
-      U.drawPanel(ctx, x, y, w, h, {
-        title,
-        rightText: "Size ∝ R² · a=1.5, u=0.72",
-        rightColor: T.cyan,
-      })
-    );
+    panel.clearInk();
+    const activeEntities = [];
 
     if (!profiles.length) {
-      svg.add(
-        U.drawEmptyState(ctx, x + 14, y + 42, w - 28, h - 56, "No agent belief-engine profiles")
-      );
+      panel.mountFrame("empty-belief:" + w + "x" + h + ":" + T.name, (frame) => {
+        drawPanelEmpty(frame, w, h, "No Belief Engine speaker profiles available");
+      });
+      panel.pruneEntities(activeEntities);
       return;
     }
 
+    const profMap = Glyphs.buildSpeakerProfileMap(bundle || {});
+    const padTop = cfg.inBroadsheet ? 0 : 6;
+    const padRight = cfg.inBroadsheet ? 0 : 8;
+    const padLeft = cfg.inBroadsheet ? 0 : 6;
+    const showKey = h >= 330;
+    const keyH = showKey ? (cfg.inBroadsheet ? 64 : 70) : 0;
+
+    const cx0 = 36 + padLeft;
+    const cy0 = 38 + padTop;
+    const cw = Math.max(140, w - cx0 - 8 - padRight);
+    const ch = Math.max(120, h - cy0 - 30 - keyH);
+
+    const aVals = profiles.map((p) => U.safeNum(p.anchoring_a, 0));
+    const uVals = profiles.map((p) => U.safeNum(p.uptake_u, 0));
+    const aMax = Math.max(5.0, ...aVals.map((v) => v * 1.12));
+    const uMax = Math.max(4.2, ...uVals.map((v) => v * 1.24));
+    const sxA = (a) => cx0 + U.clamp(a / aMax, 0, 1) * cw;
+    const syU = (u) => cy0 + ch - U.clamp(u / uMax, 0, 1) * ch;
+
+    const cutAX = sxA(1.5);
+    const cutUY = syU(0.72);
     const archOrder = [
       "Anchored Holdout",
       "Balanced Deliberator",
@@ -1150,451 +1025,512 @@
       "Unexplained Drifter",
       "Low-Signal Moderate",
     ];
-    const presentArch = new Set(profiles.map((p) => resolveArchetype(p)));
-    const activeArch = archOrder.filter((a) => presentArch.has(a));
-
-    const legY = y + 43;
-    const legFs = activeArch.length >= 4 ? 8.1 : 8.6;
-    const legGap = activeArch.length >= 4 ? 10 : 14;
-    let legX = x + 16;
-    activeArch.forEach((arch) => {
-      const col = archetypeColor(arch);
-      const itemW = 12 + U.approxTextWidth(arch, legFs, false);
-      if (legX + itemW > x + w - 12) return;
-      svg.add(
-        ctx.el("circle", {
-          cx: U.r2(legX + 4),
-          cy: U.r2(legY),
-          r: 3.6,
-          fill: col,
-          stroke: T.panel,
-          "stroke-width": 0.8,
-        }),
-        ctx.text(arch, {
-          x: U.r2(legX + 11),
-          y: U.r2(legY),
-          dy: "0.35em",
-          className: "k-sans",
-          "font-size": legFs,
-          "font-weight": "600",
-          fill: T.inkMuted,
-        })
-      );
-      legX += itemW + legGap;
-    });
-
-    const scX = x + 48;
-    const scY = y + 57;
-    const scW = w - 64;
-    const scH = h - 101;
-
-    const aVals = profiles.map((p) => U.safeNum(p.anchoring_a, 0));
-    const uVals = profiles.map((p) => U.safeNum(p.uptake_u, 0));
-    const aMax = Math.max(3.2, ...aVals) * 1.14;
-    const uMax = Math.max(1.6, ...uVals) * 1.16;
-    const aMin = -0.05 * aMax;
-    const uMin = -0.06 * uMax;
-    const aSpan = Math.max(1e-3, aMax - aMin);
-    const uSpan = Math.max(1e-3, uMax - uMin);
-
-    const mapA = (a) => scX + ((U.clamp(a, aMin, aMax) - aMin) / aSpan) * scW;
-    const mapU = (u) => scY + scH - ((U.clamp(u, uMin, uMax) - uMin) / uSpan) * scH;
-
-    const qAX = mapA(1.5);
-    const qUY = mapU(0.72);
-
-    svg.add(
-      ctx.el("rect", {
-        x: U.r2(scX),
-        y: U.r2(scY),
-        width: U.r2(Math.max(0, qAX - scX)),
-        height: U.r2(Math.max(0, qUY - scY)),
-        fill: T.emerald,
-        "fill-opacity": 0.055,
-      }),
-      ctx.el("rect", {
-        x: U.r2(qAX),
-        y: U.r2(scY),
-        width: U.r2(Math.max(0, scX + scW - qAX)),
-        height: U.r2(Math.max(0, qUY - scY)),
-        fill: T.palette[0],
-        "fill-opacity": 0.055,
-      }),
-      ctx.el("rect", {
-        x: U.r2(scX),
-        y: U.r2(qUY),
-        width: U.r2(Math.max(0, qAX - scX)),
-        height: U.r2(Math.max(0, scY + scH - qUY)),
-        fill: T.inkDim,
-        "fill-opacity": 0.035,
-      }),
-      ctx.el("rect", {
-        x: U.r2(qAX),
-        y: U.r2(qUY),
-        width: U.r2(Math.max(0, scX + scW - qAX)),
-        height: U.r2(Math.max(0, scY + scH - qUY)),
-        fill: T.violet,
-        "fill-opacity": 0.06,
-      })
-    );
-
-    U.niceTicks(0, aMax, 5).forEach((av) => {
-      const gx = mapA(av);
-      if (gx < scX - 1 || gx > scX + scW + 1) return;
-      svg.add(
-        ctx.el("line", {
-          x1: U.r2(gx),
-          y1: U.r2(scY),
-          x2: U.r2(gx),
-          y2: U.r2(scY + scH),
-          stroke: T.grid,
-          "stroke-width": 0.8,
-        }),
-        ctx.text(U.fmt(av, 1), {
-          x: U.r2(gx),
-          y: U.r2(scY + scH + 14),
-          "text-anchor": "middle",
-          className: "k-mono",
-          "font-size": 8.6,
-          fill: T.inkDim,
-        })
-      );
-    });
-
-    U.niceTicks(0, uMax, 5).forEach((uv) => {
-      const gy = mapU(uv);
-      if (gy < scY - 1 || gy > scY + scH + 1) return;
-      svg.add(
-        ctx.el("line", {
-          x1: U.r2(scX),
-          y1: U.r2(gy),
-          x2: U.r2(scX + scW),
-          y2: U.r2(gy),
-          stroke: T.grid,
-          "stroke-width": 0.8,
-        }),
-        ctx.text(U.fmt(uv, 2), {
-          x: U.r2(scX - 7),
-          y: U.r2(gy),
-          dy: "0.35em",
-          "text-anchor": "end",
-          className: "k-mono",
-          "font-size": 8.6,
-          fill: T.inkDim,
-        })
-      );
-    });
+    const presentSet = new Set(profiles.map((p) => resolveArchetype(p)));
+    const presentArchs = archOrder.filter((a) => presentSet.has(a));
+    const lowR2Count = profiles.filter((p) => {
+      const hasR2 = p.belief_fit_r2 != null && Number.isFinite(Number(p.belief_fit_r2));
+      return hasR2 && Number(p.belief_fit_r2) < 0.25;
+    }).length;
 
     const tlTxt = "High-Uptake / Drifters";
     const trTxt = "Balanced Deliberators";
     const blTxt = "Low-Signal Moderates";
     const brTxt = "Anchored Holdouts";
-    const blY = Math.min(scY + scH - 8, qUY + 13);
-    const brY = Math.min(scY + scH - 8, qUY + 13);
+    const blAnchorEnd = cutAX - cx0 >= 122;
 
-    svg.add(
-      ctx.el("line", {
-        x1: U.r2(qAX),
-        y1: U.r2(scY),
-        x2: U.r2(qAX),
-        y2: U.r2(scY + scH),
-        stroke: T.hairline,
-        "stroke-opacity": 0.55,
-        "stroke-dasharray": "4 3",
-        "stroke-width": 1.1,
-      }),
-      ctx.el("line", {
-        x1: U.r2(scX),
-        y1: U.r2(qUY),
-        x2: U.r2(scX + scW),
-        y2: U.r2(qUY),
-        stroke: T.hairline,
-        "stroke-opacity": 0.55,
-        "stroke-dasharray": "4 3",
-        "stroke-width": 1.1,
-      }),
-      ctx.text(tlTxt, {
-        x: U.r2(scX + 7),
-        y: U.r2(scY + 13),
-        className: "k-sans",
-        "font-size": 8.6,
-        "font-weight": "700",
-        fill: T.emerald,
-      }),
-      ctx.text(trTxt, {
-        x: U.r2(scX + scW - 7),
-        y: U.r2(scY + 13),
-        "text-anchor": "end",
-        className: "k-sans",
-        "font-size": 8.6,
-        "font-weight": "700",
-        fill: T.palette[0],
-      }),
-      ctx.text(blTxt, {
-        x: U.r2(scX + 7),
-        y: U.r2(blY),
-        className: "k-sans",
-        "font-size": 8.4,
-        "font-weight": "600",
-        fill: T.inkDim,
-      }),
-      ctx.text(brTxt, {
-        x: U.r2(scX + scW - 7),
-        y: U.r2(brY),
-        "text-anchor": "end",
-        className: "k-sans",
-        "font-size": 8.6,
-        "font-weight": "700",
-        fill: T.violet,
-      }),
-      ctx.text("Prior Anchoring (a) →", {
-        x: U.r2(scX + scW / 2),
-        y: U.r2(scY + scH + 30),
-        "text-anchor": "middle",
-        className: "k-mono",
-        "font-size": 8.8,
-        fill: T.inkMuted,
-      }),
-      ctx.text("Evidence Uptake (u) →", {
-        x: U.r2(scX - 34),
-        y: U.r2(scY + scH / 2),
-        "text-anchor": "middle",
-        transform: "rotate(-90 " + U.r2(scX - 34) + " " + U.r2(scY + scH / 2) + ")",
-        className: "k-mono",
-        "font-size": 8.8,
-        fill: T.inkMuted,
-      }),
-      ctx.el("rect", {
-        x: U.r2(scX),
-        y: U.r2(scY),
-        width: U.r2(scW),
-        height: U.r2(scH),
-        fill: "none",
-        stroke: T.borderStrong,
-        "stroke-opacity": 0.45,
-        "stroke-width": 1,
-      })
-    );
+    panel.mountFrame(
+      "belief:" + w + "x" + h + ":" + U.r2(aMax) + ":" + U.r2(uMax) + ":" + stanceProv.key + ":" + T.name,
+      (frame) => {
+        const stampTxt = "STANCE: " + stanceProv.label;
+        const stampFs = 7.7;
+        const stampW = Math.ceil(U.approxTextWidth(stampTxt, stampFs, true) + (stanceProv.caution ? 22 : 14));
+        const stampX = Math.max(cx0, w - padRight - stampW);
+        el(frame, "rect", {
+          x: U.r2(stampX),
+          y: U.r2(1 + padTop),
+          width: U.r2(stampW),
+          height: 16,
+          rx: 1.5,
+          fill: stanceProv.soft,
+          stroke: stanceProv.caution ? T.ochre : stanceProv.color,
+          "stroke-dasharray": stanceProv.caution ? "3 2" : null,
+          "stroke-width": 0.85,
+        });
+        if (stanceProv.caution) {
+          el(frame, "polygon", {
+            points: trianglePoints(stampX + 8.5, 9.2 + padTop, 3.1),
+            fill: T.ochre,
+          });
+        }
+        el(
+          frame,
+          "text",
+          {
+            x: U.r2(stampX + (stanceProv.caution ? 15 : 7)),
+            y: U.r2(11.8 + padTop),
+            fill: stanceProv.caution ? T.ink : stanceProv.color,
+            "font-family": T.fontMono,
+            "font-size": stampFs,
+            "font-weight": 700,
+          },
+          stampTxt
+        );
 
-    const metaSpeakers = Array.isArray(bundle && bundle.speakers) ? bundle.speakers : [];
-    const speakerById = new Map();
-    metaSpeakers.forEach((sp) => speakerById.set(Number(sp.id), sp));
+        const r2Note =
+          lowR2Count > 0
+            ? lowR2Count + "/" + profiles.length + " dashed ghost (R² < 0.25)"
+            : "All fits R² ≥ 0.25";
+        el(
+          frame,
+          "text",
+          {
+            x: U.r2(cx0),
+            y: U.r2(11.8 + padTop),
+            fill: lowR2Count > 0 ? T.inkMuted : T.viridian,
+            "font-family": T.fontMono,
+            "font-size": 7.6,
+            "font-weight": 600,
+          },
+          r2Note
+        );
 
-    const sortedProfiles = profiles
-      .map((p, idx) => ({
-        p,
-        idx,
-        sid: p.speaker_id != null ? Number(p.speaker_id) : idx,
-        aVal: U.safeNum(p.anchoring_a, 0),
-        uVal: U.safeNum(p.uptake_u, 0),
-      }))
-      .sort((x1, x2) => x1.aVal - x2.aVal || x1.uVal - x2.uVal || x1.sid - x2.sid);
+        let archX = cx0;
+        const archFs = presentArchs.length >= 4 ? 7.7 : 8.1;
+        presentArchs.forEach((ar) => {
+          const col = archetypeColor(ar);
+          const itemW = 11 + U.approxTextWidth(ar, archFs, false);
+          if (archX + itemW > w - padRight - 4) return;
+          el(frame, "circle", { cx: U.r2(archX + 3.5), cy: U.r2(27 + padTop), r: 3.1, fill: col });
+          el(
+            frame,
+            "text",
+            {
+              x: U.r2(archX + 10),
+              y: U.r2(29.8 + padTop),
+              fill: T.ink,
+              "font-family": T.fontSans,
+              "font-size": archFs,
+              "font-weight": 600,
+            },
+            ar
+          );
+          archX += itemW + 13;
+        });
 
-    const placedDots = [];
-    const dotLabelItems = [];
-    const dotObstacles = [];
+        el(frame, "rect", {
+          x: U.r2(cx0),
+          y: U.r2(cy0),
+          width: U.r2(cw),
+          height: U.r2(ch),
+          fill: T.strata,
+          stroke: T.rule,
+          "stroke-width": 0.8,
+        });
 
-    sortedProfiles.forEach((entry, rankIdx) => {
-      const { p, sid, aVal, uVal } = entry;
-      const baseX = U.clamp(mapA(aVal), scX + 8, scX + scW - 8);
-      const baseY = U.clamp(mapU(uVal), scY + 10, scY + scH - 10);
+        el(frame, "rect", {
+          x: U.r2(cx0),
+          y: U.r2(cy0),
+          width: U.r2(Math.max(0, cutAX - cx0)),
+          height: U.r2(Math.max(0, cutUY - cy0)),
+          fill: T.viridian,
+          "fill-opacity": 0.045,
+        });
+        el(frame, "rect", {
+          x: U.r2(cutAX),
+          y: U.r2(cy0),
+          width: U.r2(Math.max(0, cx0 + cw - cutAX)),
+          height: U.r2(Math.max(0, cutUY - cy0)),
+          fill: T.indigo,
+          "fill-opacity": 0.045,
+        });
+        el(frame, "rect", {
+          x: U.r2(cutAX),
+          y: U.r2(cutUY),
+          width: U.r2(Math.max(0, cx0 + cw - cutAX)),
+          height: U.r2(Math.max(0, cy0 + ch - cutUY)),
+          fill: T.aubergine,
+          "fill-opacity": 0.05,
+        });
 
-      let px = baseX;
-      let py = baseY;
-      const hasOverlap = placedDots.some((d) => Math.hypot(baseX - d.x, baseY - d.y) < 4.0);
-      if (hasOverlap) {
-        const jRadii = [5.5, 8.5, 12.0, 16.0, 20.5];
-        let found = false;
-        for (let rIdx = 0; rIdx < jRadii.length && !found; rIdx++) {
-          const jr = jRadii[rIdx];
-          for (let step = 0; step < 12; step++) {
-            const ang = rankIdx * 2.39996 + (step / 12) * Math.PI * 2;
-            const cx = U.clamp(baseX + Math.cos(ang) * jr, scX + 8, scX + scW - 8);
-            const cy = U.clamp(baseY + Math.sin(ang) * jr, scY + 10, scY + scH - 10);
-            if (!placedDots.some((d) => Math.hypot(cx - d.x, cy - d.y) < 6.0)) {
-              px = cx;
-              py = cy;
-              found = true;
-              break;
-            }
+        el(frame, "line", {
+          x1: U.r2(cutAX),
+          y1: U.r2(cy0),
+          x2: U.r2(cutAX),
+          y2: U.r2(cy0 + ch),
+          stroke: T.inkFaint,
+          "stroke-width": 0.9,
+          "stroke-dasharray": "4 3",
+        });
+        el(frame, "line", {
+          x1: U.r2(cx0),
+          y1: U.r2(cutUY),
+          x2: U.r2(cx0 + cw),
+          y2: U.r2(cutUY),
+          stroke: T.inkFaint,
+          "stroke-width": 0.9,
+          "stroke-dasharray": "4 3",
+        });
+
+        for (let av = 0; av <= Math.floor(aMax); av += 1) {
+          const xx = sxA(av);
+          el(frame, "line", {
+            x1: U.r2(xx),
+            y1: U.r2(cy0),
+            x2: U.r2(xx),
+            y2: U.r2(cy0 + ch),
+            stroke: T.ruleSoft,
+            "stroke-width": 0.6,
+          });
+          if (av % 2 === 0 || av === 1) {
+            el(
+              frame,
+              "text",
+              {
+                x: U.r2(xx),
+                y: U.r2(cy0 + ch + 13),
+                "text-anchor": "middle",
+                fill: T.inkFaint,
+                "font-family": T.fontMono,
+                "font-size": 7.9,
+              },
+              av.toFixed(1)
+            );
           }
         }
+        for (let uv = 0; uv <= Math.floor(uMax); uv += 1) {
+          const yy = syU(uv);
+          el(frame, "line", {
+            x1: U.r2(cx0),
+            y1: U.r2(yy),
+            x2: U.r2(cx0 + cw),
+            y2: U.r2(yy),
+            stroke: T.ruleSoft,
+            "stroke-width": 0.6,
+          });
+          el(
+            frame,
+            "text",
+            {
+              x: U.r2(cx0 - 6),
+              y: U.r2(yy + 3),
+              "text-anchor": "end",
+              fill: T.inkFaint,
+              "font-family": T.fontMono,
+              "font-size": 7.9,
+            },
+            uv.toFixed(1)
+          );
+        }
+
+        el(
+          frame,
+          "text",
+          {
+            x: U.r2(cx0 + 8),
+            y: U.r2(cy0 + 14),
+            fill: T.viridian,
+            "font-family": T.fontSerif,
+            "font-style": "italic",
+            "font-size": 9.3,
+            "font-weight": 700,
+          },
+          tlTxt
+        );
+        el(
+          frame,
+          "text",
+          {
+            x: U.r2(cx0 + cw - 8),
+            y: U.r2(cy0 + 14),
+            "text-anchor": "end",
+            fill: T.indigo,
+            "font-family": T.fontSerif,
+            "font-style": "italic",
+            "font-size": 9.3,
+            "font-weight": 700,
+          },
+          trTxt
+        );
+        el(
+          frame,
+          "text",
+          {
+            x: U.r2(blAnchorEnd ? cutAX - 8 : cx0 + 8),
+            y: U.r2(cy0 + ch - 7),
+            "text-anchor": blAnchorEnd ? "end" : "start",
+            fill: T.inkMuted,
+            "font-family": T.fontSerif,
+            "font-style": "italic",
+            "font-size": 8.9,
+          },
+          blTxt
+        );
+        el(
+          frame,
+          "text",
+          {
+            x: U.r2(cx0 + cw - 8),
+            y: U.r2(Math.min(cy0 + ch - 8, cutUY + 14)),
+            "text-anchor": "end",
+            fill: T.aubergine,
+            "font-family": T.fontSerif,
+            "font-style": "italic",
+            "font-size": 9.3,
+            "font-weight": 700,
+          },
+          brTxt
+        );
+
+        el(
+          frame,
+          "text",
+          {
+            x: U.r2(cx0 + cw / 2),
+            y: U.r2(cy0 + ch + 25),
+            "text-anchor": "middle",
+            fill: T.inkMuted,
+            "font-family": T.fontMono,
+            "font-size": 8.1,
+          },
+          "Prior Anchoring (a)  →"
+        );
+        el(
+          frame,
+          "text",
+          {
+            x: 11,
+            y: U.r2(cy0 + ch / 2),
+            "text-anchor": "middle",
+            transform: "rotate(-90 11 " + U.r2(cy0 + ch / 2) + ")",
+            fill: T.inkMuted,
+            "font-family": T.fontMono,
+            "font-size": 8.1,
+          },
+          "Evidence Uptake (u)  →"
+        );
+
+        if (showKey) {
+          Glyphs.drawLupiGlyphKey(frame, padLeft, cy0 + ch + 30, w - padLeft - padRight, {
+            arcLabel: "Outer arc closes continuously as Prior Anchoring a rises",
+            auraLabel: "Halo & size scale with Evidence Uptake u & fit R²",
+            stateLabel: "Solid = Fit R² ≥ 0.25 · Dashed ghost = Low R² (< 0.25) fit",
+            showRoles: false,
+          });
+        }
+      }
+    );
+
+    const placedDots = [];
+    const scatterLabels = [];
+
+    profiles.forEach((prof, idx) => {
+      const sid = prof.speaker_id != null ? Number(prof.speaker_id) : idx;
+      const aV = U.safeNum(prof.anchoring_a, 0);
+      const uV = U.safeNum(prof.uptake_u, 0);
+      const hasR2 = prof.belief_fit_r2 != null && Number.isFinite(Number(prof.belief_fit_r2));
+      const r2Val = hasR2 ? U.clamp(Number(prof.belief_fit_r2), 0, 1) : 0.3;
+      const lowConf = hasR2 && r2Val < 0.25;
+      const focused = focusSet.has(sid);
+      const dimmed = focusSet.size > 0 && !focused;
+
+      let px = U.clamp(sxA(aV), cx0 + 12, cx0 + cw - 12);
+      let py = U.clamp(syU(uV), cy0 + 26, cy0 + ch - 12);
+      for (let attempt = 0; attempt < 10; attempt++) {
+        if (!placedDots.some((d) => Math.hypot(d.x - px, d.y - py) < 10)) break;
+        const ang = (idx * 2.39996 + attempt * 1.05) % (Math.PI * 2);
+        px = U.clamp(sxA(aV) + Math.cos(ang) * (7.5 + attempt * 2.6), cx0 + 12, cx0 + cw - 12);
+        py = U.clamp(syU(uV) + Math.sin(ang) * (7.5 + attempt * 2.6), cy0 + 26, cy0 + ch - 12);
       }
       placedDots.push({ x: px, y: py });
 
-      const r2Val = U.clamp(U.safeNum(p.belief_fit_r2, 0.4), 0, 1);
-      const arch = resolveArchetype(p);
+      const arch = resolveArchetype(prof);
       const col = archetypeColor(arch);
-      const focused = focusSet.has(sid);
-      const dimmed = focusSet.size > 0 && !focused;
-      const rad = (focused ? 2 : 0) + 4.4 + r2Val * 5.0;
-      const alpha = dimmed ? 0.2 : 0.92;
-      const clickAttrs =
-        typeof st.onFocusSpeaker === "function"
-          ? {
-              className: "k-hit",
-              onClick: (e) => st.onFocusSpeaker(sid, !!(e && e.shiftKey)),
-            }
-          : {};
+      const spProf = profMap.get(sid) || {};
+      const shortNm = spProf.shortName || prof.speaker || "Agent " + (idx + 1);
+      const eid = "spk:" + sid;
+      activeEntities.push(eid);
 
-      svg.add(
-        ctx.el("g", clickAttrs, [
-          focused
-            ? ctx.el("circle", {
-                cx: U.r2(px),
-                cy: U.r2(py),
-                r: U.r2(rad + 4.5),
-                fill: col,
-                "fill-opacity": 0.22,
-              })
-            : null,
-          ctx.el("circle", {
-            cx: U.r2(px),
-            cy: U.r2(py),
-            r: U.r2(rad),
-            fill: col,
-            "fill-opacity": U.r2(alpha * 0.86),
-            stroke: focused ? T.inkStrong : T.panel,
-            "stroke-opacity": alpha,
-            "stroke-width": focused ? 2 : 1.25,
-          }),
-        ])
+      const onClickFn =
+        typeof st.onFocusSpeaker === "function"
+          ? (e) => st.onFocusSpeaker(sid, !!(e && e.shiftKey))
+          : null;
+
+      panel.syncEntity(
+        eid,
+        {
+          x: px,
+          y: py,
+          contentKey:
+            arch +
+            ":" +
+            U.r2(aV) +
+            ":" +
+            U.r2(uV) +
+            ":" +
+            U.r2(r2Val) +
+            ":" +
+            (focused ? "F" : dimmed ? "D" : "N") +
+            ":" +
+            T.name,
+        },
+        (g) => {
+          if (dimmed) Svg.setAttr(g, "opacity", 0.24);
+          if (focused) {
+            el(g, "circle", {
+              cx: 0,
+              cy: 0,
+              r: 12.5,
+              fill: col,
+              "fill-opacity": 0.14,
+              stroke: T.inkStrong,
+              "stroke-width": 1.2,
+              "stroke-dasharray": "2.5 2",
+            });
+          }
+          Glyphs.drawVoiceGlyph(g, {
+            cx: 0,
+            cy: 0,
+            role: spProf.role || spProf.triadRole || "Consensus",
+            isProcedural: Boolean(spProf.isProcedural),
+            anchoringNorm: U.clamp(aV / aMax, 0.06, 1.0),
+            uptakeNorm: U.clamp(uV / uMax, 0.08, 1.0),
+            active: true,
+            r2: hasR2 ? r2Val : null,
+            lowConfidence: lowConf,
+            baseRadius: 4.7 + 2.0 * r2Val + (focused ? 1.1 : 0),
+            color: col,
+            entityId: eid,
+            onClick: onClickFn,
+          });
+        }
       );
 
-      dotObstacles.push({
-        x: px - rad - 1.5,
-        y: py - rad - 1.5,
-        w: (rad + 1.5) * 2,
-        h: (rad + 1.5) * 2,
-        pad: 1,
-        weight: 1800,
-      });
-
-      const metaSp = speakerById.get(sid);
-      dotLabelItems.push({
-        x: px,
-        y: py,
-        dotR: rad,
-        text: U.speakerName(metaSp || p, 12),
-        color: col,
+      const lbl = U.trunc(shortNm, 11);
+      scatterLabels.push({
+        sid,
+        txt: lbl,
+        col,
+        lowConf,
         focused,
         dimmed,
-        priority: (focused ? 200 : 0) + r2Val * 50 + aVal * 10 + uVal * 10,
-        fontSize: 8.6,
-        padX: 5,
-        padY: 2.8,
+        onClick: onClickFn,
+        ax: px,
+        ay: py,
+        w: U.approxTextWidth(lbl, 8.3, false) + 12,
+        h: 14.5,
+        priority: (focused ? 400 : 0) + (aV > 1.5 || uV > 0.72 ? 120 : 40 + idx),
+        preferredAngles:
+          uV < 0.6 && aV < 1.0
+            ? [-18, 0, 18, -42, 38, -68, 62, 12]
+            : [0, -28, 28, 180, -86, 86, 150, -150],
       });
     });
 
-    const labelSet =
-      dotLabelItems.length <= 14
-        ? dotLabelItems
-        : dotLabelItems
+    const labelCandidates =
+      scatterLabels.length <= 14
+        ? scatterLabels
+        : scatterLabels
             .slice()
             .sort((a, b) => b.priority - a.priority)
             .slice(0, 14);
 
-    const tlW = U.approxTextWidth(tlTxt, 8.6, false) + 8;
-    const trW = U.approxTextWidth(trTxt, 8.6, false) + 8;
-    const blW = U.approxTextWidth(blTxt, 8.4, false) + 8;
-    const brW = U.approxTextWidth(brTxt, 8.6, false) + 8;
-    const quadObstacles = [
-      { x: scX + 4, y: scY + 3, w: tlW, h: 15, pad: 2, weight: 8000, blockLeader: true },
-      { x: scX + scW - trW - 4, y: scY + 3, w: trW, h: 15, pad: 2, weight: 8000, blockLeader: true },
-      { x: scX + 4, y: blY - 10, w: blW, h: 14, pad: 2, weight: 8000, blockLeader: true },
-      { x: scX + scW - brW - 4, y: brY - 10, w: brW, h: 14, pad: 2, weight: 8000, blockLeader: true },
-      ...dotObstacles,
+    const tlW = U.approxTextWidth(tlTxt, 9.3, false) + 12;
+    const trW = U.approxTextWidth(trTxt, 9.3, false) + 12;
+    const blW = U.approxTextWidth(blTxt, 8.9, false) + 12;
+    const brW = U.approxTextWidth(brTxt, 9.3, false) + 12;
+    const brY = Math.min(cy0 + ch - 8, cutUY + 14);
+
+    const quadObs = [
+      { x: cx0 + 4, y: cy0 + 2, w: tlW, h: 17 },
+      { x: cx0 + cw - trW - 4, y: cy0 + 2, w: trW, h: 17 },
+      { x: blAnchorEnd ? cutAX - blW - 4 : cx0 + 4, y: cy0 + ch - 20, w: blW, h: 17 },
+      { x: cx0 + cw - brW - 4, y: brY - 12, w: brW, h: 17 },
+      ...placedDots.map((d) => ({ x: d.x - 10, y: d.y - 10, w: 20, h: 20 })),
     ];
 
-    const placedScatter = solveScatterLabels(
-      labelSet,
-      { x: scX + 3, y: scY + 17, w: scW - 6, h: scH - 20 },
-      quadObstacles,
-      qAX,
-      qUY
+    const solved = Glyphs.solveBoxLabels(
+      labelCandidates,
+      { x: cx0 + 6, y: cy0 + 20, w: cw - 12, h: ch - 25 },
+      quadObs
     );
 
-    placedScatter.forEach((pl) => {
-      const it = pl.it;
-      if (pl.dist > it.dotR + 2) {
-        const dx = pl.ax - it.x;
-        const dy = pl.ay - it.y;
-        const len = Math.max(1, Math.hypot(dx, dy));
-        const sx = it.x + (dx / len) * (it.dotR + 1);
-        const sy = it.y + (dy / len) * (it.dotR + 1);
-        svg.add(
-          ctx.el("line", {
-            x1: U.r2(sx),
-            y1: U.r2(sy),
-            x2: U.r2(pl.ax),
-            y2: U.r2(pl.ay),
-            stroke: it.color,
-            "stroke-opacity": it.dimmed ? 0.14 : 0.45,
-            "stroke-width": 0.9,
-          })
+    panel.appendInk("leaders-labels", (ink) => {
+      solved.forEach((pl) => {
+        const bx = pl.box.x + pl.box.w / 2;
+        const by = pl.box.y + pl.box.h / 2;
+        const leaderCol = pl.col === T.stone ? T.inkFaint : pl.col;
+        const lNode = Glyphs.curvedLeader(ink, pl.ax, pl.ay, bx, by, leaderCol);
+        if (pl.dimmed) Svg.setAttr(lNode, "stroke-opacity", 0.16);
+        const tagAttrs = pl.onClick ? { className: "k-hit", onClick: pl.onClick } : {};
+        if (pl.dimmed) tagAttrs.opacity = 0.34;
+        const tagG = el(ink, "g", tagAttrs);
+        el(tagG, "rect", {
+          x: U.r2(pl.box.x),
+          y: U.r2(pl.box.y),
+          width: U.r2(pl.box.w),
+          height: U.r2(pl.box.h),
+          rx: 1.8,
+          fill: T.paper,
+          "fill-opacity": 0.95,
+          stroke: pl.focused ? T.inkStrong : pl.col === T.stone ? T.rule : pl.col,
+          "stroke-dasharray": pl.lowConf && !pl.focused ? "2.4 1.8" : null,
+          "stroke-width": pl.focused ? 1.25 : 0.75,
+        });
+        el(
+          tagG,
+          "text",
+          {
+            x: U.r2(bx),
+            y: U.r2(pl.box.y + 10.2),
+            "text-anchor": "middle",
+            fill: pl.col === T.stone ? T.ink : pl.col,
+            "font-family": T.fontSans,
+            "font-size": 8.3,
+            "font-weight": pl.focused ? 700 : 600,
+          },
+          pl.txt
         );
-      }
-      svg.add(
-        ctx.el("rect", {
-          x: U.r2(pl.lx),
-          y: U.r2(pl.ly),
-          width: U.r2(pl.w),
-          height: U.r2(pl.h),
-          rx: 3,
-          fill: T.panel,
-          "fill-opacity": it.dimmed ? 0.3 : 0.93,
-          stroke: it.color,
-          "stroke-opacity": it.dimmed ? 0.18 : 0.58,
-          "stroke-width": 0.85,
-        }),
-        ctx.text(it.text, {
-          x: U.r2(pl.lx + pl.w / 2),
-          y: U.r2(pl.ly + pl.h / 2),
-          dy: "0.35em",
-          "text-anchor": "middle",
-          className: "k-sans",
-          "font-size": it.fs,
-          "font-weight": "600",
-          fill: T.ink,
-          opacity: it.dimmed ? 0.35 : 0.97,
-        })
-      );
+      });
     });
+
+    panel.pruneEntities(activeEntities);
   }
 
-  function drawStanceTrajectoriesPanel(svg, ctx, box, opts) {
-    const { x, y, w, h } = box;
-    const { iData, bundle, roundsArr, decMargin, focusSet, time, st, stanceSrc } = opts;
+  function renderStancesPanel(panel, bundle, state, opts) {
+    const cfg = opts || {};
+    const w = Math.max(220, U.safeNum(cfg.width, panel.rect.width));
+    const h = Math.max(180, U.safeNum(cfg.height, panel.rect.height));
+    const ctxData = extractContext(bundle, state);
+    const { iData, roundsArr, decMargin, focusSet, time, st } = ctxData;
 
     const obsStances = Array.isArray(iData.obs_stances) ? iData.obs_stances : [];
+    const predStances = Array.isArray(iData.pred_stances) ? iData.pred_stances : [];
     const collObs = Array.isArray(iData.collective_obs_stance) ? iData.collective_obs_stance : [];
     const nT = Math.max(obsStances.length, collObs.length);
     const nSpk = obsStances.length > 0 && Array.isArray(obsStances[0]) ? obsStances[0].length : 0;
-    const lastColl = collObs.length ? U.safeNum(collObs[collObs.length - 1], 0) : 0;
 
-    svg.add(
-      U.drawPanel(ctx, x, y, w, h, {
-        title: "D · STANCE TRAJECTORIES S(t) ∈ [−1, +1] & BOUNDARY",
-        rightText: "S̄(T)=" + signedFmt(lastColl, 2) + " · " + stanceSrc,
-        rightColor: T.inkMuted,
-      })
-    );
+    panel.clearInk();
+    panel.pruneEntities([]);
 
     if (nT < 2 || (nSpk === 0 && collObs.length < 2)) {
-      svg.add(
-        U.drawEmptyState(ctx, x + 14, y + 42, w - 28, h - 56, "No stance trajectory series available")
-      );
+      panel.mountFrame("empty-stances:" + w + "x" + h + ":" + T.name, (frame) => {
+        drawPanelEmpty(frame, w, h, "No stance trajectory series available");
+      });
       return;
     }
 
     const metaSpeakers = Array.isArray(bundle && bundle.speakers) ? bundle.speakers : [];
-    const speakerById = new Map();
-    const speakerByName = new Map();
+    const spkByName = new Map();
+    const spkById = new Map();
     metaSpeakers.forEach((sp) => {
-      speakerById.set(Number(sp.id), sp);
-      if (sp.name) speakerByName.set(String(sp.name), sp);
+      if (sp && sp.name != null) spkByName.set(String(sp.name), sp);
+      if (sp && sp.id != null) spkById.set(Number(sp.id), sp);
     });
-    const iSpeakers = Array.isArray(iData.speakers) ? iData.speakers : [];
+    const profMap = Glyphs.buildSpeakerProfileMap(bundle || {});
+    const iSpeakers =
+      Array.isArray(iData.speakers) && iData.speakers.length
+        ? iData.speakers
+        : metaSpeakers.map((s) => s.name);
 
     const seriesList = [];
     for (let s = 0; s < nSpk; s++) {
@@ -1608,956 +1544,1214 @@
       }
       if (finiteVals.length < 2) continue;
 
-      const mean = finiteVals.reduce((acc, v) => acc + v, 0) / finiteVals.length;
-      const variance =
-        finiteVals.reduce((acc, v) => acc + (v - mean) * (v - mean), 0) / finiteVals.length;
-      const absEnd = Math.abs(finiteVals[finiteVals.length - 1]);
-      const shift = Math.abs(finiteVals[finiteVals.length - 1] - finiteVals[0]);
-
-      const rawName = iSpeakers[s] != null ? String(iSpeakers[s]) : null;
-      const spObj =
-        (rawName && speakerByName.get(rawName)) ||
-        speakerById.get(s) || { id: s, name: rawName || "Agent " + (s + 1) };
+      const rawName = iSpeakers[s] != null ? String(iSpeakers[s]) : "Speaker " + (s + 1);
+      const spObj = spkByName.get(rawName) || spkById.get(s) || { id: s, name: rawName };
       const sid = spObj.id != null ? Number(spObj.id) : s;
+      const prof = profMap.get(sid) || {};
+      const spread =
+        Math.max(...finiteVals) -
+        Math.min(...finiteVals) +
+        Math.abs(finiteVals[finiteVals.length - 1] || 0) * 0.4;
       const focused = focusSet.has(sid);
 
+      const predVals = [];
+      for (let t = 0; t < predStances.length; t++) {
+        const prow = predStances[t];
+        const pv = Array.isArray(prow) && prow[s] != null ? Number(prow[s]) : NaN;
+        predVals.push(Number.isFinite(pv) ? pv : null);
+      }
+
       seriesList.push({
-        idx: s,
+        colIdx: s,
         sid,
-        spObj,
-        label: U.speakerName(spObj, 11),
-        color: speakerColorForTheme(spObj.color, sid),
+        label: U.trunc(prof.shortName || rawName, 11),
         vals,
-        endVal: finiteVals[finiteVals.length - 1],
+        predVals,
+        spread,
         focused,
-        score: Math.sqrt(variance) + 0.55 * absEnd + 0.35 * shift,
       });
     }
 
     seriesList.sort((a, b) => {
       if (a.focused !== b.focused) return a.focused ? -1 : 1;
-      return b.score - a.score;
+      return b.spread - a.spread;
     });
 
-    const maxShown = Math.min(seriesList.length, Math.max(6, Math.min(8, focusSet.size)));
+    const maxShown = Math.min(seriesList.length, Math.max(6, Math.min(8, focusSet.size + 4)));
     const topSeries = seriesList.slice(0, maxShown);
     const bgSeries = seriesList.slice(maxShown);
+    const palette = Array.isArray(T.mineralPalette) && T.mineralPalette.length ? T.mineralPalette : T.palette;
+    topSeries.forEach((s, rank) => {
+      s.color = palette[rank % palette.length];
+    });
 
+    const hasFocusedPred =
+      focusSet.size > 0 &&
+      topSeries.some((s) => s.focused && s.predVals.filter((v) => v != null).length >= 2);
     const certM =
-      decMargin.certified_margin != null
-        ? U.safeNum(decMargin.certified_margin, 0)
-        : U.safeNum(decMargin.nominal_margin, 0) - U.safeNum(decMargin.q_decision, 0);
+      decMargin.certified_margin != null ? U.safeNum(decMargin.certified_margin, 0) : 0;
     const showTube = certM > 0.005 && collObs.length >= 2;
 
-    const legY = y + 43;
-    const legX = x + 46;
-    svg.add(
-      ctx.el("line", {
-        x1: U.r2(legX),
-        y1: U.r2(legY),
-        x2: U.r2(legX + 16),
-        y2: U.r2(legY),
-        stroke: T.inkStrong,
-        "stroke-width": 2.4,
-      }),
-      ctx.el("polygon", {
-        points: diamondPoints(legX + 8, legY, 3.6),
-        fill: T.inkStrong,
-        stroke: T.panel,
-        "stroke-width": 0.8,
-      }),
-      ctx.text("Collective Mean S̄(t)", {
-        x: U.r2(legX + 22),
-        y: U.r2(legY),
-        dy: "0.35em",
-        className: "k-sans",
-        "font-size": 8.9,
-        "font-weight": "600",
-        fill: T.ink,
-      }),
-      ctx.el("line", {
-        x1: U.r2(legX + 132),
-        y1: U.r2(legY),
-        x2: U.r2(legX + 148),
-        y2: U.r2(legY),
-        stroke: T.hairline,
-        "stroke-width": 1.2,
-        "stroke-dasharray": "4 3",
-      }),
-      ctx.text("Decision S = 0", {
-        x: U.r2(legX + 153),
-        y: U.r2(legY),
-        dy: "0.35em",
-        className: "k-sans",
-        "font-size": 8.9,
-        fill: T.inkMuted,
-      })
-    );
-
-    if (showTube) {
-      svg.add(
-        ctx.el("rect", {
-          x: U.r2(legX + 236),
-          y: U.r2(legY - 4),
-          width: 12,
-          height: 8,
-          rx: 1.5,
-          fill: T.emerald,
-          "fill-opacity": 0.24,
-          stroke: T.emerald,
-          "stroke-opacity": 0.65,
-          "stroke-width": 0.8,
-        }),
-        ctx.text("±ρ_CP=" + U.fmt(certM, 2), {
-          x: U.r2(legX + 253),
-          y: U.r2(legY),
-          dy: "0.35em",
-          className: "k-mono",
-          "font-size": 8.4,
-          fill: T.emerald,
-        })
-      );
-    } else {
-      svg.add(
-        ctx.text("Top " + topSeries.length + " speakers by spread", {
-          x: U.r2(x + w - 16),
-          y: U.r2(legY),
-          dy: "0.35em",
-          "text-anchor": "end",
-          className: "k-sans",
-          "font-size": 8.6,
-          fill: T.inkDim,
-        })
-      );
-    }
-
-    const labelGutterW = 88;
-    const plotX = x + 46;
-    const plotY = y + 58;
-    const plotW = Math.max(160, w - 46 - labelGutterW - 10);
-    const plotH = Math.max(120, h - 58 - 44);
-
-    const yMinDom = -1.08;
-    const yMaxDom = 1.08;
-    const mapX = (t) => plotX + (t / Math.max(1, nT - 1)) * plotW;
-    const mapY = (v) =>
-      plotY + plotH - ((U.clamp(U.safeNum(v, 0), yMinDom, yMaxDom) - yMinDom) / (yMaxDom - yMinDom)) * plotH;
-
-    [-1.0, -0.5, 0.0, 0.5, 1.0].forEach((sv) => {
-      const gy = mapY(sv);
-      const isZero = sv === 0;
-      svg.add(
-        ctx.el("line", {
-          x1: U.r2(plotX),
-          y1: U.r2(gy),
-          x2: U.r2(plotX + plotW),
-          y2: U.r2(gy),
-          stroke: isZero ? T.hairline : T.grid,
-          "stroke-opacity": isZero ? 0.72 : 1,
-          "stroke-dasharray": isZero ? "5 3" : null,
-          "stroke-width": isZero ? 1.25 : 0.85,
-        }),
-        ctx.text(sv > 0 ? "+" + U.fmt(sv, 1) : sv < 0 ? "−" + U.fmt(Math.abs(sv), 1) : "0.0", {
-          x: U.r2(plotX - 7),
-          y: U.r2(gy),
-          dy: "0.35em",
-          "text-anchor": "end",
-          className: "k-mono",
-          "font-size": 8.6,
-          "font-weight": isZero ? "700" : "400",
-          fill: isZero ? T.inkMuted : T.inkDim,
-        })
-      );
-    });
-
+    const dx0 = 36;
+    const dy0 = 22;
+    const rightGutter = 90;
+    const dw = Math.max(140, w - dx0 - rightGutter);
+    const dh = Math.max(120, h - dy0 - 30);
+    const rxD = (t) => dx0 + (nT > 1 ? (t / (nT - 1)) * dw : dw / 2);
+    const ryS = (v) => dy0 + dh / 2 - U.clamp(U.safeNum(v, 0), -1.08, 1.08) * (dh * 0.45);
     const ecpIdx = resolveEcpIdx(iData.ecp_round, roundsArr);
-    if (ecpIdx >= 0 && ecpIdx < nT) {
-      const ex = mapX(ecpIdx);
-      svg.add(
-        ctx.el("line", {
-          x1: U.r2(ex),
-          y1: U.r2(plotY),
-          x2: U.r2(ex),
-          y2: U.r2(plotY + plotH),
-          stroke: T.rose,
-          "stroke-width": 1.35,
+
+    panel.mountFrame(
+      "stances:" + w + "x" + h + ":" + nT + ":" + (hasFocusedPred ? "P" : "N") + ":" + T.name,
+      (frame) => {
+        el(frame, "line", { x1: U.r2(dx0), y1: 10, x2: U.r2(dx0 + 16), y2: 10, stroke: T.inkStrong, "stroke-width": 2.3 });
+        el(frame, "circle", { cx: U.r2(dx0 + 8), cy: 10, r: 2.8, fill: T.inkStrong });
+        el(
+          frame,
+          "text",
+          { x: U.r2(dx0 + 21), y: 12.8, fill: T.inkStrong, "font-family": T.fontMono, "font-size": 7.8, "font-weight": 700 },
+          "Mean S̄(t)"
+        );
+
+        let lx = dx0 + 86;
+        el(frame, "line", {
+          x1: U.r2(lx),
+          y1: 10,
+          x2: U.r2(lx + 14),
+          y2: 10,
+          stroke: T.inkMuted,
+          "stroke-width": 1.0,
           "stroke-dasharray": "4 3",
-          "stroke-opacity": 0.75,
-        })
-      );
-    }
+        });
+        el(
+          frame,
+          "text",
+          { x: U.r2(lx + 18), y: 12.8, fill: T.inkMuted, "font-family": T.fontMono, "font-size": 7.8 },
+          "S = 0 boundary"
+        );
+        lx += 98;
 
-    if (time.nowIdx < nT) {
-      const nx = mapX(time.nowIdx);
-      svg.add(
-        ctx.el("line", {
-          x1: U.r2(nx),
-          y1: U.r2(plotY),
-          x2: U.r2(nx),
-          y2: U.r2(plotY + plotH),
-          stroke: T.gold,
-          "stroke-opacity": 0.55,
-          "stroke-dasharray": "2 3",
-          "stroke-width": 1.1,
-        })
-      );
-    }
+        if (hasFocusedPred) {
+          el(frame, "line", {
+            x1: U.r2(lx),
+            y1: 10,
+            x2: U.r2(lx + 16),
+            y2: 10,
+            stroke: T.indigo,
+            "stroke-width": 1.7,
+            "stroke-dasharray": "5 3",
+          });
+          el(
+            frame,
+            "text",
+            { x: U.r2(lx + 20), y: 12.8, fill: T.indigo, "font-family": T.fontMono, "font-size": 7.8, "font-weight": 700 },
+            "Belief pred ŝ(t)"
+          );
+        } else if (showTube) {
+          el(frame, "rect", {
+            x: U.r2(lx),
+            y: 6,
+            width: 11,
+            height: 7.5,
+            fill: T.viridian,
+            "fill-opacity": 0.18,
+            stroke: T.viridian,
+            "stroke-width": 0.7,
+          });
+          el(
+            frame,
+            "text",
+            { x: U.r2(lx + 15), y: 12.8, fill: T.viridian, "font-family": T.fontMono, "font-size": 7.8, "font-weight": 700 },
+            "±ρ_CP=" + U.fmt(certM, 2)
+          );
+        }
 
-    if (showTube) {
-      const upper = [];
-      const lower = [];
-      for (let t = 0; t < collObs.length; t++) {
-        const cv = U.safeNum(collObs[t], 0);
-        upper.push([mapX(t), mapY(U.clamp(cv + certM, -1.04, 1.04))]);
-        lower.push([mapX(t), mapY(U.clamp(cv - certM, -1.04, 1.04))]);
-      }
-      const polyPts = upper
-        .concat(lower.reverse())
-        .map((pt) => U.r2(pt[0]) + "," + U.r2(pt[1]))
-        .join(" ");
-      svg.add(
-        ctx.el("polygon", {
-          points: polyPts,
-          fill: T.emerald,
-          "fill-opacity": 0.14,
-          stroke: T.emerald,
-          "stroke-opacity": 0.35,
+        el(frame, "rect", {
+          x: U.r2(dx0),
+          y: U.r2(dy0),
+          width: U.r2(dw),
+          height: U.r2(dh),
+          fill: T.strata,
+          stroke: T.ruleSoft,
           "stroke-width": 0.75,
-        })
-      );
-    }
+        });
 
-    bgSeries.forEach((s) => {
-      const pts = [];
-      for (let t = 0; t < s.vals.length; t++) {
-        if (s.vals[t] != null) pts.push([mapX(t), mapY(s.vals[t])]);
-      }
-      if (pts.length >= 2) {
-        svg.add(
-          ctx.el("path", {
-            d: U.polylinePath(pts),
-            fill: "none",
-            stroke: T.hairline,
-            "stroke-opacity": 0.16,
-            "stroke-width": 0.9,
-          })
+        [-1.0, -0.5, 0.0, 0.5, 1.0].forEach((sv) => {
+          const yy = ryS(sv);
+          const isZero = sv === 0;
+          el(frame, "line", {
+            x1: U.r2(dx0),
+            y1: U.r2(yy),
+            x2: U.r2(dx0 + dw),
+            y2: U.r2(yy),
+            stroke: isZero ? T.inkMuted : T.ruleSoft,
+            "stroke-width": isZero ? 1.0 : 0.65,
+            "stroke-dasharray": isZero ? "4 3" : null,
+          });
+          el(
+            frame,
+            "text",
+            {
+              x: U.r2(dx0 - 6),
+              y: U.r2(yy + 3),
+              "text-anchor": "end",
+              fill: isZero ? T.inkMuted : T.inkFaint,
+              "font-family": T.fontMono,
+              "font-size": 7.9,
+              "font-weight": isZero ? 700 : 400,
+            },
+            sv > 0 ? "+" + sv.toFixed(1) : sv < 0 ? "−" + Math.abs(sv).toFixed(1) : "0.0"
+          );
+        });
+
+        const xTicks =
+          nT <= 12
+            ? Array.from({ length: nT }, (_, i) => i)
+            : U.sampleIndices(nT, 8, [
+                ecpIdx >= 0 ? ecpIdx : 0,
+                Math.min(nT - 1, time.nowIdx),
+              ]);
+        xTicks.forEach((ri) => {
+          el(
+            frame,
+            "text",
+            {
+              x: U.r2(rxD(ri)),
+              y: U.r2(dy0 + dh + 14),
+              "text-anchor": "middle",
+              fill: ri === ecpIdx || ri === time.nowIdx ? T.ochre : T.inkMuted,
+              "font-family": T.fontMono,
+              "font-size": 8.0,
+              "font-weight": ri === ecpIdx || ri === time.nowIdx ? 700 : 500,
+            },
+            formatRoundTag(roundsArr[ri], ri)
+          );
+        });
+
+        el(
+          frame,
+          "text",
+          {
+            x: U.r2(dx0 + dw / 2),
+            y: U.r2(dy0 + dh + 26),
+            "text-anchor": "middle",
+            fill: T.inkMuted,
+            "font-family": T.fontMono,
+            "font-size": 8.0,
+          },
+          "Deliberation Round"
         );
       }
-    });
+    );
 
-    const dotStride = Math.max(1, Math.ceil(nT / 14));
     const endAnchors = [];
-
-    topSeries.forEach((s) => {
-      const pts = [];
-      let lastPt = null;
-      for (let t = 0; t < s.vals.length; t++) {
-        if (s.vals[t] != null) {
-          const pt = [mapX(t), mapY(s.vals[t])];
-          pts.push(pt);
-          lastPt = pt;
-        }
+    panel.appendInk("trajectories", (ink) => {
+      if (ecpIdx >= 0 && ecpIdx < nT) {
+        const ex = rxD(ecpIdx);
+        el(ink, "line", {
+          x1: U.r2(ex),
+          y1: U.r2(dy0),
+          x2: U.r2(ex),
+          y2: U.r2(dy0 + dh),
+          stroke: T.ochre,
+          "stroke-width": 1.2,
+          "stroke-dasharray": "4 3",
+          "stroke-opacity": 0.72,
+        });
       }
-      if (pts.length < 2) return;
+      if (time.nowIdx < nT && time.nowIdx !== ecpIdx) {
+        const nx = rxD(time.nowIdx);
+        el(ink, "line", {
+          x1: U.r2(nx),
+          y1: U.r2(dy0),
+          x2: U.r2(nx),
+          y2: U.r2(dy0 + dh),
+          stroke: T.ochre,
+          "stroke-opacity": 0.45,
+          "stroke-dasharray": "2 3",
+          "stroke-width": 1.0,
+        });
+      }
 
-      const dimmed = focusSet.size > 0 && !s.focused;
-      const strokeOp = dimmed ? 0.22 : s.focused ? 0.98 : 0.85;
-      const strokeW = s.focused ? 2.4 : 1.7;
-      const clickAttrs =
-        typeof st.onFocusSpeaker === "function"
-          ? {
-              className: "k-hit",
-              onClick: (e) => st.onFocusSpeaker(s.sid, !!(e && e.shiftKey)),
-            }
-          : {};
+      if (showTube) {
+        const upper = [];
+        const lower = [];
+        for (let t = 0; t < collObs.length; t++) {
+          const cv = U.safeNum(collObs[t], 0);
+          upper.push([rxD(t), ryS(U.clamp(cv + certM, -1.04, 1.04))]);
+          lower.push([rxD(t), ryS(U.clamp(cv - certM, -1.04, 1.04))]);
+        }
+        const polyPts = upper
+          .concat(lower.reverse())
+          .map((pt) => U.r2(pt[0]) + "," + U.r2(pt[1]))
+          .join(" ");
+        el(ink, "polygon", {
+          points: polyPts,
+          fill: T.viridian,
+          "fill-opacity": 0.11,
+          stroke: T.viridian,
+          "stroke-opacity": 0.3,
+          "stroke-width": 0.7,
+        });
+      }
 
-      const grpChildren = [
-        ctx.el("path", {
+      bgSeries.forEach((s) => {
+        const pts = [];
+        for (let t = 0; t < s.vals.length; t++) {
+          if (s.vals[t] != null) pts.push([rxD(t), ryS(s.vals[t])]);
+        }
+        if (pts.length >= 2) {
+          el(ink, "path", {
+            d: U.polylinePath(pts),
+            fill: "none",
+            stroke: T.rule,
+            "stroke-width": 0.8,
+            "stroke-opacity": focusSet.size > 0 ? 0.2 : 0.5,
+          });
+        }
+      });
+
+      topSeries.forEach((s) => {
+        const pts = [];
+        let lastPt = null;
+        for (let t = 0; t < s.vals.length; t++) {
+          if (s.vals[t] != null) {
+            const pt = [rxD(t), ryS(s.vals[t])];
+            pts.push(pt);
+            lastPt = pt;
+          }
+        }
+        if (pts.length < 2) return;
+
+        const dimmed = focusSet.size > 0 && !s.focused;
+        const clickAttrs =
+          typeof st.onFocusSpeaker === "function"
+            ? {
+                className: "k-hit",
+                onClick: (e) => st.onFocusSpeaker(s.sid, !!(e && e.shiftKey)),
+              }
+            : {};
+        const g = el(ink, "g", clickAttrs);
+        el(g, "path", {
           d: U.polylinePath(pts),
           fill: "none",
           stroke: s.color,
-          "stroke-opacity": strokeOp,
-          "stroke-width": strokeW,
+          "stroke-width": s.focused ? 2.3 : 1.6,
+          "stroke-opacity": dimmed ? 0.2 : s.focused ? 0.96 : 0.85,
           "stroke-linejoin": "round",
-          "stroke-linecap": "round",
-        }),
-      ];
+        });
+        el(g, "circle", {
+          cx: U.r2(lastPt[0]),
+          cy: U.r2(lastPt[1]),
+          r: s.focused ? 3.2 : 2.6,
+          fill: s.color,
+          "fill-opacity": dimmed ? 0.25 : 0.95,
+        });
 
-      for (let i = 0; i < pts.length; i += dotStride) {
-        grpChildren.push(
-          ctx.el("circle", {
-            cx: U.r2(pts[i][0]),
-            cy: U.r2(pts[i][1]),
-            r: s.focused ? 3.0 : 2.3,
-            fill: s.color,
-            "fill-opacity": strokeOp,
-            stroke: T.panel,
-            "stroke-width": 0.7,
-          })
-        );
-      }
-      if (pts.length > 1 && (pts.length - 1) % dotStride !== 0) {
-        grpChildren.push(
-          ctx.el("circle", {
-            cx: U.r2(lastPt[0]),
-            cy: U.r2(lastPt[1]),
-            r: s.focused ? 3.2 : 2.6,
-            fill: s.color,
-            "fill-opacity": strokeOp,
-            stroke: T.panel,
-            "stroke-width": 0.8,
-          })
-        );
-      }
+        if (s.focused) {
+          const predPts = [];
+          for (let t = 0; t < s.predVals.length; t++) {
+            if (s.predVals[t] != null) predPts.push([rxD(t), ryS(s.predVals[t])]);
+          }
+          if (predPts.length >= 2) {
+            el(g, "path", {
+              d: U.polylinePath(predPts),
+              fill: "none",
+              stroke: s.color,
+              "stroke-width": 1.8,
+              "stroke-dasharray": "5 3",
+              "stroke-opacity": 0.9,
+              "stroke-linejoin": "round",
+            });
+            for (let i = 0; i < predPts.length; i++) {
+              el(g, "circle", {
+                cx: U.r2(predPts[i][0]),
+                cy: U.r2(predPts[i][1]),
+                r: 2.3,
+                fill: T.strata,
+                stroke: s.color,
+                "stroke-width": 1.1,
+              });
+            }
+            const lastPred = predPts[predPts.length - 1];
+            el(g, "line", {
+              x1: U.r2(lastPt[0]),
+              y1: U.r2(lastPt[1]),
+              x2: U.r2(lastPred[0]),
+              y2: U.r2(lastPred[1]),
+              stroke: s.color,
+              "stroke-width": 1.0,
+              "stroke-dasharray": "2 2",
+              "stroke-opacity": 0.65,
+            });
+          }
+        }
 
-      svg.add(ctx.el("g", clickAttrs, grpChildren));
-      endAnchors.push({
-        endX: lastPt[0],
-        yRaw: lastPt[1],
-        text: s.label,
-        color: s.color,
-        isMean: false,
-        dimmed,
-        priority: (s.focused ? 200 : 100) + s.score * 20,
+        endAnchors.push({
+          sid: s.sid,
+          label: s.label,
+          col: s.color,
+          yRaw: lastPt[1],
+          isMean: false,
+          focused: s.focused,
+          dimmed,
+        });
       });
-    });
 
-    if (collObs.length >= 2) {
-      const cPts = collObs.map((v, t) => [mapX(t), mapY(v)]);
-      svg.add(
-        ctx.el("path", {
-          d: U.polylinePath(cPts),
-          fill: "none",
-          stroke: T.panel,
-          "stroke-opacity": 0.85,
-          "stroke-width": 4.8,
-          "stroke-linejoin": "round",
-          "stroke-linecap": "round",
-        }),
-        ctx.el("path", {
+      if (collObs.length >= 2) {
+        const cPts = collObs.map((v, t) => [rxD(t), ryS(v)]);
+        el(ink, "path", {
           d: U.polylinePath(cPts),
           fill: "none",
           stroke: T.inkStrong,
-          "stroke-width": 2.6,
+          "stroke-width": 2.4,
           "stroke-linejoin": "round",
-          "stroke-linecap": "round",
-        })
-      );
-      const cStride = Math.max(1, Math.ceil(cPts.length / 16));
-      for (let i = 0; i < cPts.length; i += cStride) {
-        svg.add(
-          ctx.el("polygon", {
-            points: diamondPoints(cPts[i][0], cPts[i][1], 4.2),
+        });
+        const cStride = Math.max(1, Math.ceil(cPts.length / 14));
+        for (let t = 0; t < cPts.length; t += cStride) {
+          el(ink, "circle", {
+            cx: U.r2(cPts[t][0]),
+            cy: U.r2(cPts[t][1]),
+            r: 3.0,
             fill: T.inkStrong,
-            stroke: T.panel,
-            "stroke-width": 1.0,
-          })
-        );
-      }
-      const cLast = cPts[cPts.length - 1];
-      if ((cPts.length - 1) % cStride !== 0) {
-        svg.add(
-          ctx.el("polygon", {
-            points: diamondPoints(cLast[0], cLast[1], 4.4),
+            stroke: T.strata,
+            "stroke-width": 0.9,
+          });
+        }
+        const cLast = cPts[cPts.length - 1];
+        if ((cPts.length - 1) % cStride !== 0) {
+          el(ink, "circle", {
+            cx: U.r2(cLast[0]),
+            cy: U.r2(cLast[1]),
+            r: 3.1,
             fill: T.inkStrong,
-            stroke: T.panel,
-            "stroke-width": 1.0,
-          })
-        );
+            stroke: T.strata,
+            "stroke-width": 0.9,
+          });
+        }
+        endAnchors.push({
+          sid: null,
+          label: "Mean S̄",
+          col: T.inkStrong,
+          yRaw: cLast[1],
+          isMean: true,
+          focused: false,
+          dimmed: false,
+        });
       }
-      endAnchors.push({
-        endX: cLast[0],
-        yRaw: cLast[1],
-        text: "Mean S̄",
-        color: T.inkStrong,
-        isMean: true,
-        dimmed: false,
-        priority: 400,
-      });
-    }
 
-    svg.add(
-      ctx.el("rect", {
-        x: U.r2(plotX),
-        y: U.r2(plotY),
-        width: U.r2(plotW),
-        height: U.r2(plotH),
-        fill: "none",
-        stroke: T.borderStrong,
-        "stroke-opacity": 0.45,
-        "stroke-width": 1,
-      }),
-      ctx.text("Stance S(t)", {
-        x: U.r2(plotX - 33),
-        y: U.r2(plotY + plotH / 2),
-        "text-anchor": "middle",
-        transform: "rotate(-90 " + U.r2(plotX - 33) + " " + U.r2(plotY + plotH / 2) + ")",
-        className: "k-mono",
-        "font-size": 8.6,
-        fill: T.inkMuted,
-      }),
-      ctx.text("Deliberation Round", {
-        x: U.r2(plotX + plotW / 2),
-        y: U.r2(plotY + plotH + 31),
-        "text-anchor": "middle",
-        className: "k-mono",
-        "font-size": 8.6,
-        fill: T.inkMuted,
-      })
-    );
-
-    const xTicks =
-      nT <= 12
-        ? Array.from({ length: nT }, (_, i) => i)
-        : U.sampleIndices(nT, 8, [
-            ecpIdx >= 0 ? ecpIdx : 0,
-            Math.min(nT - 1, time.nowIdx),
-          ]);
-    xTicks.forEach((ri) => {
-      svg.add(
-        ctx.text(formatRoundTag(roundsArr[ri], ri), {
-          x: U.r2(mapX(ri)),
-          y: U.r2(plotY + plotH + 14),
-          "text-anchor": "middle",
-          className: "k-mono",
-          "font-size": 8.6,
-          fill: ri === ecpIdx ? T.rose : ri === time.nowIdx ? T.gold : T.inkDim,
-        })
-      );
-    });
-
-    if (endAnchors.length) {
-      endAnchors.sort((a, b) => a.yRaw - b.yRaw);
-      const minSep = 17.5;
-      const yTopLim = plotY + 8;
-      const yBotLim = plotY + plotH - 8;
-      let prevY = yTopLim - minSep;
-      for (let i = 0; i < endAnchors.length; i++) {
-        endAnchors[i].ySlot = Math.max(endAnchors[i].yRaw, prevY + minSep);
-        prevY = endAnchors[i].ySlot;
-      }
-      if (endAnchors[endAnchors.length - 1].ySlot > yBotLim) {
-        endAnchors[endAnchors.length - 1].ySlot = yBotLim;
-        for (let i = endAnchors.length - 2; i >= 0; i--) {
-          endAnchors[i].ySlot = Math.min(endAnchors[i].ySlot, endAnchors[i + 1].ySlot - minSep);
+      if (endAnchors.length) {
+        endAnchors.sort((a, b) => a.yRaw - b.yRaw);
+        const minSep = 14.5;
+        const yTop = dy0 + 8;
+        const yBot = dy0 + dh - 8;
+        let prevY = yTop - minSep;
+        for (let i = 0; i < endAnchors.length; i++) {
+          endAnchors[i].yPos = Math.max(endAnchors[i].yRaw, prevY + minSep);
+          prevY = endAnchors[i].yPos;
+        }
+        if (endAnchors[endAnchors.length - 1].yPos > yBot) {
+          endAnchors[endAnchors.length - 1].yPos = yBot;
+          for (let i = endAnchors.length - 2; i >= 0; i--) {
+            endAnchors[i].yPos = Math.min(endAnchors[i].yPos, endAnchors[i + 1].yPos - minSep);
+          }
+        }
+        for (let i = 0; i < endAnchors.length; i++) {
+          const it = endAnchors[i];
+          it.yPos = U.clamp(it.yPos, yTop, yBot);
+          const lblAttrs =
+            !it.isMean && typeof st.onFocusSpeaker === "function"
+              ? {
+                  className: "k-hit",
+                  onClick: (e) => st.onFocusSpeaker(it.sid, !!(e && e.shiftKey)),
+                }
+              : {};
+          if (it.dimmed) lblAttrs.opacity = 0.28;
+          const lg = el(ink, "g", lblAttrs);
+          el(lg, "line", {
+            x1: U.r2(dx0 + dw + 3),
+            y1: U.r2(it.yRaw),
+            x2: U.r2(dx0 + dw + 10),
+            y2: U.r2(it.yPos),
+            stroke: it.col,
+            "stroke-width": it.isMean || it.focused ? 1.0 : 0.7,
+            "stroke-opacity": 0.65,
+          });
+          el(
+            lg,
+            "text",
+            {
+              x: U.r2(dx0 + dw + 13),
+              y: U.r2(it.yPos + 3.0),
+              fill: it.col,
+              "font-family": it.isMean ? T.fontMono : T.fontSans,
+              "font-size": 8.6,
+              "font-weight": it.isMean || it.focused ? 700 : 600,
+            },
+            it.label
+          );
         }
       }
-      for (let i = 0; i < endAnchors.length; i++) {
-        endAnchors[i].ySlot = U.clamp(endAnchors[i].ySlot, yTopLim, yBotLim);
-      }
-
-      const labelItems = endAnchors.map((ea) => ({
-        x: plotX + plotW + 2,
-        y: ea.ySlot,
-        endX: ea.endX,
-        yRaw: ea.yRaw,
-        text: ea.text,
-        color: ea.color,
-        isMean: ea.isMean,
-        dimmed: ea.dimmed,
-        priority: ea.priority,
-        fontSize: 8.6,
-        padX: 7,
-        padY: 4.5,
-        radius: 4,
-        required: true,
-      }));
-
-      const placedEnd = U.placeLabels(
-        labelItems,
-        { x: plotX + plotW + 4, y: plotY - 2, w: labelGutterW, h: plotH + 4 },
-        { pad: 2 }
-      );
-
-      placedEnd.forEach((pl) => {
-        const it = pl.item;
-        const midY = pl.ly + pl.h / 2;
-        svg.add(
-          ctx.el("path", {
-            d:
-              "M " +
-              U.r2(it.endX + 4) +
-              " " +
-              U.r2(it.yRaw) +
-              " L " +
-              U.r2(pl.lx - 3) +
-              " " +
-              U.r2(midY),
-            fill: "none",
-            stroke: it.color,
-            "stroke-opacity": it.dimmed ? 0.16 : it.isMean ? 0.72 : 0.45,
-            "stroke-width": it.isMean ? 1.15 : 0.85,
-          }),
-          ctx.el("rect", {
-            x: U.r2(pl.lx),
-            y: U.r2(pl.ly),
-            width: U.r2(pl.w),
-            height: U.r2(pl.h),
-            rx: 3,
-            fill: T.panel,
-            "fill-opacity": it.dimmed ? 0.35 : 0.94,
-            stroke: it.color,
-            "stroke-opacity": it.dimmed ? 0.18 : it.isMean ? 0.85 : 0.55,
-            "stroke-width": it.isMean ? 1.15 : 0.85,
-          }),
-          ctx.text(it.text, {
-            x: U.r2(pl.lx + pl.w / 2),
-            y: U.r2(midY),
-            dy: "0.35em",
-            "text-anchor": "middle",
-            className: "k-sans",
-            "font-size": 8.6,
-            "font-weight": it.isMean ? "700" : "600",
-            fill: it.isMean ? T.inkStrong : T.ink,
-            opacity: it.dimmed ? 0.35 : 0.96,
-          })
-        );
-      });
-    }
+    });
   }
 
-  function drawTransitionSummaryPanel(svg, ctx, box, opts) {
-    const { x, y, w, h } = box;
-    const { title, totals, echoShare } = opts;
+  function renderTransitionBreakdownPanel(panel, bundle, state, opts) {
+    const cfg = opts || {};
+    const w = Math.max(220, U.safeNum(cfg.width, panel.rect.width));
+    const h = Math.max(96, U.safeNum(cfg.height, panel.rect.height));
+    const ctxData = extractContext(bundle, state);
+    const { totals } = ctxData;
+    const showFootnote = Boolean(cfg.showFootnote);
 
-    const evCount = Math.max(0, U.safeNum(totals.evidence_shift, 0));
-    const echoCount = Math.max(0, U.safeNum(totals.echo_assimilation, 0));
-    const isoCount = Math.max(0, U.safeNum(totals.isolation, 0));
-    const totMoves = Math.max(U.safeNum(totals.moves, 0), evCount + echoCount + isoCount);
-
-    svg.add(
-      U.drawPanel(ctx, x, y, w, h, {
-        title,
-        rightText: totMoves + " total moves · Echo Share " + echoShare,
-        rightColor: U.safeNum(totals.echo_share, 0) > 0.45 ? T.rose : T.emerald,
-      })
-    );
+    const evN = Math.max(0, U.safeNum(totals.evidence_shift, 0));
+    const echoN = Math.max(0, U.safeNum(totals.echo_assimilation, 0));
+    const isoN = Math.max(0, U.safeNum(totals.isolation, 0));
+    const denom = Math.max(1, evN + echoN + isoN);
 
     const segs = [
-      { label: "Evidence Shifts", count: evCount, color: T.emerald },
-      { label: "Echo Assimilations", count: echoCount, color: T.rose },
-      { label: "Isolations", count: isoCount, color: T.amber },
+      { label: "Novel-Ev. Shifts", n: evN, col: T.viridian },
+      { label: "Low-Nov. Conv.", n: echoN, col: T.terracotta },
+      { label: "Isolations", n: isoN, col: T.ochre },
     ];
-    const barX = x + 16;
-    const barY = y + 48;
-    const barW = w - 32;
-    const barH = 26;
-    const denom = Math.max(1, evCount + echoCount + isoCount);
 
-    svg.add(
-      ctx.el("rect", {
-        x: U.r2(barX),
-        y: U.r2(barY),
-        width: U.r2(barW),
-        height: barH,
-        rx: 5,
-        fill: T.panelInset,
-        stroke: T.border,
-        "stroke-width": 0.9,
-      })
-    );
+    panel.clearInk();
+    panel.pruneEntities([]);
 
-    let sxCur = barX;
-    const barFillOp = T.name === "paper" ? 0.9 : 0.8;
-    segs.forEach((sg) => {
-      const wSeg = (sg.count / denom) * barW;
-      if (wSeg <= 0.5) return;
-      const pct = Math.round((sg.count / denom) * 100);
-      svg.add(
-        ctx.el("rect", {
-          x: U.r2(sxCur),
-          y: U.r2(barY),
-          width: U.r2(wSeg),
+    panel.mountFrame(
+      "breakdown:" + w + "x" + h + ":" + evN + ":" + echoN + ":" + isoN + ":" + (showFootnote ? 1 : 0) + ":" + T.name,
+      (frame) => {
+        const barY = 10;
+        const barH = 18;
+        el(frame, "rect", {
+          x: 0,
+          y: barY,
+          width: U.r2(w),
           height: barH,
-          rx: 3,
-          fill: sg.color,
-          "fill-opacity": barFillOp,
-          stroke: T.bg,
-          "stroke-width": 1,
-        }),
-        wSeg >= 36
-          ? ctx.text(pct + "%", {
-              x: U.r2(sxCur + wSeg / 2),
-              y: U.r2(barY + barH / 2),
-              dy: "0.35em",
-              "text-anchor": "middle",
-              className: "k-mono",
-              "font-size": 10,
-              "font-weight": "700",
-              fill: T.onAccent,
-            })
-          : null
-      );
-      sxCur += wSeg;
-    });
+          rx: 1.5,
+          fill: T.stoneSoft,
+        });
 
-    const statCardY = barY + barH + 14;
-    const statCardH = Math.max(54, h - (statCardY - y) - 14);
-    const statW = (barW - 16) / 3;
-    segs.forEach((sg, idx) => {
-      const cx = barX + idx * (statW + 8);
-      const pct = Math.round((sg.count / denom) * 100);
-      svg.add(
-        ctx.el("rect", {
-          x: U.r2(cx),
-          y: U.r2(statCardY),
-          width: U.r2(statW),
-          height: U.r2(statCardH),
-          rx: 6,
-          fill: T.panelInset,
-          stroke: sg.color,
-          "stroke-opacity": 0.34,
-          "stroke-width": 0.9,
-        }),
-        ctx.el("circle", { cx: U.r2(cx + 12), cy: U.r2(statCardY + 17), r: 3.5, fill: sg.color }),
-        ctx.text(sg.label, {
-          x: U.r2(cx + 21),
-          y: U.r2(statCardY + 17),
-          dy: "0.35em",
-          className: "k-sans",
-          "font-size": 9.8,
-          fill: T.inkMuted,
-        }),
-        ctx.text(String(sg.count), {
-          x: U.r2(cx + 12),
-          y: U.r2(statCardY + statCardH - 18),
-          className: "k-mono",
-          "font-size": 15,
-          "font-weight": "700",
-          fill: sg.color,
-        }),
-        ctx.text(pct + "% of moves", {
-          x: U.r2(cx + statW - 10),
-          y: U.r2(statCardY + statCardH - 18),
-          "text-anchor": "end",
-          className: "k-mono",
-          "font-size": 9,
-          fill: T.inkDim,
-        })
-      );
-    });
+        let sx = 0;
+        segs.forEach((s) => {
+          const sw = (s.n / denom) * w;
+          if (sw > 1) {
+            el(frame, "rect", {
+              x: U.r2(sx),
+              y: barY,
+              width: U.r2(Math.max(2, sw - 1.5)),
+              height: barH,
+              rx: 1.5,
+              fill: s.col,
+              "fill-opacity": 0.88,
+            });
+            if (sw >= 34) {
+              el(
+                frame,
+                "text",
+                {
+                  x: U.r2(sx + sw / 2),
+                  y: barY + 12.2,
+                  "text-anchor": "middle",
+                  fill: T.onAccent,
+                  "font-family": T.fontMono,
+                  "font-size": 8.6,
+                  "font-weight": 700,
+                },
+                Math.round((s.n / denom) * 100) + "%"
+              );
+            }
+          }
+          sx += sw;
+        });
+
+        const colW = w / 3;
+        const kpiTop = 44;
+        segs.forEach((s, idx) => {
+          const kx = idx * colW;
+          if (idx > 0) {
+            el(frame, "line", {
+              x1: U.r2(kx - 8),
+              y1: kpiTop - 6,
+              x2: U.r2(kx - 8),
+              y2: kpiTop + 46,
+              stroke: T.ruleSoft,
+              "stroke-width": 0.8,
+            });
+          }
+          el(
+            frame,
+            "text",
+            {
+              x: U.r2(kx),
+              y: kpiTop + 6,
+              fill: s.col,
+              "font-family": T.fontMono,
+              "font-size": 7.9,
+              "font-weight": 700,
+            },
+            "● " + s.label.toUpperCase()
+          );
+          const countStr = String(s.n);
+          el(
+            frame,
+            "text",
+            {
+              x: U.r2(kx),
+              y: kpiTop + 34,
+              fill: T.inkStrong,
+              "font-family": T.fontMono,
+              "font-size": 19,
+              "font-weight": 700,
+            },
+            countStr
+          );
+          const cntW = U.approxTextWidth(countStr, 19, true);
+          el(
+            frame,
+            "text",
+            {
+              x: U.r2(kx + cntW + 10),
+              y: kpiTop + 34,
+              fill: T.inkMuted,
+              "font-family": T.fontMono,
+              "font-size": 8.2,
+            },
+            Math.round((s.n / denom) * 100) + "% of moves"
+          );
+        });
+
+        if (showFootnote && h >= 118) {
+          const fnY = kpiTop + 58;
+          el(frame, "line", {
+            x1: 0,
+            y1: U.r2(fnY),
+            x2: U.r2(w),
+            y2: U.r2(fnY),
+            stroke: T.ruleSoft,
+            "stroke-width": 0.7,
+          });
+          const lines = U.wrapText(
+            "Unsupervised novelty separates novel vs. repetitive convergence; factual harm requires an external verifier or self-reflection control (37% baseline self-flip).",
+            w - 4,
+            7.6,
+            2,
+            false
+          );
+          lines.forEach((line, idx) => {
+            el(
+              frame,
+              "text",
+              {
+                x: 0,
+                y: U.r2(fnY + 11 + idx * 10),
+                fill: T.inkMuted,
+                "font-family": T.fontSerif,
+                "font-style": "italic",
+                "font-size": 7.6,
+              },
+              line
+            );
+          });
+        }
+      }
+    );
   }
 
-  function drawRobustnessMarginPanel(svg, ctx, box, opts) {
-    const { x, y, w, h } = box;
-    const { title, decMargin } = opts;
+  function renderMarginPanel(panel, bundle, state, opts) {
+    const cfg = opts || {};
+    const w = Math.max(220, U.safeNum(cfg.width, panel.rect.width));
+    const h = Math.max(96, U.safeNum(cfg.height, panel.rect.height));
+    const ctxData = extractContext(bundle, state);
+    const { decMargin } = ctxData;
 
     const nomM = U.safeNum(decMargin.nominal_margin, 0);
-    const qDec = U.safeNum(decMargin.q_decision, 0);
+    const qRaw = decMargin.q_decision;
+    const qFinite = qRaw != null && Number.isFinite(Number(qRaw));
+    const qDec = qFinite ? Number(qRaw) : Infinity;
     const certM =
-      decMargin.certified_margin != null ? U.safeNum(decMargin.certified_margin, 0) : nomM - qDec;
+      decMargin.certified_margin != null
+        ? U.safeNum(decMargin.certified_margin, 0)
+        : qFinite
+          ? Math.max(0, nomM - qDec)
+          : 0;
     const isRobust = certM > 0;
+    const nCal = U.safeNum(decMargin.n_calibration, 0);
+    const deltaVal = decMargin.delta != null ? U.safeNum(decMargin.delta, 0.1) : 0.1;
+    const calInfo = resolveMarginCalibration(decMargin);
 
-    svg.add(
-      U.drawPanel(ctx, x, y, w, h, {
-        title,
-        rightText: isRobust ? "CERTIFIED ROBUST" : "FRAGILE MARGIN",
-        rightColor: isRobust ? T.emerald : T.rose,
-      })
+    panel.clearInk();
+    panel.pruneEntities([]);
+
+    panel.mountFrame(
+      "margin:" +
+        w +
+        "x" +
+        h +
+        ":" +
+        U.r2(nomM) +
+        ":" +
+        (qFinite ? U.r2(qDec) : "inf") +
+        ":" +
+        U.r2(certM) +
+        ":" +
+        calInfo.label +
+        ":" +
+        T.name,
+      (frame) => {
+        const badgeTxt = "CALIBRATION: " + calInfo.label;
+        const badgeW = Math.ceil(U.approxTextWidth(badgeTxt, 7.6, true) + 12);
+        el(frame, "rect", {
+          x: 0,
+          y: 2,
+          width: U.r2(Math.min(w, badgeW)),
+          height: 15,
+          rx: 1.5,
+          fill: calInfo.soft,
+          stroke: calInfo.color,
+          "stroke-dasharray": calInfo.isCrossSession ? null : "3 2",
+          "stroke-width": 0.8,
+        });
+        el(
+          frame,
+          "text",
+          {
+            x: 6,
+            y: 12.2,
+            fill: calInfo.color,
+            "font-family": T.fontMono,
+            "font-size": 7.6,
+            "font-weight": 700,
+          },
+          badgeTxt
+        );
+
+        const barY = 24;
+        const barH = 10;
+        const domainMax = Math.max(1.0, nomM * 1.15, qFinite ? Math.min(2.0, qDec * 1.1) : 1.0);
+        const nomW = U.clamp(nomM / domainMax, 0, 1) * w;
+        const certW = U.clamp(certM / domainMax, 0, 1) * w;
+
+        el(frame, "rect", {
+          x: 0,
+          y: barY,
+          width: U.r2(w),
+          height: barH,
+          rx: 1.5,
+          fill: T.stoneSoft,
+        });
+        if (nomW > 0.5) {
+          el(frame, "rect", {
+            x: 0,
+            y: barY,
+            width: U.r2(Math.max(2, nomW)),
+            height: barH,
+            rx: 1.5,
+            fill: T.indigo,
+            "fill-opacity": 0.42,
+          });
+        }
+        if (certW > 0.5) {
+          el(frame, "rect", {
+            x: 0,
+            y: barY,
+            width: U.r2(Math.max(2, certW)),
+            height: barH,
+            rx: 1.5,
+            fill: isRobust ? T.viridian : T.terracotta,
+          });
+        }
+
+        const colW = w / 3;
+        const kpiTop = 48;
+        const mCols = [
+          { label: "NOMINAL MARGIN ρ̂", val: U.fmt(nomM, 3), col: T.indigo },
+          {
+            label: "CP PENALTY q_dec",
+            val: qFinite ? "−" + U.fmt(Math.abs(qDec), 3) : "∞ (n=" + nCal + ")",
+            col: T.ochre,
+          },
+          {
+            label: "CERTIFIED MARGIN ρ_CP",
+            val: (certM >= 0 ? "+" : "−") + U.fmt(Math.abs(certM), 3),
+            col: isRobust ? T.viridian : T.terracotta,
+          },
+        ];
+
+        mCols.forEach((mc, idx) => {
+          const mx = idx * colW;
+          if (idx > 0) {
+            el(frame, "line", {
+              x1: U.r2(mx - 8),
+              y1: kpiTop - 6,
+              x2: U.r2(mx - 8),
+              y2: kpiTop + 44,
+              stroke: T.ruleSoft,
+              "stroke-width": 0.8,
+            });
+          }
+          el(
+            frame,
+            "text",
+            {
+              x: U.r2(mx),
+              y: kpiTop + 6,
+              fill: T.inkMuted,
+              "font-family": T.fontMono,
+              "font-size": 7.7,
+              "font-weight": 700,
+            },
+            mc.label
+          );
+          el(
+            frame,
+            "text",
+            {
+              x: U.r2(mx),
+              y: kpiTop + 34,
+              fill: mc.col,
+              "font-family": T.fontMono,
+              "font-size": 18,
+              "font-weight": 700,
+            },
+            mc.val
+          );
+        });
+
+        let clipNote = "";
+        if (!qFinite) {
+          clipNote =
+            "Formal q_dec = ∞ (n=" +
+            nCal +
+            " < 9 at δ=" +
+            U.fmt(deltaVal, 2) +
+            ") → ρ_CP clipped to 0.000; cross-session calibration required.";
+        } else if (qDec > nomM) {
+          clipNote =
+            "q_dec (" +
+            U.fmt(qDec, 3) +
+            ") > nominal margin ρ̂ (" +
+            U.fmt(nomM, 3) +
+            ") → ρ_CP clips to 0.000.";
+        } else {
+          clipNote =
+            "Certified decision margin ρ_CP = max(0, ρ̂ − q_dec) holds at 1−δ = " +
+            Math.round((1 - deltaVal) * 100) +
+            "% (n=" +
+            nCal +
+            ").";
+        }
+
+        const noteY = kpiTop + 56;
+        el(frame, "line", {
+          x1: 0,
+          y1: U.r2(noteY),
+          x2: U.r2(w),
+          y2: U.r2(noteY),
+          stroke: T.ruleSoft,
+          "stroke-width": 0.7,
+        });
+        const noteLines = U.wrapText(clipNote, w - 4, 7.6, 2, false);
+        noteLines.forEach((line, idx) => {
+          el(
+            frame,
+            "text",
+            {
+              x: 0,
+              y: U.r2(noteY + 11 + idx * 10),
+              fill: !isRobust ? T.ochre : T.inkMuted,
+              "font-family": T.fontMono,
+              "font-size": 7.6,
+            },
+            line
+          );
+        });
+      }
     );
-
-    const mX = x + 16;
-    const mW = w - 32;
-    const trackY = y + 54;
-    const trackH = 18;
-    const scaleMax = Math.max(0.5, Math.abs(nomM), Math.abs(certM), qDec, 1.0) * 1.15;
-    const minDomain = certM < 0 ? Math.min(-0.2, certM * 1.2) : 0;
-    const spanDomain = Math.max(0.2, scaleMax - minDomain);
-    const mapM = (v) => mX + ((U.clamp(v, minDomain, scaleMax) - minDomain) / spanDomain) * mW;
-    const xZeroM = mapM(0);
-    const xNom = mapM(nomM);
-    const xCert = mapM(certM);
-
-    const nomLabel = "Nominal " + U.fmt(nomM, 3);
-    const nomLabelW = U.approxTextWidth(nomLabel, 8.4, true);
-    const nomRightSide = xNom - xZeroM < 88;
-    const nomLabelX = nomRightSide
-      ? Math.min(mX + mW - nomLabelW - 2, Math.max(xZeroM + 14, xNom + 4))
-      : Math.min(mX + mW - 4, xNom);
-
-    svg.add(
-      ctx.el("rect", {
-        x: U.r2(mX),
-        y: U.r2(trackY),
-        width: U.r2(mW),
-        height: trackH,
-        rx: 4,
-        fill: T.panelInset,
-        stroke: T.border,
-        "stroke-width": 0.9,
-      }),
-      ctx.el("rect", {
-        x: U.r2(Math.min(xZeroM, xNom)),
-        y: U.r2(trackY + 2),
-        width: U.r2(Math.max(2, Math.abs(xNom - xZeroM))),
-        height: trackH - 4,
-        rx: 3,
-        fill: T.cyan,
-        "fill-opacity": 0.28,
-        stroke: T.cyan,
-        "stroke-opacity": 0.65,
-        "stroke-width": 1,
-      }),
-      ctx.el("rect", {
-        x: U.r2(Math.min(xZeroM, xCert)),
-        y: U.r2(trackY + 4),
-        width: U.r2(Math.max(2, Math.abs(xCert - xZeroM))),
-        height: trackH - 8,
-        rx: 2,
-        fill: isRobust ? T.emerald : T.rose,
-        "fill-opacity": 0.9,
-      }),
-      ctx.el("line", {
-        x1: U.r2(xZeroM),
-        y1: U.r2(trackY - 6),
-        x2: U.r2(xZeroM),
-        y2: U.r2(trackY + trackH + 6),
-        stroke: T.inkStrong,
-        "stroke-opacity": 0.65,
-        "stroke-width": 1.2,
-      }),
-      ctx.text("0", {
-        x: U.r2(xZeroM),
-        y: U.r2(trackY - 9),
-        "text-anchor": xZeroM <= mX + 4 ? "start" : "middle",
-        className: "k-mono",
-        "font-size": 8.4,
-        fill: T.inkMuted,
-      }),
-      ctx.text(nomLabel, {
-        x: U.r2(nomLabelX),
-        y: U.r2(trackY - 9),
-        "text-anchor": nomRightSide ? "start" : "end",
-        className: "k-mono",
-        "font-size": 8.4,
-        fill: T.cyan,
-      })
-    );
-
-    const dmCards = [
-      { lbl: "Nominal Margin", val: U.fmt(nomM, 3), col: T.cyan },
-      { lbl: "CP Penalty q_dec", val: "−" + U.fmt(qDec, 3), col: T.amber },
-      {
-        lbl: "Certified Margin",
-        val: (certM >= 0 ? "+" : "−") + U.fmt(Math.abs(certM), 3),
-        col: isRobust ? T.emerald : T.rose,
-      },
-    ];
-    const dmW = (mW - 16) / 3;
-    const dmY = y + 48 + 26 + 14;
-    const dmH = Math.max(54, h - (dmY - y) - 14);
-    dmCards.forEach((dc, idx) => {
-      const dx = mX + idx * (dmW + 8);
-      svg.add(
-        ctx.el("rect", {
-          x: U.r2(dx),
-          y: U.r2(dmY),
-          width: U.r2(dmW),
-          height: U.r2(dmH),
-          rx: 6,
-          fill: T.panelInset,
-          stroke: dc.col,
-          "stroke-opacity": 0.34,
-          "stroke-width": 0.9,
-        }),
-        ctx.text(dc.lbl, {
-          x: U.r2(dx + 10),
-          y: U.r2(dmY + 17),
-          className: "k-sans",
-          "font-size": 9.3,
-          fill: T.inkMuted,
-        }),
-        ctx.text(dc.val, {
-          x: U.r2(dx + 10),
-          y: U.r2(dmY + dmH - 18),
-          className: "k-mono",
-          "font-size": 14,
-          "font-weight": "700",
-          fill: dc.col,
-        })
-      );
-    });
   }
 
   function render(bundle, state, opts) {
     const cfg = opts || {};
     const st = state || {};
-    const width = U.safeNum(cfg.width, 1200);
-    const height = U.safeNum(cfg.height, 760);
-    const isDossier = cfg.density === "dossier" || height >= 950;
+    const width = Math.max(640, U.safeNum(cfg.width, 1200));
+    const height = Math.max(520, U.safeNum(cfg.height, 760));
+    const isDossier = String(cfg.density || "").toLowerCase() === "dossier" || height >= 950;
     const ctx = Svg.createContext({ virtual: !!cfg.virtual });
-    const svg = ctx.svgRoot(width, height);
+    const svg = ctx.svgRoot(width, height, { "data-lens": "integrity" });
 
-    const meta = (bundle && bundle.meta) || {};
-    const iData = (bundle && bundle.lenses && bundle.lenses.integrity) || {};
-    const focusSet = U.normalizeFocus(st.focus);
-    const time = U.resolveTime(bundle, st);
+    const ctxData = extractContext(bundle, st);
+    const {
+      meta,
+      iData,
+      novelty,
+      normDis,
+      totals,
+      decMargin,
+      profiles,
+      fcRisk,
+      echoNum,
+      echoShare,
+    } = ctxData;
 
-    const roundsArr = Array.isArray(iData.rounds) ? iData.rounds : [];
-    const novelty = Array.isArray(iData.round_novelty_rates) ? iData.round_novelty_rates : [];
-    const normDis = Array.isArray(iData.normalized_disagreement) ? iData.normalized_disagreement : [];
-    const totals = iData.totals || {};
-    const decMargin = iData.decision_margin || {};
-    const profiles = Array.isArray(iData.agent_profiles) ? iData.agent_profiles : [];
+    const certM =
+      decMargin.certified_margin != null ? U.safeNum(decMargin.certified_margin, 0) : 0;
+    const ecpRound = iData.ecp_round;
+    const dispute = meta.center_of_disagreement || "";
+    const satColor = fcRisk >= 0.35 || ecpRound != null ? T.ochre : T.viridian;
 
-    const fcRisk = U.clamp(U.safeNum(iData.false_consensus_risk, 0), 0, 1);
-    const verdict = iData.integrity_verdict || (fcRisk >= 0.65 ? "False Consensus Risk" : "Evidence-Driven");
-    const vCol = verdictColor(verdict, fcRisk);
-    const echoShare =
-      totals.echo_share != null ? Math.round(U.safeNum(totals.echo_share, 0) * 100) + "%" : "—";
-    const stanceSrc = iData.stance_source || "embedding";
+    Glyphs.drawMasthead(svg, width, {
+      plateId: "PLATE III",
+      domainTag: "DELIBERATIVE INTEGRITY & BELIEF ENGINE",
+      title: "Deliberative Integrity & Belief Engine Voice Atlas",
+      subtitle: dispute
+        ? "Dispute Axis: " + dispute + " — DISSENT novelty decay, Hao taxonomy & Bayesian (a, u)"
+        : (meta.title ? meta.title + " — " : "") +
+          "DISSENT novelty saturation, Hao taxonomy & Bayesian uptake–anchoring",
+      metaRight: "DISSENT 2612.03780 · BELIEF 2605.15343 · HAO 2606.00820",
+      kpiCellWidth: 106,
+      kpis: [
+        {
+          label: "ECP AUDIT",
+          value: ecpRound != null ? "ECP " + formatRoundTag(ecpRound, 0) : "Active",
+          accent: ecpRound != null ? T.ochre : T.viridian,
+          valueColor: ecpRound != null ? T.ochre : T.viridian,
+        },
+        {
+          label: "SAT. INDEX",
+          value: U.fmt(fcRisk, 2),
+          accent: satColor,
+          valueColor: satColor,
+        },
+        {
+          label: "LOW-NOV %",
+          value: echoShare,
+          accent: echoNum > 0.35 ? T.ochre : T.indigo,
+        },
+        {
+          label: "MARGIN ρ_CP",
+          value: (certM >= 0 ? "+" : "−") + U.fmt(Math.abs(certM), 3),
+          accent: certM > 0 ? T.viridian : T.terracotta,
+          valueColor: certM > 0 ? T.viridian : T.terracotta,
+        },
+      ],
+    });
 
-    svg.add(
-      U.drawHeader(
-        ctx,
-        width,
-        "Deliberative Integrity & Belief Engine",
-        (meta.title ? meta.title + " · " : "") +
-          "DISSENT evidence novelty vs false-consensus risk, (u, a) belief dynamics & Hao transition decomposition · stance: " +
-          stanceSrc,
-        [
-          { label: "VERDICT", value: U.trunc(verdict, 16), color: vCol },
-          {
-            label: "FC RISK",
-            value: U.fmt(fcRisk, 2),
-            color: fcRisk >= 0.65 ? T.rose : fcRisk >= 0.4 ? T.amber : T.emerald,
-          },
-          { label: "ECHO", value: echoShare, color: T.rose },
-          iData.ecp_round != null
-            ? { label: "ECP", value: String(iData.ecp_round), color: T.amber }
-            : { label: "AGENTS", value: String(profiles.length), color: T.cyan },
-        ]
-      )
-    );
+    const m = 40;
+    const totalW = width - m * 2;
+    const gap = 32;
+    const colW = (totalW - gap) / 2;
+    const leftX = m;
+    const rightX = m + colW + gap;
+    const midX = m + colW + gap / 2;
 
     if (!novelty.length && !normDis.length && !profiles.length) {
-      svg.add(
-        U.drawEmptyState(ctx, 24, 78, width - 48, height - 102, "No deliberative integrity data available")
+      const emptyPanel = PanelEngine.createLayeredPanel(svg, {
+        id: "integrity-empty",
+        x: m,
+        y: 120,
+        width: totalW,
+        height: Math.max(120, height - 170),
+      });
+      emptyPanel.mountFrame("empty", (frame) => {
+        drawPanelEmpty(frame, totalW, Math.max(120, height - 170), "No deliberative integrity data available");
+      });
+      Glyphs.drawColophon(
+        svg,
+        width,
+        height,
+        "PROVENANCE: Kong et al. DISSENT (2612.03780) · Yang et al. Belief Engine (2605.15343) · Hao et al. (2606.00820) · Dey & Marchetti Thm 2 (2610.28285)",
+        "KLENS · ARCHIVAL OBSERVATORY"
       );
       return svg;
     }
 
-    const padX = 24;
-    const topY = 74;
-    const bottomPad = 20;
-    const gap = 14;
-    const totalW = width - padX * 2;
-    const bodyH = height - topY - bottomPad;
+    const bodyTop = 118;
+    const bodyBottom = height - 46;
+    const bodyH = Math.max(360, bodyBottom - bodyTop);
+    const ecpNote =
+      ecpRound != null
+        ? "ECP @ " + formatRoundTag(ecpRound, 0) + " · 2612.03780"
+        : "No ECP · 2612.03780";
+    const nonAnchMoves =
+      U.safeNum(totals.evidence_shift, 0) +
+      U.safeNum(totals.echo_assimilation, 0) +
+      U.safeNum(totals.isolation, 0);
+    const marginStatus = certM > 0 ? "CERTIFIED ROBUST" : "CLIPPED TO 0.000";
+
+    el(svg, "line", {
+      x1: U.r2(midX),
+      y1: U.r2(bodyTop + 6),
+      x2: U.r2(midX),
+      y2: U.r2(bodyBottom),
+      stroke: T.rule,
+      "stroke-width": 0.75,
+    });
 
     if (!isDossier) {
-      const topH = Math.round(bodyH * 0.685);
-      const botH = bodyH - topH - gap;
-      const leftW = Math.round((totalW - gap) * 0.55);
-      const rightW = totalW - gap - leftW;
-      const leftX = padX;
-      const rightX = leftX + leftW + gap;
-      const botY = topY + topH + gap;
+      const rowGap = 14;
+      const row1H = Math.round((bodyH - rowGap) * 0.71);
+      const row2H = bodyH - rowGap - row1H;
+      const row1Y = bodyTop;
+      const row2Y = row1Y + row1H + rowGap;
 
-      drawNoveltyPanel(svg, ctx, { x: leftX, y: topY, w: leftW, h: topH }, {
-        iData,
-        roundsArr,
-        novelty,
-        normDis,
-        fcRisk,
-        verdict,
-        vCol,
-        time,
-        isDossier: false,
+      const yA = Glyphs.drawSectionHeader(svg, leftX, row1Y, colW, "A", "Evidence Saturation & ECP Audit", ecpNote);
+      const pA = PanelEngine.createLayeredPanel(svg, {
+        id: "integrity-novelty",
+        x: leftX,
+        y: yA + 2,
+        width: colW,
+        height: row1H - (yA - row1Y) - 2,
+      });
+      renderNoveltyPanel(pA, bundle, st, { width: pA.rect.width, height: pA.rect.height });
+
+      const yB = Glyphs.drawSectionHeader(
+        svg,
+        rightX,
+        row1Y,
+        colW,
+        "B",
+        "Belief Engine Voice-Glyph Atlas",
+        "(a, u) · 2605.15343 · a=1.5, u=0.72"
+      );
+      const pB = PanelEngine.createLayeredPanel(svg, {
+        id: "integrity-belief_atlas",
+        x: rightX,
+        y: yB + 2,
+        width: colW,
+        height: row1H - (yB - row1Y) - 2,
+      });
+      renderBeliefAtlasPanel(pB, bundle, st, {
+        width: pB.rect.width,
+        height: pB.rect.height,
+        inBroadsheet: true,
       });
 
-      drawBeliefScatterPanel(svg, ctx, { x: rightX, y: topY, w: rightW, h: topH }, {
-        title: "B · BELIEF ENGINE UPTAKE–ANCHORING MAP",
-        profiles,
-        bundle,
-        focusSet,
-        st,
-        isDossier: false,
+      const yC = Glyphs.drawSectionHeader(
+        svg,
+        leftX,
+        row2Y,
+        colW,
+        "C",
+        "Aggregate Transition Breakdown",
+        nonAnchMoves + " non-anchored moves"
+      );
+      const pC = PanelEngine.createLayeredPanel(svg, {
+        id: "integrity-moves-summary",
+        x: leftX,
+        y: yC + 2,
+        width: colW,
+        height: row2H - (yC - row2Y) - 2,
+      });
+      renderTransitionBreakdownPanel(pC, bundle, st, {
+        width: pC.rect.width,
+        height: pC.rect.height,
+        showFootnote: true,
       });
 
-      drawTransitionSummaryPanel(svg, ctx, { x: leftX, y: botY, w: leftW, h: botH }, {
-        title: "C · HAO ET AL. TRANSITION DECOMPOSITION",
-        totals,
-        echoShare,
+      const yD = Glyphs.drawSectionHeader(
+        svg,
+        rightX,
+        row2Y,
+        colW,
+        "D",
+        "Theorem 2 Conformal Decision Margin",
+        marginStatus
+      );
+      const pD = PanelEngine.createLayeredPanel(svg, {
+        id: "integrity-margin",
+        x: rightX,
+        y: yD + 2,
+        width: colW,
+        height: row2H - (yD - row2Y) - 2,
       });
+      renderMarginPanel(pD, bundle, st, { width: pD.rect.width, height: pD.rect.height });
 
-      drawRobustnessMarginPanel(svg, ctx, { x: rightX, y: botY, w: rightW, h: botH }, {
-        title: "D · THEOREM 2 DECISION ROBUSTNESS MARGIN",
-        decMargin,
-      });
-
+      Glyphs.drawColophon(
+        svg,
+        width,
+        height,
+        "PROVENANCE: Kong et al. DISSENT (2612.03780) · Yang et al. Belief Engine (2605.15343) · Hao et al. (2606.00820) · Dey & Marchetti Thm 2 (2610.28285)",
+        "KLENS · ARCHIVAL OBSERVATORY"
+      );
       return svg;
     }
 
-    const usableH = bodyH - gap * 2;
-    const row1H = Math.round(usableH * 0.378);
-    const row2H = Math.round(usableH * 0.415);
+    const rowGap1 = 14;
+    const rowGap2 = 16;
+    const usableH = bodyH - rowGap1 - rowGap2;
+    const row1H = Math.round(usableH * 0.322);
+    const row2H = Math.round(usableH * 0.486);
     const row3H = usableH - row1H - row2H;
+    const row1Y = bodyTop;
+    const row2Y = row1Y + row1H + rowGap1;
+    const row3Y = row2Y + row2H + rowGap2;
 
-    const row1Y = topY;
-    const row2Y = row1Y + row1H + gap;
-    const row3Y = row2Y + row2H + gap;
+    const yA = Glyphs.drawSectionHeader(svg, leftX, row1Y, colW, "A", "Evidence Saturation & ECP Audit", ecpNote);
+    const pA = PanelEngine.createLayeredPanel(svg, {
+      id: "integrity-novelty",
+      x: leftX,
+      y: yA + 2,
+      width: colW,
+      height: row1H - (yA - row1Y) - 2,
+    });
+    renderNoveltyPanel(pA, bundle, st, { width: pA.rect.width, height: pA.rect.height });
 
-    const halfLW = Math.floor((totalW - gap) / 2);
-    const halfRW = totalW - gap - halfLW;
-    const halfRX = padX + halfLW + gap;
+    const yB = Glyphs.drawSectionHeader(
+      svg,
+      rightX,
+      row1Y,
+      colW,
+      "B",
+      "Novel-Evidence vs. Low-Novelty Conv.",
+      "Low-Nov " + echoShare + " · 2606.00820"
+    );
+    const pB = PanelEngine.createLayeredPanel(svg, {
+      id: "integrity-moves",
+      x: rightX,
+      y: yB + 2,
+      width: colW,
+      height: row1H - (yB - row1Y) - 2,
+    });
+    renderMovesPanel(pB, bundle, st, { width: pB.rect.width, height: pB.rect.height });
 
-    const row3LW = Math.round((totalW - gap) * 0.52);
-    const row3RW = totalW - gap - row3LW;
-    const row3RX = padX + row3LW + gap;
-
-    drawNoveltyPanel(svg, ctx, { x: padX, y: row1Y, w: halfLW, h: row1H }, {
-      iData,
-      roundsArr,
-      novelty,
-      normDis,
-      fcRisk,
-      verdict,
-      vCol,
-      time,
-      isDossier: true,
+    const yC = Glyphs.drawSectionHeader(
+      svg,
+      leftX,
+      row2Y,
+      colW,
+      "C",
+      "Belief Engine Voice-Glyph Atlas",
+      "(a, u) · 2605.15343 · a=1.5, u=0.72"
+    );
+    const pC = PanelEngine.createLayeredPanel(svg, {
+      id: "integrity-belief_atlas",
+      x: leftX,
+      y: yC + 2,
+      width: colW,
+      height: row2H - (yC - row2Y) - 2,
+    });
+    renderBeliefAtlasPanel(pC, bundle, st, {
+      width: pC.rect.width,
+      height: pC.rect.height,
+      inBroadsheet: true,
     });
 
-    drawTaxonomyPanel(svg, ctx, { x: halfRX, y: row1Y, w: halfRW, h: row1H }, {
-      iData,
-      totals,
-      echoShare,
-      roundsArr,
-      time,
+    const collObs = Array.isArray(iData.collective_obs_stance) ? iData.collective_obs_stance : [];
+    const lastColl = collObs.length ? U.safeNum(collObs[collObs.length - 1], 0) : 0;
+    const yD = Glyphs.drawSectionHeader(
+      svg,
+      rightX,
+      row2Y,
+      colW,
+      "D",
+      "Stance Trajectories & Decision Boundary",
+      "S(t) ∈ [−1,+1] · S̄(T)=" + signedFmt(lastColl, 2)
+    );
+    const pD = PanelEngine.createLayeredPanel(svg, {
+      id: "integrity-stances",
+      x: rightX,
+      y: yD + 2,
+      width: colW,
+      height: row2H - (yD - row2Y) - 2,
+    });
+    renderStancesPanel(pD, bundle, st, { width: pD.rect.width, height: pD.rect.height });
+
+    const yE = Glyphs.drawSectionHeader(
+      svg,
+      leftX,
+      row3Y,
+      colW,
+      "E",
+      "Aggregate Transition Breakdown",
+      nonAnchMoves + " non-anchored moves"
+    );
+    const pE = PanelEngine.createLayeredPanel(svg, {
+      id: "integrity-moves-summary",
+      x: leftX,
+      y: yE + 2,
+      width: colW,
+      height: row3H - (yE - row3Y) - 2,
+    });
+    renderTransitionBreakdownPanel(pE, bundle, st, {
+      width: pE.rect.width,
+      height: pE.rect.height,
+      showFootnote: false,
     });
 
-    drawBeliefScatterPanel(svg, ctx, { x: padX, y: row2Y, w: halfLW, h: row2H }, {
-      title: "C · BELIEF ENGINE UPTAKE–ANCHORING (2605.15343)",
-      profiles,
-      bundle,
-      focusSet,
-      st,
-      isDossier: true,
+    const yF = Glyphs.drawSectionHeader(
+      svg,
+      rightX,
+      row3Y,
+      colW,
+      "F",
+      "Theorem 2 Conformal Decision Margin",
+      marginStatus
+    );
+    const pF = PanelEngine.createLayeredPanel(svg, {
+      id: "integrity-margin",
+      x: rightX,
+      y: yF + 2,
+      width: colW,
+      height: row3H - (yF - row3Y) - 2,
     });
+    renderMarginPanel(pF, bundle, st, { width: pF.rect.width, height: pF.rect.height });
 
-    drawStanceTrajectoriesPanel(svg, ctx, { x: halfRX, y: row2Y, w: halfRW, h: row2H }, {
-      iData,
-      bundle,
-      roundsArr,
-      decMargin,
-      focusSet,
-      time,
-      st,
-      stanceSrc,
-    });
-
-    drawTransitionSummaryPanel(svg, ctx, { x: padX, y: row3Y, w: row3LW, h: row3H }, {
-      title: "E · HAO ET AL. AGGREGATE TRANSITIONS",
-      totals,
-      echoShare,
-    });
-
-    drawRobustnessMarginPanel(svg, ctx, { x: row3RX, y: row3Y, w: row3RW, h: row3H }, {
-      title: "F · THEOREM 2 CONFORMAL DECISION ROBUSTNESS MARGIN",
-      decMargin,
-    });
+    Glyphs.drawColophon(
+      svg,
+      width,
+      height,
+      "PROVENANCE: Kong et al. DISSENT (2612.03780) · Yang et al. Belief Engine (2605.15343) · Hao et al. (2606.00820) · Dey & Marchetti Thm 2 (2610.28285)",
+      "KLENS · ARCHIVAL OBSERVATORY"
+    );
 
     return svg;
   }
 
-  return { render };
+  if (Panels && typeof Panels.register === "function") {
+    Panels.register("integrity", "novelty", renderNoveltyPanel, {
+      letter: "A",
+      title: "Evidence Saturation & ECP Stopping Audit",
+      rightNote: "Kong et al. 2612.03780",
+      width: 640,
+      height: 420,
+    });
+    Panels.register("integrity", "moves", renderMovesPanel, {
+      letter: "B",
+      title: "Novel-Evidence vs. Low-Novelty Convergence",
+      rightNote: "Hao et al. 2606.00820",
+      width: 640,
+      height: 420,
+    });
+    Panels.register("integrity", "belief_atlas", renderBeliefAtlasPanel, {
+      letter: "C",
+      title: "Belief Engine Voice-Glyph Atlas",
+      rightNote: "(a, u) · Yang et al. 2605.15343",
+      width: 660,
+      height: 500,
+    });
+    Panels.register("integrity", "stances", renderStancesPanel, {
+      letter: "D",
+      title: "Stance Trajectories & Decision Boundary",
+      rightNote: "S(t) ∈ [−1, +1]",
+      width: 660,
+      height: 460,
+    });
+    Panels.register("integrity", "margin", renderMarginPanel, {
+      letter: "F",
+      title: "Theorem 2 Conformal Decision Margin",
+      rightNote: "Dey & Marchetti 2610.28285",
+      width: 640,
+      height: 260,
+    });
+  }
+
+  return {
+    render,
+    panels: {
+      novelty: renderNoveltyPanel,
+      moves: renderMovesPanel,
+      belief_atlas: renderBeliefAtlasPanel,
+      stances: renderStancesPanel,
+      margin: renderMarginPanel,
+    },
+  };
 });
