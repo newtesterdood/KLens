@@ -1,19 +1,19 @@
 # From Research Foundations to Archival Observatory: How KLens Evolved
 
-KLens began as an empirical replication harness for recent papers on Koopman spectral consensus and multi-agent disagreement—and evolved, through systematic stress-testing and falsification across **975+ real and synthetic deliberations**, into a domain-neutral dynamical telemetry platform and dual-surface **Archival Observatory** spanning live multi-agent streams, institutional debates, Supreme Court arguments, historical transcripts, and diarized books.
+KLens began as a curiosity-driven effort to understand and reproduce recent papers on Koopman spectral consensus and multi-agent disagreement firsthand. Exploring those ideas across **975+ real and synthetic deliberations** raised deeper questions about the dynamics inside conversations—leading us to build instruments to *see* those mechanics up close, and gradually elaborate the work into a domain-neutral dynamical telemetry platform and dual-surface **Archival Observatory** spanning live multi-agent streams, institutional debates, Supreme Court arguments, historical transcripts, and diarized books.
 
 ```mermaid
 flowchart LR
     L["4 Classical Lineages\n(Koopman 1931 · DeGroot 1974\nKriegeskorte 2008 · Furnas 1986)"] --> P
-    P["14 Contemporary Papers\n(4 Siloed Research Threads)"] --> F
-    F["7 Empirical Falsifications &\nOriginal Scientific Extensions\n(975-Trace · 286-Phil · Rosetta)"] --> C
+    P["14 Contemporary Papers\n(4 Complementary Threads)"] --> F
+    F["Curiosity-Driven Questions &\n7 Empirical Discoveries\n(975-Trace · 286-Phil · Rosetta)"] --> C
     C["Causal Streaming & 4-Track Core\n(InteractionState · Procrustes\nAdditive Wells · Book Diarizer)"] --> O
     O["Dual-Surface Archival Observatory\n(Act 0 Atlas · Surface A 3D+2D\nSurface B Monographs & 1080p MP4)"]
 ```
 
 ---
 
-## Stage 1 — Where We Started: 14 Papers Across 4 Disconnected Silos
+## Stage 1 — Learning From the Research: 14 Papers Across 4 Complementary Threads
 
 KLens first implemented the exact mathematical primitives of **14 primary papers** anchored in **4 classical lineages** (`klens references`, `src/klens/references/registry.py`):
 
@@ -34,9 +34,9 @@ Every one of these 14 papers remains directly reproducible with SHA-256 receipts
 
 ---
 
-## Stage 2 — Where Pure Replication Broke: 7 Empirical Discoveries & Original Extensions
+## Stage 2 — What Curiosity Uncovered: 7 Empirical Discoveries & Elaborations
 
-Running those 14 methods jointly across institutional deliberations (FOMC, SCOTUS, FDA AdCom, Senate hearings), historical debates, multi-LLM negotiations, 975 multi-backbone traces, 286 philosophical dialogues, and 4-language Rosetta Stone corpora exposed **seven structural failure modes** that no individual paper addressed on its own. Each discovery reshaped KLens's math, schema, and visual grammar:
+Bringing those 14 perspectives together on institutional deliberations (FOMC, SCOTUS, FDA AdCom, Senate hearings), historical debates, multi-LLM negotiations, 975 multi-backbone traces, 286 philosophical dialogues, and 4-language Rosetta Stone corpora sparked a series of deeper questions. Each empirical surprise motivated a cleaner mathematical formulation and a more expressive visual instrument:
 
 | # | Empirical Discovery / Falsification | Evidence | What KLens Built Beyond the Papers |
 | :-: | :--- | :--- | :--- |
