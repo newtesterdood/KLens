@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter, OrderedDict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import hashlib
 import json
 import os
@@ -15,6 +15,7 @@ from klens.encoders import (
     OnnxDenseTextEncoder,
     TextEncoder,
     TfidfTextEncoder,
+    resolve_default_encoder_mode,
 )
 from klens.models import AlertConfig, ConformalConfig, HierarchicalConfig, TranscriptTurn
 from klens.state import InteractionState
@@ -36,7 +37,7 @@ class CastFilter:
 class AnalysisRequest:
     transcript_path: Optional[str] = None
     turns: Optional[Sequence[Dict[str, object] | TranscriptTurn]] = None
-    encoder_mode: str = "tfidf"
+    encoder_mode: str = "hybrid"
     backbone: str = "minilm"
     precision: str = "int8"
     proposition: Optional[str] = None
@@ -55,10 +56,11 @@ class AnalysisRequest:
     def to_cli_argv(self) -> List[str]:
         target = self.transcript_path or "<transcript.json>"
         argv: List[str] = ["klens", "run", target]
-        if self.encoder_mode != "tfidf":
+        if self.encoder_mode != "hybrid":
             argv.extend(["--encoder", self.encoder_mode])
         if self.encoder_mode in {"dense", "hybrid"}:
-            argv.extend(["--backbone", self.backbone])
+            if self.backbone != "minilm":
+                argv.extend(["--backbone", self.backbone])
             if self.precision != "int8":
                 argv.extend(["--precision", self.precision])
             if self.encoder_mode == "hybrid" and self.proposition:
@@ -286,34 +288,47 @@ def run_analysis(request: AnalysisRequest, *, build_bundle: bool = True) -> Anal
     if not manifold_turns:
         raise ValueError("No manifold turns remain after cast filtering.")
 
+    effective_encoder_mode = request.encoder_mode
+    if effective_encoder_mode == "hybrid":
+        effective_encoder_mode = resolve_default_encoder_mode(
+            "hybrid",
+            request.backbone,
+            precision=request.precision,
+        )
+    effective_request = (
+        replace(request, encoder_mode=effective_encoder_mode)
+        if effective_encoder_mode != request.encoder_mode
+        else request
+    )
+
     encoder = get_warm_encoder(
-        request.encoder_mode,
-        backbone=request.backbone,
-        precision=request.precision,
-        proposition=request.proposition,
+        effective_encoder_mode,
+        backbone=effective_request.backbone,
+        precision=effective_request.precision,
+        proposition=effective_request.proposition,
     )
 
     cal_traces = None
-    if request.calibration_dir:
+    if effective_request.calibration_dir:
         cal_traces = load_calibration_traces_from_dir(
-            request.calibration_dir,
-            encoder=encoder if request.encoder_mode in {"dense", "hybrid"} else None,
-            max_features=300 if request.encoder_mode == "tfidf-300" else 30,
-            exclude_path=request.transcript_path,
+            effective_request.calibration_dir,
+            encoder=encoder if effective_encoder_mode in {"dense", "hybrid"} else None,
+            max_features=300 if effective_encoder_mode == "tfidf-300" else 30,
+            exclude_path=effective_request.transcript_path,
         )
 
     processor = LiveTranscriptStreamProcessor(
         auto_init_csv=False,
         encoder=encoder,
-        alert_config=AlertConfig(t_cert_limit=request.t_cert_limit),
+        alert_config=AlertConfig(t_cert_limit=effective_request.t_cert_limit),
         hierarchical_config=HierarchicalConfig(
-            enabled=request.hierarchical,
-            max_factions=request.max_factions,
-            solver=request.solver,
+            enabled=effective_request.hierarchical,
+            max_factions=effective_request.max_factions,
+            solver=effective_request.solver,
         ),
         conformal_config=ConformalConfig(),
         calibration_traces=cal_traces,
-        threshold_mode=request.threshold_mode,
+        threshold_mode=effective_request.threshold_mode,
     )
 
     for turn in manifold_turns:
@@ -332,27 +347,27 @@ def run_analysis(request: AnalysisRequest, *, build_bundle: bool = True) -> Anal
         raise ValueError("Insufficient history (< 2 rounds or < 2 speakers) for spectral analysis.")
 
     source_id = compute_source_id(all_turns)
-    analysis_id = compute_analysis_id(source_id, request)
+    analysis_id = compute_analysis_id(source_id, effective_request)
 
     resolved_title = (
-        request.title
+        effective_request.title
         or (str(file_meta["title"]) if file_meta.get("title") else None)
-        or (os.path.basename(request.transcript_path) if request.transcript_path else "KLens Deliberation")
+        or (os.path.basename(effective_request.transcript_path) if effective_request.transcript_path else "KLens Deliberation")
     )
     resolved_domain = (
         str(file_meta["domain"])
-        if request.domain == "dialogue" and file_meta.get("domain")
-        else request.domain
+        if effective_request.domain == "dialogue" and file_meta.get("domain")
+        else effective_request.domain
     )
     encoder_meta = {
-        "mode": request.encoder_mode,
-        "backbone": request.backbone if request.encoder_mode in {"dense", "hybrid"} else None,
-        "precision": request.precision if request.encoder_mode in {"dense", "hybrid"} else None,
-        "proposition": request.proposition if request.encoder_mode == "hybrid" else None,
+        "mode": effective_encoder_mode,
+        "backbone": effective_request.backbone if effective_encoder_mode in {"dense", "hybrid"} else None,
+        "precision": effective_request.precision if effective_encoder_mode in {"dense", "hybrid"} else None,
+        "proposition": effective_request.proposition if effective_encoder_mode == "hybrid" else None,
     }
     cast_meta = {
-        "max_manifold_speakers": request.cast_filter.max_manifold_speakers,
-        "min_utterances": int(request.cast_filter.min_utterances),
+        "max_manifold_speakers": effective_request.cast_filter.max_manifold_speakers,
+        "min_utterances": int(effective_request.cast_filter.min_utterances),
     }
 
     bundle: Dict[str, object] = {}
@@ -361,11 +376,11 @@ def run_analysis(request: AnalysisRequest, *, build_bundle: bool = True) -> Anal
             processor,
             title=resolved_title,
             domain=resolved_domain,
-            cli_command=request.to_cli_command(),
+            cli_command=effective_request.to_cli_command(),
             encoder_meta=encoder_meta,
-            threshold_mode=request.threshold_mode,
+            threshold_mode=effective_request.threshold_mode,
             cast_filter=cast_meta,
-            narrator_mode=request.narrator_mode,
+            narrator_mode=effective_request.narrator_mode,
             analysis_id=analysis_id,
             source_id=source_id,
             segments=file_meta.get("segments"),
@@ -377,7 +392,7 @@ def run_analysis(request: AnalysisRequest, *, build_bundle: bool = True) -> Anal
     return AnalysisResult(
         analysis_id=analysis_id,
         source_id=source_id,
-        request=request,
+        request=effective_request,
         processor=processor,
         state=state,
         bundle=bundle,

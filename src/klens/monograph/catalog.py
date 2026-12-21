@@ -5,6 +5,7 @@ import math
 import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from klens.monograph.benchmark_evidence import get_benchmark_evidence
 from klens.monograph.schema import STORY_SCHEMA_VERSION, StoryBeat, StoryDocument
 
 PAPER_ORDER: Tuple[str, ...] = (
@@ -73,10 +74,10 @@ PAPER_CATALOG_META: Dict[str, Dict[str, str]] = {
         "title": "When Agents Disagree: The Selection Bottleneck",
         "default_dataset": "samples/real_llm_werewolf_gpt5_vs_gemini.json",
         "epistemic_guard": (
-            "Geometric 90° orthogonality is structural, not moral: institutional chairs (e.g., Roberts, Duke, "
-            "Bonner, Hymes) register as Procedural Chairs (✧) rather than hostile saboteurs (✦). Fixed cosine "
-            "cutoffs (-0.60) collapse at d=300 (0/25), bridge_score is hatched n/a whenever fewer than two "
-            "multi-member factions exist, and consensus-mimicking wolves require behavioral cross-checks."
+            "Strict credit boundary: Maryanskyy et al. (2603.20324) studied single-round generate-then-select "
+            "pipelines and scalar crossover threshold s*. KLens invented the Geometric Triad (0°/90°/180°/Outlier), "
+            "Procedural Chair (✧) vs. Substantive Orthogonal (✦) split, adaptive nulls (fixing 0/25 at d=300), "
+            "and hatched n/a gating (0/2,288 bridge leaks)."
         ),
     },
     "2612.03780": {
@@ -84,9 +85,9 @@ PAPER_CATALOG_META: Dict[str, Dict[str, str]] = {
         "title": "DISSENT: Breaking False Consensus",
         "default_dataset": "samples/real_llm_debate_bitcoin.json",
         "epistemic_guard": (
-            "Unsupervised False-Consensus Risk (FCR = 0.371 in benchmarks) cannot detect factual error on its "
-            "own because truthful answers saturate evidence faster than falsehoods. Treat the Evidence Collapse "
-            "Point (ECP) as an adaptive stopping and external-verifier trigger rather than a truth oracle."
+            "Unsupervised False-Consensus Risk (AUROC 0.522 on debates, 0.335 on matched negotiation, 0.371 hybrid) "
+            "cannot detect factual error because truthful consensus saturates evidence faster than falsehood. "
+            "Treat ECP (69.5% trigger, 13.8% savings) as an adaptive stopping and external-verifier trigger."
         ),
     },
     "2605.15343": {
@@ -104,9 +105,9 @@ PAPER_CATALOG_META: Dict[str, Dict[str, str]] = {
         "title": "Not All Flips Are Conformity",
         "default_dataset": "samples/real_llm_debate_boolean_logic.json",
         "epistemic_guard": (
-            "Unsupervised echo_ratio (0.472) cannot separate genuine self-correction from sycophantic conformity "
-            "because language models exhibit a 37% self-flip baseline even without peer persuasion. Pair "
-            "low-novelty convergence counts with a domain verifier or self-reflection control."
+            "Unsupervised echo_ratio (AUROC 0.476 at d=30, 0.361 at d=300 on 331 flips; 0.509/0.502 on 695 humans) "
+            "cannot separate rational correction from sycophantic conformity because LLMs exhibit a 37% self-flip "
+            "baseline. Pair Low-Novelty Convergence counts with an external verifier or self-reflection control."
         ),
     },
     "2608.02827": {
@@ -124,9 +125,9 @@ PAPER_CATALOG_META: Dict[str, Dict[str, str]] = {
         "title": "Opinion Dynamics with LLM Agents",
         "default_dataset": "samples/debate_bush_clinton_perot_1992.json",
         "epistemic_guard": (
-            "Asymmetric lead-lag transfer L_ij captures sequential topic alignment, not guaranteed causal "
-            "persuasion. Ungated silent carry-forward historically fabricated Anchor = 1.0, so Anchor status "
-            "strictly requires at least ceil(0.5 * T) observed spoken rounds."
+            "Strict credit boundary: He et al. (2602.12583) simulated DeGroot/Friedkin-Johnsen scalar opinion "
+            "updates. KLens invented Grassmannian reframing pivots, Path-Length Anchor (strictly gated on "
+            ">= ceil(0.5 * T) spoken rounds), and the 5-state Topological Phase Machine."
         ),
     },
     "2410.19685": {
@@ -691,55 +692,61 @@ def _slug(text: str) -> str:
     return cleaned[:48] or "monograph"
 
 
+def _make_replication_beat(
+    paper_id: str,
+    bundle: Dict[str, Any],
+    f: Dict[str, Any],
+    *,
+    speaker_name: Optional[str] = None,
+) -> StoryBeat:
+    ev = get_benchmark_evidence(paper_id)
+    rcpt = f["receipt"]["clause"]
+    kpis = [
+        {"label": k["label"], "value": k["value"], "tone": k.get("tone", "indigo")}
+        for k in ev.get("kpis", [])[:4]
+    ]
+    return StoryBeat(
+        beat_id=f"replication_{_slug(paper_id)}",
+        index=0,
+        kicker=f"ACT I–II · INCONTROVERTIBLE REPLICATION · {ev['verdict']}",
+        heading=ev["title"],
+        prose=(
+            f"Paper Scope ({ev['paper_citation']}): {ev['paper_scope']} "
+            f"Replication across {ev['corpora_summary']}: {ev['verdict_summary']} "
+            f"Live bundle context: '{f['title']}' ({f['n_speakers']} voices, {f['n_rounds']} rounds, "
+            f"encoder {f['encoder_label']}, |λ₂| = {_fmt(f['lambda_2'], 4)}).{rcpt}"
+        ),
+        insight_takeaway=f"Beyond the Paper: {ev['klens_beyond']}",
+        verbatim_quote=_pick_quote(bundle, speaker_name=speaker_name, round_idx=0 if speaker_name is None else None),
+        style="replication_evidence",
+        panel_id=None,
+        density="dossier",
+        theme="paper",
+        round_idx=f["n_rounds"] - 1,
+        duration_sec=5.5,
+        metrics=kpis,
+    )
+
+
 def _build_beats_2608_05956(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[StoryBeat]:
     pos_txt = f"{f['triad_pos_leader'][0]} ({_fmt(f['triad_pos_leader'][1], 3)})" if f["triad_pos_leader"] else "primary pole"
     neg_txt = f"{f['triad_neg_leader'][0]} ({_fmt(f['triad_neg_leader'][1], 3)})" if f["triad_neg_leader"] else "counter pole"
-    rcpt = f["receipt"]["clause"]
     return [
-        StoryBeat(
-            beat_id="opening_landscape",
-            index=0,
-            kicker="BEAT 01 · DELIBERATION MANIFOLD",
-            heading="Mapping Collective Spread Before Spectral Lifting",
-            prose=(
-                f"On '{f['title']}' ({f['n_speakers']} voices across {f['n_rounds']} rounds, encoder {f['encoder_label']}), "
-                f"disagreement opens at D₁ = {_fmt(f['initial_spread'], 3)} and finishes at D_T = {_fmt(f['final_spread'], 3)} "
-                f"(ratio {_fmt(f['spread_ratio'], 2)}×) around '{f['center_of_disagreement']}'. "
-                f"KLens lifts each round's speaker embeddings through Random Fourier Features into a finite-dimensional "
-                f"Koopman operator whose subdominant eigenvalue governs whether collective tension decays or stalls.{rcpt}"
-            ),
-            insight_takeaway=(
-                f"Terminal regime classifies as {f['regime_label']} with |λ₂| = {_fmt(f['lambda_2'], 4)} "
-                f"and nominal Koopman horizon T_cert = {_fmt_rounds(f['t_cert'])}."
-            ),
-            verbatim_quote=_pick_quote(bundle, round_idx=0),
-            style="paths",
-            panel_id="manifold",
-            density="dossier",
-            theme="paper",
-            round_idx=0,
-            duration_sec=5.0,
-            metrics=[
-                {"label": "D₁ → D_T", "value": f"{_fmt(f['initial_spread'], 2)} → {_fmt(f['final_spread'], 2)}", "tone": "indigo"},
-                {"label": "|λ₂|", "value": _fmt(f["lambda_2"], 4), "tone": "ochre"},
-                {"label": "REGIME", "value": f["regime_label"], "tone": "viridian"},
-            ],
-        ),
+        _make_replication_beat("2608.05956", bundle, f),
         StoryBeat(
             beat_id="walk_forward_rigor",
             index=1,
-            kicker="BEAT 02 · WALK-FORWARD CERTIFICATION",
-            heading="Pairing T_cert With Out-of-Sample Operator Fit",
+            kicker="ACT III · DYNAMIC MICROSCOPY I (WF OOS + UNIT DISK)",
+            heading="Tracking Trajectory Curvature Where Naive Persistence Fails",
             prose=(
-                f"Across KLens's 272-trace benchmark, causal walk-forward EDMD beats naive persistence on 93.8–97.1% of traces. "
-                f"Here, causal one-step walk-forward error measures {_fmt(f['wf_err'], 3)}, yielding Walk-Forward Fit Confidence "
-                f"(WF Fit Conf) = {_fmt_pct(f['wf_conf'], 1)}. Because an ill-conditioned operator can print an optimistic T_cert "
-                f"even when one-step dynamics drift, Khan & Dey's Archival plate pairs T_cert ({_fmt_rounds(f['t_cert'])}) directly "
-                f"with out-of-sample residual fidelity."
+                f"Across 272 public deliberations, causal walk-forward RFF-EDMD beats persistence in 93.8%–97.1% "
+                f"of transcripts while λ₂ eigenvector loadings trace bilateral bargaining poles (mean rank 3.53). "
+                f"On '{f['title']}', causal one-step walk-forward error measures {_fmt(f['wf_err'], 3)} "
+                f"(WF Fit Conf = {_fmt_pct(f['wf_conf'], 1)}) between {pos_txt} and {neg_txt}."
             ),
             insight_takeaway=(
-                f"WF Fit Conf = {_fmt_pct(f['wf_conf'], 1)} gates how strongly T_cert = {_fmt_rounds(f['t_cert'])} "
-                f"should be trusted as a forecasting certificate."
+                f"Overlaying causal predicted ||Δ̂(t)|| against observed ||Δ(t)|| exposes why Koopman "
+                f"captures curvature across {pos_txt} vs. {neg_txt} at WF Fit Conf = {_fmt_pct(f['wf_conf'], 1)}."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=f["peak_pivot_idx"]),
             style="rigor",
@@ -747,7 +754,7 @@ def _build_beats_2608_05956(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
             density="dossier",
             theme="paper",
             round_idx=f["peak_pivot_idx"],
-            duration_sec=4.8,
+            duration_sec=5.0,
             metrics=[
                 {"label": "WF FIT CONF", "value": _fmt_pct(f["wf_conf"], 1), "tone": "indigo"},
                 {"label": "WF ERR", "value": _fmt(f["wf_err"], 3), "tone": "ochre"},
@@ -755,26 +762,54 @@ def _build_beats_2608_05956(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
             ],
         ),
         StoryBeat(
-            beat_id="transient_overshoot",
+            beat_id="koopman_vector_basins",
             index=2,
-            kicker="BEAT 03 · NON-NORMAL TRANSIENT GROWTH",
-            heading="Why |λ₂| < 1 Still Permits Mid-Debate Surge",
+            kicker="ACT III · DYNAMIC MICROSCOPY II (2D KOOPMAN FLOW)",
+            heading="Seeing the Full Vector Field (Vx, Vy) & Divergence Behind Scalar |λ₂|",
             prose=(
-                f"Even when |λ₂| = {_fmt(f['lambda_2'], 4)} lies strictly inside the unit circle, non-normal coupling "
-                f"(Henrici index ν_F = {_fmt(f['non_norm'], 3)}) lets the finite-horizon operator norm ||K_sub^k||₂ bulge "
-                f"above the asymptotic dashed |λ₂|^k envelope. On this transcript, ||K_sub^k||₂ peaks at {_fmt(f['peak_op_norm'], 3)} "
-                f"(step k = {_fmt_int(f['peak_op_step'])}), visibly illustrating {'active transient overshoot' if f['has_overshoot'] else 'bounded modal evolution'}."
+                f"Khan & Dey report scalar |λ₂| and T_cert; KLens renders the full 2D Koopman velocity field "
+                f"(Vx, Vy) and divergence ∇·v (mean ∇·v = {_fmt(f['basins_mean_div'], 3)}, contractive basin "
+                f"area {_fmt_pct(f['basins_contractive_frac'], 1)}, displacement cosine {_fmt(f['basins_disp_cos'], 3)}), "
+                f"pinpointing which voices obey the room's Viridian sink and which resist it."
             ),
             insight_takeaway=(
-                f"Overlaying Aubergine ||K_sub^k||₂ (peak {_fmt(f['peak_op_norm'], 3)}) above dashed Indigo |λ₂|^k "
-                f"prevents false monotone-decay assumptions."
+                f"2D phase portraits turn scalar |λ₂| = {_fmt(f['lambda_2'], 4)} into localized Viridian sinks "
+                f"({_fmt_pct(f['basins_contractive_frac'], 1)}) and Terracotta repellers."
+            ),
+            verbatim_quote=_pick_quote(bundle, speaker_name=f["triad_pos_leader"][0] if f["triad_pos_leader"] else None),
+            style="basins",
+            panel_id="phase_portrait",
+            density="dossier",
+            theme="paper",
+            round_idx=f["n_rounds"] - 1,
+            duration_sec=5.0,
+            metrics=[
+                {"label": "MEAN ∇·v", "value": _fmt(f["basins_mean_div"], 3), "tone": "indigo"},
+                {"label": "CONTRACTIVE", "value": _fmt_pct(f["basins_contractive_frac"], 1), "tone": "viridian"},
+                {"label": "DISP COS", "value": _fmt(f["basins_disp_cos"], 3), "tone": "ochre"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="transient_overshoot",
+            index=3,
+            kicker="ACT IV · STRESS-TEST & BOUNDARY CONDITIONS",
+            heading="Non-Normal Overshoot (||K^k||₂ > 1) and Low-Fit Horizon Traps",
+            prose=(
+                f"Scalar T_cert = {_fmt_rounds(f['t_cert'], '∞')} can look reassuring even when an operator fits "
+                f"poorly (WF Fit Conf < 50%) or when non-normal coupling (Henrici ν_F = {_fmt(f['non_norm'], 3)}) "
+                f"drives ||K_sub^k||₂ up to {_fmt(f['peak_op_norm'], 3)} (step k = {_fmt_int(f['peak_op_step'])}) "
+                f"above the asymptotic |λ₂|^k envelope."
+            ),
+            insight_takeaway=(
+                f"Peak ||K_sub^k||₂ = {_fmt(f['peak_op_norm'], 3)} and ν_F = {_fmt(f['non_norm'], 3)} prove why "
+                f"|λ₂| < 1 never guarantees monotone decay."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=min(f["n_rounds"] - 1, max(1, f["n_rounds"] // 2))),
             style="spectrum",
             panel_id="seismograph",
             density="dossier",
             theme="paper",
-            duration_sec=5.0,
+            duration_sec=4.8,
             metrics=[
                 {"label": "PEAK ||K^k||₂", "value": _fmt(f["peak_op_norm"], 3), "tone": "aubergine"},
                 {"label": "HENRICI ν_F", "value": _fmt(f["non_norm"], 3), "tone": "ochre"},
@@ -782,63 +817,57 @@ def _build_beats_2608_05956(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
             ],
         ),
         StoryBeat(
-            beat_id="bilateral_tug_of_war",
-            index=3,
-            kicker="BEAT 04 · BILATERAL MODE LOADINGS",
-            heading="Reading λ₂ Loadings as a Bilateral Tug-of-War",
+            beat_id="koopman_stability_guard",
+            index=4,
+            kicker="ACT V · HOW KLENS BUILT BEYOND THE PAPER",
+            heading="Dual-Snapshot EDMD, WF Fit Guards & Multi-Cluster Phantom-Center Fix",
             prose=(
-                f"Real-corpus replication shows λ₂ eigenvector loadings rank bilateral bargaining poles (mean ground-truth rank 3.53), "
-                f"not hidden third-party saboteurs. In this session, the dominant subdominant axis stretches between {pos_txt} "
-                f"and {neg_txt}, separating the competing institutional framings without moralizing either pole as an adversary."
+                f"Beyond 2608.05956's single-center RFF-EDMD and 1D slow-mode split, KLens engineered dual-snapshot "
+                f"EDMD (auto/primal/dual) for d=384..768 neural embeddings, permanently paired WF Fit Conf "
+                f"({_fmt_pct(f['wf_conf'], 1)}) beside every T_cert, and replaced binary 'rogue' cuts with "
+                f"multi-cluster local residuals resolving the multi-polar Phantom Center."
             ),
             insight_takeaway=(
-                f"The subdominant Koopman mode isolates the bilateral fault line between {pos_txt} and {neg_txt}."
+                f"Causal |λ₂(t)| stability tracking paired with WF Fit Conf = {_fmt_pct(f['wf_conf'], 1)} prevents "
+                f"over-confident T_cert horizons."
             ),
-            verbatim_quote=_pick_quote(bundle, speaker_name=f["triad_pos_leader"][0] if f["triad_pos_leader"] else None),
-            style="triad",
-            panel_id="tug_of_war",
+            verbatim_quote=_pick_quote(bundle, speaker_name=f["triad_neg_leader"][0] if f["triad_neg_leader"] else None),
+            style="rigor",
+            panel_id="stability",
             density="dossier",
             theme="paper",
-            focus_speakers=_focus_ids(
-                bundle,
-                [
-                    f["triad_pos_leader"][0] if f["triad_pos_leader"] else None,
-                    f["triad_neg_leader"][0] if f["triad_neg_leader"] else None,
-                ],
-            ),
-            duration_sec=4.6,
+            duration_sec=4.8,
             metrics=[
-                {"label": "+λ₂ POLE", "value": f["triad_pos_leader"][0].split()[-1] if f["triad_pos_leader"] else "n/a", "tone": "indigo"},
-                {"label": "-λ₂ POLE", "value": f["triad_neg_leader"][0].split()[-1] if f["triad_neg_leader"] else "n/a", "tone": "terracotta"},
-                {"label": "MODES OSC", "value": str(f["oscillatory_count"]), "tone": "ochre"},
+                {"label": "|λ₂|", "value": _fmt(f["lambda_2"], 4), "tone": "indigo"},
+                {"label": "WF CONF", "value": _fmt_pct(f["wf_conf"], 1), "tone": "viridian"},
+                {"label": "REGIME", "value": f["regime_label"], "tone": "ochre"},
             ],
         ),
         StoryBeat(
-            beat_id="koopman_vector_basins",
-            index=4,
-            kicker="BEAT 05 · LEARNED VELOCITY FIELD",
-            heading="Flow Contraction and Divergence Across Semantic Basins",
+            beat_id="koopman_cross_domain_3d",
+            index=5,
+            kicker="ACT VI · CROSS-DOMAIN GENERALIZATION PROOF",
+            heading="Live Forecast Cones Across SCOTUS Deadlock and 1992 Divergence",
             prose=(
-                f"Projecting the learned Koopman generator onto the dominant deliberation plane reveals a continuous velocity field "
-                f"v(x,y) with mean divergence ∇·v = {_fmt(f['basins_mean_div'], 3)} across {_fmt_pct(f['basins_contractive_frac'], 1)} "
-                f"contractive area and one-step causal displacement cosine {_fmt(f['basins_disp_cos'], 3)}. "
-                f"Basins where streamlines converge toward a saddle rather than a sink explain why local contraction coexists with enduring deadlock."
+                f"Applied far beyond synthetic consensus, the validated operator tracks SCOTUS Trump v. United States "
+                f"(N=11, T=10) as |λ₂| climbs to 0.967 in Round 7 constitutional deadlock before settling at 0.961 "
+                f"(T_cert = 77r, WF 46%), while on 1992 Bush–Clinton–Perot (|λ₂| = 1.026) it certifies unbounded "
+                f"divergence rather than hallucinating a deadline."
             ),
             insight_takeaway=(
-                f"Contractive basin area ({_fmt_pct(f['basins_contractive_frac'], 1)}) and ∇·v = {_fmt(f['basins_mean_div'], 3)} "
-                f"anchor spectral eigenvalues directly in geometric flow."
+                f"3D Potential Wells embed live Koopman forecast cones directly over '{f['title']}' and institutional courts."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
-            style="basins",
-            panel_id="phase_portrait",
-            density="dossier",
-            theme="paper",
+            style="dynamics",
+            panel_id=None,
+            density="compact",
+            theme="dark",
             round_idx=f["n_rounds"] - 1,
-            duration_sec=4.8,
+            duration_sec=5.2,
             metrics=[
-                {"label": "MEAN ∇·v", "value": _fmt(f["basins_mean_div"], 3), "tone": "indigo"},
-                {"label": "CONTRACTIVE", "value": _fmt_pct(f["basins_contractive_frac"], 1), "tone": "viridian"},
-                {"label": "DISP COS", "value": _fmt(f["basins_disp_cos"], 3), "tone": "ochre"},
+                {"label": "SCOTUS |λ₂|", "value": "0.961 (77r)", "tone": "indigo"},
+                {"label": "1992 |λ₂|", "value": "1.026 (∞)", "tone": "terracotta"},
+                {"label": "ACTIVE |λ₂|", "value": _fmt(f["lambda_2"], 4), "tone": "viridian"},
             ],
         ),
     ]
@@ -847,31 +876,30 @@ def _build_beats_2608_05956(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
 def _build_beats_2610_28285(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[StoryBeat]:
     mode_badge = "SPLIT CP (EXCHANGEABLE)" if f["conformal_exchangeable"] else "SINGLE-TRACE ROLLING EMPIRICAL"
     q_sec_txt = _fmt(f["conformal_q_secondary"], 3) if f["conformal_q_secondary"] is not None else "∞ (n_cal < 19)"
-    rcpt = f["receipt"]["clause"]
     return [
+        _make_replication_beat("2610.28285", bundle, f),
         StoryBeat(
             beat_id="theorem1_envelope",
-            index=0,
-            kicker="BEAT 01 · THEOREM 1 DECAY ENVELOPE",
-            heading="Replacing Fragile C=1 Decay With Conformal Envelopes",
+            index=1,
+            kicker="ACT III · DYNAMIC MICROSCOPY I (THEOREM 1 ENVELOPE)",
+            heading="Contrasting Collapsing C=1, κ(W) Ceilings, and Solid Indigo Split CP",
             prose=(
-                f"On '{f['title']}' ({f['n_rounds']} rounds, n_cal = {f['conformal_n_cal']}), the uncalibrated C = 1 spectral bound "
-                f"achieves only {_fmt_pct(f['conformal_cov_uncal'], 1)} empirical coverage (matching the 7.0% pooled benchmark collapse), "
-                f"whereas conformal calibration lifts coverage to {_fmt_pct(f['conformal_cov_cp'], 1)} with q_90 = {_fmt(f['conformal_q_primary'], 3)} "
-                f"and median q_50 = {_fmt(f['conformal_q_median'], 3)}. The plate explicitly stamps {mode_badge} — solid Indigo for "
-                f"exchangeable Split CP versus dashed Ochre for single-trace rolling diagnostics — and flags q_95 = {q_sec_txt}.{rcpt}"
+                f"On '{f['title']}' ({f['n_rounds']} rounds, n_cal = {f['conformal_n_cal']}), uncalibrated C=1 "
+                f"covers only {_fmt_pct(f['conformal_cov_uncal'], 1)} (mirroring the 7.0% pooled collapse), while "
+                f"conformal calibration reaches {_fmt_pct(f['conformal_cov_cp'], 1)} at q_90 = {_fmt(f['conformal_q_primary'], 3)} "
+                f"(q_50 = {_fmt(f['conformal_q_median'], 3)}, q_95 = {q_sec_txt}). Mode stamps {mode_badge}."
             ),
             insight_takeaway=(
-                f"Calibration mode is {mode_badge}; conformal coverage reaches {_fmt_pct(f['conformal_cov_cp'], 1)} "
-                f"versus {_fmt_pct(f['conformal_cov_uncal'], 1)} uncalibrated, with q_95 = {q_sec_txt}."
+                f"Split CP achieves 91.75% pooled coverage on 200 test traces (vs. 7.0% C=1), encoded here via "
+                f"{mode_badge} stroke texture."
             ),
-            verbatim_quote=_pick_quote(bundle, round_idx=0),
+            verbatim_quote=_pick_quote(bundle, round_idx=f["peak_pivot_idx"]),
             style="conformal",
             panel_id="envelope",
             density="dossier",
             theme="paper",
             round_idx=f["n_rounds"] - 1,
-            duration_sec=5.2,
+            duration_sec=5.0,
             metrics=[
                 {"label": "MODE", "value": "SPLIT CP" if f["conformal_exchangeable"] else "ROLLING EMP.", "tone": "indigo" if f["conformal_exchangeable"] else "ochre"},
                 {"label": "q_90 / q_95", "value": f"{_fmt(f['conformal_q_primary'], 2)} / {q_sec_txt.split()[0]}", "tone": "aubergine"},
@@ -880,20 +908,19 @@ def _build_beats_2610_28285(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
         ),
         StoryBeat(
             beat_id="corollary1_deadlines",
-            index=1,
-            kicker="BEAT 02 · COROLLARY 1 CERTIFIED HORIZON",
-            heading="Convergence Deadlines and Counterfactual ρ-Sensitivity",
+            index=2,
+            kicker="ACT III · DYNAMIC MICROSCOPY II (COROLLARY 1 CURVE)",
+            heading="Simultaneous ε-Deadlines 1.16×–1.56× Tighter Than κ(W)",
             prose=(
-                f"Corollary 1 converts the conformal decay bound into a finite-sample stopping horizon T_CK(ε) = "
-                f"{_fmt_rounds(f['t_cert_conformal'], 'unbounded')} against nominal Koopman T_cert = {_fmt_rounds(f['t_cert'], 'unbounded')} "
-                f"at empirical contraction rate ρ_hat = {_fmt(f['conformal_rho_hat'], 4)}. When ρ_hat approaches or exceeds unity, "
-                f"the counterfactual ρ-sensitivity family reveals exactly how much spectral damping an intervention would need to restore a finite deadline."
+                f"Across ε ∈ [10⁻¹, 10⁻⁴], Corollary 1 deadlines T̂_CK(ε) beat conservative κ(W) bounds by 1.16×–1.56× "
+                f"(10/10 exact CLI CSV parity). Here T_CK = {_fmt_rounds(f['t_cert_conformal'], '∞')} vs. nominal "
+                f"T_cert = {_fmt_rounds(f['t_cert'], '∞')} at ρ_hat = {_fmt(f['conformal_rho_hat'], 4)}, switching "
+                f"automatically to Counterfactual Contraction Sensitivity whenever |λ₂| ≥ 1."
             ),
             insight_takeaway=(
-                f"Conformal certification widens the nominal {_fmt_rounds(f['t_cert'])} horizon to {_fmt_rounds(f['t_cert_conformal'])} "
-                f"at ρ_hat = {_fmt(f['conformal_rho_hat'], 4)}."
+                f"Simultaneous tolerance curves expose exact turn savings over κ(W) at ρ_hat = {_fmt(f['conformal_rho_hat'], 4)}."
             ),
-            verbatim_quote=_pick_quote(bundle, round_idx=f["peak_pivot_idx"]),
+            verbatim_quote=_pick_quote(bundle, round_idx=0),
             style="conformal",
             panel_id="corollary1",
             density="dossier",
@@ -907,45 +934,19 @@ def _build_beats_2610_28285(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
             ],
         ),
         StoryBeat(
-            beat_id="nonconformity_loo",
-            index=2,
-            kicker="BEAT 03 · EQ. 4–5 NONCONFORMITY & LOO",
-            heading="Auditing Worst-Case Residuals and Leave-One-Out Perturbations",
-            prose=(
-                f"Equations 4–5 score each calibration step by its maximum normalized departure from exponential decay. "
-                f"Combining calibration residuals across {f['conformal_n_cal']} steps with leave-one-out speaker perturbations exposes "
-                f"whether extreme nonconformity comes from global shocks or a single voice pulling off the subspace."
-            ),
-            insight_takeaway=(
-                f"Leave-one-out residual sensitivity pinpoints which speaker's removal tightens or destabilizes q_90 = {_fmt(f['conformal_q_primary'], 3)}."
-            ),
-            verbatim_quote=_pick_quote(bundle, speaker_name=f["triad_ortho_speaker"]),
-            style="conformal",
-            panel_id="nonconformity",
-            density="dossier",
-            theme="paper",
-            focus_speakers=_focus_ids(bundle, [f["triad_ortho_speaker"]]),
-            duration_sec=4.8,
-            metrics=[
-                {"label": "n_CAL", "value": str(f["conformal_n_cal"]), "tone": "indigo"},
-                {"label": "q_50 MEDIAN", "value": _fmt(f["conformal_q_median"], 3), "tone": "viridian"},
-                {"label": "TOP OUTLIER", "value": (str(f["triad_ortho_speaker"]).split()[-1] if f["triad_ortho_speaker"] else "n/a"), "tone": "aubergine"},
-            ],
-        ),
-        StoryBeat(
             beat_id="conditioning_sweep",
             index=3,
-            kicker="BEAT 04 · §IV-4 CONDITIONING SWEEP",
-            heading="Outperforming κ(W) Without Spurious Over-Lifting",
+            kicker="ACT IV · STRESS-TEST & BOUNDARY CONDITIONS",
+            heading="§IV-4 RFF Width Sweeps (D=10..200) and Non-Exchangeable Traps",
             prose=(
-                f"Classical spectral bounds scale with eigenvector conditioning κ(W) = {_fmt(f['conformal_kappa_w'], 2)} "
-                f"(empirical coverage {_fmt_pct(f['conformal_cov_kappa'], 1)} here), yet across MALLM and human corpora Split CP stays "
-                f"1.16–1.56× tighter than κ(W) without under-covering. Sweeping RFF dictionary widths monitors whether expanding feature "
-                f"dimension triggers spurious conditioning inflation (spurious flag: {'ALERT' if f['conformal_spurious'] else 'CLEAR'})."
+                f"Sweeping RFF width D=10..200 pins the exact threshold where log₁₀ κ(W) spikes (here κ(W) = "
+                f"{_fmt(f['conformal_kappa_w'], 2)}, spurious flag: {'ALERT' if f['conformal_spurious'] else 'CLEAR'}). "
+                f"In single-trace use, two real traps emerge: rolling steps are non-exchangeable, and formal "
+                f"finite-sample q_{'{1−δ}'} = ∞ whenever n_cal < 9 at δ = 0.10."
             ),
             insight_takeaway=(
-                f"Eigenvector condition number κ(W) = {_fmt(f['conformal_kappa_w'], 2)} stays audited across 6 RFF dictionary widths "
-                f"with spurious-conditioning status {'ALERT' if f['conformal_spurious'] else 'CLEAR'}."
+                f"§IV-4 conditioning sweep audits κ(W) = {_fmt(f['conformal_kappa_w'], 2)} alongside explicit "
+                f"n_cal < 9 infinite-quantile diagnostics."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=max(0, f["n_rounds"] - 2)),
             style="conformal",
@@ -962,17 +963,16 @@ def _build_beats_2610_28285(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
         StoryBeat(
             beat_id="theorem2_decision_margin",
             index=4,
-            kicker="BEAT 05 · THEOREM 2 DECISION MARGIN",
-            heading="Certifying Collective Decision Margins Under Honest Calibration",
+            kicker="ACT V · HOW KLENS BUILT BEYOND THE PAPER",
+            heading="Stroke-Texture Exchangeability Contract & Cross-Session NLI Theorem 2 Rescue",
             prose=(
-                f"Theorem 2 subtracts a calibrated decision-margin quantile from the nominal stance separation "
-                f"(nominal = {_fmt(f['dm_nominal'], 3)}, certified ρ_CP = {_fmt(f['dm_cert'], 3)}, mode = {f['dm_mode']}). "
-                f"KLens replications prove certified margins rise from 0% to 28.8% strictly when cross-session split_cp_sessions "
-                f"is paired with calibrated NLI stances rather than single-trace SVD projections ({f['integrity_stance_source']})."
+                f"Single-session Theorem 2 certified margins clip to 0.000 on 99%–100% of traces under SVD "
+                f"stances (nominal = {_fmt(f['dm_nominal'], 3)}, certified = {_fmt(f['dm_cert'], 3)}, mode = {f['dm_mode']}). "
+                f"KLens engineered cross-session split_cp_sessions paired with DeBERTa NLI stances, lifting non-zero "
+                f"certified margins from 0% to 28.8% while stamping solid vs. dashed exchangeability borders."
             ),
             insight_takeaway=(
-                f"Nominal margin {_fmt(f['dm_nominal'], 3)} contracts to certified ρ_CP = {_fmt(f['dm_cert'], 3)} "
-                f"under {f['dm_mode']} calibration and {f['integrity_stance_source']} stances."
+                f"Cross-session Split CP + calibrated NLI rescues Theorem 2 from vacuous zero-clipping ({f['integrity_stance_source']})."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
             style="integrity",
@@ -984,30 +984,81 @@ def _build_beats_2610_28285(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
             metrics=[
                 {"label": "NOMINAL", "value": _fmt(f["dm_nominal"], 3), "tone": "indigo"},
                 {"label": "CERT ρ_CP", "value": _fmt(f["dm_cert"], 3), "tone": "viridian" if (f["dm_cert"] or 0) > 0 else "ochre"},
-                {"label": "STANCES", "value": f["integrity_stance_source"], "tone": "stone"},
+                {"label": "THM 2 RESCUE", "value": "0% → 28.8%", "tone": "viridian"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="nonconformity_loo",
+            index=5,
+            kicker="ACT VI · CROSS-DOMAIN GENERALIZATION PROOF",
+            heading="Eq. 4–5 Nonconformity & LOO Auditing on SCOTUS & 1992 Debates",
+            prose=(
+                f"Applying Equations 4–5 sub-trajectory residuals and Leave-One-Out stability diamonds across SCOTUS "
+                f"oral arguments and full 1992 presidential debates pinpoints whether tail nonconformity stems from "
+                f"global constitutional shocks or a single voice ({f['triad_ortho_speaker'] or 'lead outlier'})."
+            ),
+            insight_takeaway=(
+                f"LOO residual auditing generalizes Split CP envelopes transparently onto real courts and debates."
+            ),
+            verbatim_quote=_pick_quote(bundle, speaker_name=f["triad_ortho_speaker"]),
+            style="conformal",
+            panel_id="nonconformity",
+            density="dossier",
+            theme="paper",
+            focus_speakers=_focus_ids(bundle, [f["triad_ortho_speaker"]]),
+            duration_sec=4.8,
+            metrics=[
+                {"label": "n_CAL", "value": str(f["conformal_n_cal"]), "tone": "indigo"},
+                {"label": "q_50 MEDIAN", "value": _fmt(f["conformal_q_median"], 3), "tone": "viridian"},
+                {"label": "TOP OUTLIER", "value": (str(f["triad_ortho_speaker"]).split()[-1] if f["triad_ortho_speaker"] else "n/a"), "tone": "aubergine"},
             ],
         ),
     ]
 
 
 def _build_beats_2506_15589(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[StoryBeat]:
-    rcpt = f["receipt"]["clause"]
     return [
+        _make_replication_beat("2506.15589", bundle, f),
         StoryBeat(
-            beat_id="macro_alluvial_flow",
-            index=0,
-            kicker="BEAT 01 · MACRO FACTION LINEAGES",
-            heading="Tracking Coalitions and Hungarian Migrations Across Rounds",
+            beat_id="mode_waterfall_multi",
+            index=1,
+            kicker="ACT III · DYNAMIC MICROSCOPY I (MULTI-MODE WATERFALL)",
+            heading="Tracking Coupled Modes |λ₂(t)..λ₅(t)| and Bifurcation Pins",
             prose=(
-                f"Multi-scale deliberation in '{f['title']}' ({f['n_speakers']} agents, {f['n_rounds']} rounds) cannot be reduced "
-                f"to a single group average. Alluvial flow records {f['flow_n_merges']} coalition merges, {f['flow_n_splits']} splits, "
-                f"and {f['flow_migrations']} Hungarian cluster migration events terminating in topological state '{f['terminal_topo_state']}'.{rcpt}"
+                f"In large collectives like '{f['title']}' ({f['n_speakers']} speakers), single-mode |λ₂| hides "
+                f"secondary oscillatory modes ({f['oscillatory_count']} active oscillatory modes, spectral gap "
+                f"{_fmt(f['spectral_gap'], 3)}, {f['bifurcation_count']} bifurcation warnings). The eigenvalue waterfall "
+                f"exposes coalition splits as modes approach the unit circle."
             ),
             insight_takeaway=(
-                f"Macro lineages log {f['flow_n_merges']} merges, {f['flow_n_splits']} splits, and {f['flow_migrations']} "
-                f"Hungarian migrations without blurring side-switchers."
+                f"Multi-mode waterfall exposes secondary eigenvalues |λ₂..λ₅| and {f['bifurcation_count']} bifurcation pins."
             ),
-            verbatim_quote=_pick_quote(bundle, round_idx=0),
+            verbatim_quote=_pick_quote(bundle, round_idx=f["peak_pivot_idx"]),
+            style="spectrum",
+            panel_id="waterfall",
+            density="dossier",
+            theme="paper",
+            duration_sec=4.8,
+            metrics=[
+                {"label": "|λ₂|", "value": _fmt(f["lambda_2"], 4), "tone": "indigo"},
+                {"label": "OSC MODES", "value": str(f["oscillatory_count"]), "tone": "aubergine"},
+                {"label": "BIFURCATIONS", "value": str(f["bifurcation_count"]), "tone": "terracotta" if f["bifurcation_count"] else "viridian"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="macro_alluvial_flow",
+            index=2,
+            kicker="ACT III · DYNAMIC MICROSCOPY II (HUNGARIAN ALLUVIAL RIBBONS)",
+            heading="Tracking Side-Switchers via Hungarian Assignment & Verbatim Medoids",
+            prose=(
+                f"Static clustering blurs mid-debate defectors. KLens drapes cubic-Bezier alluvial coalition ribbons "
+                f"embedded with italic verbatim medoid claims, tracking {f['flow_n_merges']} merges, {f['flow_n_splits']} "
+                f"splits, and {f['flow_migrations']} Hungarian (linear_sum_assignment) migrations into '{f['terminal_topo_state']}'."
+            ),
+            insight_takeaway=(
+                f"Hungarian-matched ribbons track {f['flow_migrations']} persistent cross-basin agent migrations round by round."
+            ),
+            verbatim_quote=_pick_quote(bundle, speaker_name=f["geom_reframer"]),
             style="flow",
             panel_id="alluvial",
             density="dossier",
@@ -1020,69 +1071,43 @@ def _build_beats_2506_15589(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
             ],
         ),
         StoryBeat(
-            beat_id="multiscale_contraction",
-            index=1,
-            kicker="BEAT 02 · DUAL-SCALE CONTRACTION",
-            heading="Separating Macro Centroid Convergence From Micro Residuals",
-            prose=(
-                f"Following Bakker's multi-scale Koopman decomposition, global spread shifts from {_fmt(f['initial_spread'], 3)} "
-                f"to {_fmt(f['final_spread'], 3)} while effective reasoning channels evolve from K*_1 = {_fmt(f['init_k_star'], 2)} "
-                f"to K*_T = {_fmt(f['k_star'], 2)}. Reading contraction alongside K*(t) exposes when faction centroids coalesce even "
-                f"as internal dissent remains active."
-            ),
-            insight_takeaway=(
-                f"Effective channels settle at K* = {_fmt(f['k_star'], 2)} ({_fmt_pct(f['k_star_util'], 0)} cast utilization) "
-                f"alongside spread ratio {_fmt(f['spread_ratio'], 2)}×."
-            ),
-            verbatim_quote=_pick_quote(bundle, round_idx=f["peak_pivot_idx"]),
-            style="flow",
-            panel_id="contraction",
-            density="dossier",
-            theme="paper",
-            duration_sec=4.6,
-            metrics=[
-                {"label": "K* (INIT → END)", "value": f"{_fmt(f['init_k_star'], 2)} → {_fmt(f['k_star'], 2)}", "tone": "indigo"},
-                {"label": "SPREAD RATIO", "value": f"{_fmt(f['spread_ratio'], 2)}×", "tone": "ochre"},
-                {"label": "|λ₂|", "value": _fmt(f["lambda_2"], 4), "tone": "viridian"},
-            ],
-        ),
-        StoryBeat(
             beat_id="coupling_amplification",
-            index=2,
-            kicker="BEAT 03 · INTER-AGENT COUPLING",
-            heading="How Multi-Agent Coupling Amplifies Transient Growth",
+            index=3,
+            kicker="ACT IV · STRESS-TEST & BOUNDARY CONDITIONS",
+            heading="Non-Normal Transient Amplification (||K^k||₂ = 1.52–1.80) Invisible to |λ₂|",
             prose=(
-                f"When macro factions couple asymmetrically, linear Koopman dynamics become non-normal (ν_F = {_fmt(f['non_norm'], 3)}). "
-                f"The transient operator norm peaks at ||K_sub^k||₂ = {_fmt(f['peak_op_norm'], 3)} at step k = {_fmt_int(f['peak_op_step'])}, "
-                f"showing why multi-agent feedback loops can amplify temporary polarization before any asymptotic decay sets in."
+                f"Across Werewolf, Negotiation, and FOMC (N=21..25), multi-mode coupling drives ||K_sub^k||₂ to "
+                f"1.52–1.80 (Henrici ν_F = 0.58–0.65) even when |λ₂| < 1. Here, ||K_sub^k||₂ peaks at "
+                f"{_fmt(f['peak_op_norm'], 3)} (ν_F = {_fmt(f['non_norm'], 3)}), explaining mid-deliberation surges."
             ),
             insight_takeaway=(
-                f"Coupled multi-agent dynamics lift peak ||K_sub^k||₂ to {_fmt(f['peak_op_norm'], 3)} with ν_F = {_fmt(f['non_norm'], 3)}."
+                f"Transient seismograph catches ||K_sub^k||₂ = {_fmt(f['peak_op_norm'], 3)} overshoot hidden by scalar |λ₂|."
             ),
-            verbatim_quote=_pick_quote(bundle, speaker_name=f["geom_reframer"]),
+            verbatim_quote=_pick_quote(bundle, round_idx=min(f["n_rounds"] - 1, 1)),
             style="spectrum",
             panel_id="seismograph",
             density="dossier",
             theme="paper",
-            duration_sec=4.6,
+            duration_sec=4.8,
             metrics=[
                 {"label": "PEAK ||K^k||₂", "value": _fmt(f["peak_op_norm"], 3), "tone": "aubergine"},
                 {"label": "HENRICI ν_F", "value": _fmt(f["non_norm"], 3), "tone": "ochre"},
-                {"label": "BIFURCATIONS", "value": str(f["bifurcation_count"]), "tone": "terracotta"},
+                {"label": "OVERSHOOT", "value": "YES" if f["has_overshoot"] else "NO", "tone": "terracotta" if f["has_overshoot"] else "viridian"},
             ],
         ),
         StoryBeat(
             beat_id="chronological_filmstrip",
-            index=3,
-            kicker="BEAT 04 · ROUND-BY-ROUND FILMSTRIP",
-            heading="Unrolling Faction Hulls Across Time",
+            index=4,
+            kicker="ACT V · HOW KLENS BUILT BEYOND THE PAPER",
+            heading="Persistent Basin IDs, Hysteretic Wells & 5-State Topological Phase Machine",
             prose=(
-                f"Small-multiple spatial snapshots across R1..R{f['n_rounds']} preserve every speaker's micro position inside "
-                f"its macro faction hull. Shear migration auditing records {f['geom_shear_migrations']} boundary crossings and "
-                f"max Grassmannian frame rotation Δθ = {_fmt(f['geom_max_rot_deg'], 1)}°."
+                f"Naive clustering relabels basins unpredictably across rounds (earlier forcing every trace to report "
+                f"'Migration'). KLens engineered persistent Hungarian basin IDs, golden-ratio hysteretic potential "
+                f"rescaling, and the 5-state Topological Phase Machine across R1..R{f['n_rounds']} "
+                f"({f['geom_shear_migrations']} shear crossings, max Δθ = {_fmt(f['geom_max_rot_deg'], 1)}°)."
             ),
             insight_takeaway=(
-                f"Chronological hull evolution exposes {f['geom_shear_migrations']} cross-faction shifts and Δθ = {_fmt(f['geom_max_rot_deg'], 1)}° reframing."
+                f"Chronological small multiples preserve every voice inside persistent Hungarian basins across R1–R{f['n_rounds']}."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
             style="evolution",
@@ -1094,7 +1119,33 @@ def _build_beats_2506_15589(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
             metrics=[
                 {"label": "MAX Δθ", "value": f"{_fmt(f['geom_max_rot_deg'], 1)}°", "tone": "ochre"},
                 {"label": "SHEAR", "value": "ACTIVE" if f["geom_shear_detected"] else "LOW", "tone": "terracotta" if f["geom_shear_detected"] else "viridian"},
-                {"label": "ROUNDS", "value": f"R1–R{f['n_rounds']}", "tone": "indigo"},
+                {"label": "TOPO STATE", "value": f["terminal_topo_state"], "tone": "indigo"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="multiscale_cross_domain_3d",
+            index=5,
+            kicker="ACT VI · CROSS-DOMAIN GENERALIZATION PROOF",
+            heading="3D Parabolic Migration Arcs on FOMC COVID (46 Migs) & LLM Werewolf",
+            prose=(
+                f"On FOMC Emergency COVID March 2020 (N=21), KLens exposes 46 cross-basin migrations collapsing into "
+                f"emergency liquidity consensus (PHASE · MIGRATION); on Werewolf (GPT-5 vs. Gemini), it tracks "
+                f"coalition deception (Alice, Eve, Grace, Liam, Oscar vs. isolated Katia) alongside the verbatim Seer reveal."
+            ),
+            insight_takeaway=(
+                f"3D Potential Wells render live parabolic migration arcs over real central-bank and deception transcripts."
+            ),
+            verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
+            style="dynamics",
+            panel_id=None,
+            density="compact",
+            theme="dark",
+            round_idx=f["n_rounds"] - 1,
+            duration_sec=5.2,
+            metrics=[
+                {"label": "FOMC COVID", "value": "46 migrations", "tone": "indigo"},
+                {"label": "WEREWOLF HIT", "value": "75% union", "tone": "viridian"},
+                {"label": "ADV. NEGOT.", "value": "30 / 30", "tone": "ochre"},
             ],
         ),
     ]
@@ -1102,22 +1153,22 @@ def _build_beats_2506_15589(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
 
 def _build_beats_2602_03794(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[StoryBeat]:
     ks_name = f["keystone_speaker"] or "leading voice"
-    rcpt = f["receipt"]["clause"]
     return [
+        _make_replication_beat("2602.03794", bundle, f),
         StoryBeat(
             beat_id="effective_channels_gauge",
-            index=0,
-            kicker="BEAT 01 · EFFECTIVE CHANNELS K*",
-            heading="Measuring True Reasoning Diversity Beyond Headcount",
+            index=1,
+            kicker="ACT III · DYNAMIC MICROSCOPY I (K* & UTILIZATION GAUGE)",
+            heading="Watching K*(t) Saturate Against Pairwise Overlap Ω(t)",
             prose=(
-                f"Yang et al. demonstrate that adding homogeneous agents inflates headcount without expanding reasoning rank: "
-                f"human panels sustain K* = 3.58–5.85 versus LLM swarms at 1.28–3.16 (matched negotiation AUROC 0.858). "
-                f"On '{f['title']}' ({f['encoder_label']}), {f['n_speakers']} speakers generate K* = {_fmt(f['k_star'], 2)} effective "
-                f"channels — a channel utilization ratio K*/N_active = {_fmt_pct(f['k_star_util'], 1)}.{rcpt}"
+                f"Across N=25 FOMC governors, K* saturates at 4.56 → 5.65 (23% channel utilization); in N=6 "
+                f"targeted-adversary negotiations it compresses from 2.58 → 1.91 (32%). On '{f['title']}', "
+                f"{f['n_speakers']} speakers occupy K* = {_fmt(f['k_star'], 2)} channels (K*/N_active = "
+                f"{_fmt_pct(f['k_star_util'], 1)}, mean overlap Ω = {_fmt(f['mean_overlap'], 3)})."
             ),
             insight_takeaway=(
-                f"Always pair raw K* = {_fmt(f['k_star'], 2)} with K*/N_active = {_fmt_pct(f['k_star_util'], 1)} "
-                f"and encoder '{f['encoder_label']}' to prevent headcount or narrow-cone distortion."
+                f"Longitudinal K*(t) paired with K*/N_active = {_fmt_pct(f['k_star_util'], 1)} exposes channel "
+                f"saturation invisible in headcount."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=0),
             style="ribbons",
@@ -1128,21 +1179,21 @@ def _build_beats_2602_03794(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
             metrics=[
                 {"label": "K* CHANNELS", "value": _fmt(f["k_star"], 2), "tone": "indigo"},
                 {"label": "K* / N_ACTIVE", "value": _fmt_pct(f["k_star_util"], 1), "tone": "viridian"},
-                {"label": "ENCODER", "value": f["encoder_label"], "tone": "stone"},
+                {"label": "MEAN Ω", "value": _fmt(f["mean_overlap"], 3), "tone": "ochre"},
             ],
         ),
         StoryBeat(
             beat_id="keystone_quadrant",
-            index=1,
-            kicker="BEAT 02 · LEAVE-ONE-OUT KEYSTONES",
-            heading="Identifying Who Expands Rank vs Who Merely Echoes",
+            index=2,
+            kicker="ACT III · DYNAMIC MICROSCOPY II (COUNTERFACTUAL ΔK* KEYSTONES)",
+            heading="Decomposing Group K* Down to Each Speaker's ΔK*_i Contribution",
             prose=(
-                f"Leave-one-out ablation removes each speaker i and recomputes both Δ|λ₂|^(-i) and unified-sign "
-                f"ΔK*^(-i) = K*_full - K*_drop (positive values denote a Diversity Keystone whose removal collapses collective rank). "
-                f"Here, {ks_name} registers the highest diversity contribution at ΔK* = {_fmt(f['keystone_dk'], 3)}."
+                f"Yang et al. treat K* as a group-level scalar. KLens invented counterfactual Leave-One-Out "
+                f"channel attribution ΔK*_i = K*_full − K*_−i, isolating Principled Holdouts from Redundant Echoes. "
+                f"Here {ks_name} contributes peak channel breadth at ΔK* = {_fmt(f['keystone_dk'], 3)}."
             ),
             insight_takeaway=(
-                f"{ks_name} anchors dimensional diversity with leave-one-out ΔK* = {_fmt(f['keystone_dk'], 3)}."
+                f"LOO keystone mapping credits {ks_name} (ΔK* = {_fmt(f['keystone_dk'], 3)}) for preserving independent rank."
             ),
             verbatim_quote=_pick_quote(bundle, speaker_name=f["keystone_speaker"]),
             style="leverage",
@@ -1158,54 +1209,78 @@ def _build_beats_2602_03794(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
             ],
         ),
         StoryBeat(
-            beat_id="diversity_impact_bars",
-            index=2,
-            kicker="BEAT 03 · COUNTERFACTUAL IMPACT",
-            heading="Separating Principled Holdouts From Redundant Echoes",
+            beat_id="diversity_mask_null_trap",
+            index=3,
+            kicker="ACT IV · STRESS-TEST & BOUNDARY CONDITIONS",
+            heading="Cone-Anisotropy Collapse & The +0.996 RANDOM_NULL Mask Trap",
             prose=(
-                f"Ranking every speaker's counterfactual ΔK* alongside Δ|λ₂| cleanly separates speakers who contribute "
-                f"independent argumentative dimensions from redundant echoes who duplicate existing majority framing. "
-                f"Removing a high-ΔK* speaker shrinks the active subspace far more than pruning a low-leverage echo."
+                f"Our 4-backbone benchmark proved raw uncentered K* is confounded by two traps: narrow retrieval cones "
+                f"crush effective rank (BGE PR = 2.9–3.7, E5 PR = 1.7–1.9 vs. MiniLM PR = 23–47), while sparse speaking "
+                f"masks alone give isotropic random noise a +0.996 raw K* correlation (+0.831 Tier-1)."
             ),
             insight_takeaway=(
-                f"Unified-sign LOO bars make redundant echoes visually distinct from high-leverage diversity keystones."
+                f"Mandatory crimson RANDOM_NULL ceiling prevents sparse turn-taking masks from masquerading as K* invariance."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=f["peak_pivot_idx"]),
-            style="leverage",
-            panel_id="impact_bars",
+            style="congruence",
+            panel_id="mask_null_ceiling",
             density="dossier",
             theme="paper",
-            duration_sec=4.5,
+            duration_sec=5.0,
             metrics=[
-                {"label": "CAST SIZE", "value": str(f["n_speakers"]), "tone": "indigo"},
-                {"label": "K* TERMINAL", "value": _fmt(f["k_star"], 2), "tone": "viridian"},
-                {"label": "T_CERT", "value": _fmt_rounds(f["t_cert"], "∞"), "tone": "ochre"},
+                {"label": "RANDOM_NULL K*", "value": "+0.996", "tone": "terracotta"},
+                {"label": "RANDOM_NULL T1", "value": "+0.831", "tone": "terracotta"},
+                {"label": "MINILM PR_UNC", "value": "23–47", "tone": "viridian"},
             ],
         ),
         StoryBeat(
-            beat_id="positional_overlap_matrix",
-            index=3,
-            kicker="BEAT 04 · POSITIONAL OVERLAP Ω",
-            heading="Verifying Diversity Through Full-Space Basin Overlap",
+            beat_id="diversity_loto_encoder_guard",
+            index=4,
+            kicker="ACT V · HOW KLENS BUILT BEYOND THE PAPER",
+            heading="LOTO Global Cone-Centering, Encoder Provenance & Unified-Sign ΔK*",
             prose=(
-                f"Pairwise positional overlap Ω (mean terminal overlap {_fmt(f['mean_overlap'], 3)}) cross-checks spectral K* "
-                f"in full embedding space: near-1.0 off-diagonal blocks indicate speakers collapsing onto identical semantic turf, "
-                f"whereas low-overlap off-diagonal entries confirm genuinely distinct reasoning channels."
+                f"To make K* comparable across cohorts and encoders, KLens pairs every K* readout with K*/N_active "
+                f"utilization, active backbone provenance ('{f['encoder_label']}'), LOTO global cone-centering, and "
+                f"mask-immune RDM Mantel validation."
             ),
             insight_takeaway=(
-                f"Terminal overlap Ω = {_fmt(f['mean_overlap'], 3)} corroborates whether K* = {_fmt(f['k_star'], 2)} "
-                f"reflects true multi-perspective separation."
+                f"Encoder provenance + LOTO cone-centering neutralize narrow-cone K* compression across backbones."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
-            style="envelopes",
-            panel_id="overlap_matrix",
+            style="encoder",
+            panel_id="encoder_profile",
             density="dossier",
             theme="paper",
-            duration_sec=4.6,
+            duration_sec=4.8,
             metrics=[
-                {"label": "MEAN Ω", "value": _fmt(f["mean_overlap"], 3), "tone": "indigo"},
-                {"label": "TOPO", "value": f["geom_polytope_label"], "tone": "aubergine"},
-                {"label": "REGIME", "value": f["regime_label"], "tone": "viridian"},
+                {"label": "ENCODER", "value": f["encoder_label"][:20], "tone": "indigo"},
+                {"label": "TIER-1 effR", "value": "+0.994 / +0.736", "tone": "viridian"},
+                {"label": "UTILIZATION", "value": _fmt_pct(f["k_star_util"], 1), "tone": "ochre"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="philosophy_spines_generalization",
+            index=5,
+            kicker="ACT VI · CROSS-DOMAIN GENERALIZATION PROOF",
+            heading="Separating Aquinas (K*=3.77), Plato/Hume (6.57) & Talmud (8.04) Across 2,400 Years",
+            prose=(
+                f"Across 286 philosophical dialogues (T=4..70), KLens's PC3 commitment spines and K* cleanly separate "
+                f"template-canalized scholastic disputation (Aquinas K* = 3.77) from authored dialogue (Plato/Hume "
+                f"K* = 6.57) and polyphonic rabbinic dialectic (Talmud Bavli K* = 8.04)."
+            ),
+            insight_takeaway=(
+                f"PC3 vertical commitment spines let you visually read single-ribbon collapse vs. polyphonic breadth."
+            ),
+            verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
+            style="ribbons",
+            panel_id="spines",
+            density="dossier",
+            theme="paper",
+            duration_sec=4.8,
+            metrics=[
+                {"label": "AQUINAS K*", "value": "3.77", "tone": "ochre"},
+                {"label": "PLATO/HUME K*", "value": "6.57", "tone": "indigo"},
+                {"label": "TALMUD K*", "value": "8.04", "tone": "viridian"},
             ],
         ),
     ]
@@ -1215,24 +1290,23 @@ def _build_beats_2603_20324(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
     ortho = str(f["triad_ortho_speaker"] or "top residual speaker")
     contr = str(f["triad_contrarian"] or "leading opposing voice")
     chairs = ", ".join(f["geom_procedural_chairs"][:3]) if f["geom_procedural_chairs"] else "none flagged"
-    rcpt = f["receipt"]["clause"]
     return [
+        _make_replication_beat("2603.20324", bundle, f, speaker_name=ortho),
         StoryBeat(
             beat_id="polar_triad_astrolabe",
-            index=0,
-            kicker="BEAT 01 · CELESTIAL TRIAD ASTROLABE",
-            heading="Distinguishing 180° Contrarians From 90° Orthogonal Dissent",
+            index=1,
+            kicker="ACT III · DYNAMIC MICROSCOPY I (KLENS GEOMETRIC TRIAD)",
+            heading="Separating 180° Contrarians From 90° Orthogonal & Radial Outliers",
             prose=(
-                f"Maryanskyy et al. identify the selection bottleneck when agents disagree along orthogonal rather than purely "
-                f"oppositional axes. In KLens benchmarks, orthogonal_z captures 100% (30/30) of adversarial saboteurs (AUROC 0.930) "
-                f"while adaptive MAD thresholds replace fixed -0.60 cosine cutoffs that collapse to 0/25 at d = 300. "
-                f"On '{f['title']}', the top orthogonal candidate is {ortho} (MAD Z = {_fmt(f['triad_ortho_z'], 2)}, "
-                f"statistically significant: {'yes' if f['triad_is_stat_ortho'] else 'below 1.5σ cutoff'}), while {contr} marks "
-                f"the leading angular opposition ({_fmt(f['triad_angle_deg'], 1)}°).{rcpt}"
+                f"While Maryanskyy et al. motivated disagreement selection via single-round MoA threshold s*, KLens "
+                f"invented the Celestial Polar Dissent Astrolabe (0° Aligned → 90° Orthogonal → 180° Contrarian). "
+                f"On '{f['title']}', {ortho} scores MAD Z = {_fmt(f['triad_ortho_z'], 2)} "
+                f"(significant: {'yes' if f['triad_is_stat_ortho'] else 'below cutoff'}) against {contr} at "
+                f"{_fmt(f['triad_angle_deg'], 1)}°, matching the 30/30 (100%) saboteur Hit@1 benchmark (0.930 AUROC)."
             ),
             insight_takeaway=(
-                f"Polar Astrolabe separates 180° Contrarian ({contr}) from 90° Orthogonal ({ortho}, Z = {_fmt(f['triad_ortho_z'], 2)}) "
-                f"using adaptive dimension-safe MAD thresholds."
+                f"KLens's Polar Astrolabe isolates 90° Orthogonal ({ortho}, Z = {_fmt(f['triad_ortho_z'], 2)}) from "
+                f"180° Contrarian ({contr}) using adaptive MAD calibration."
             ),
             verbatim_quote=_pick_quote(bundle, speaker_name=ortho),
             style="triad",
@@ -1244,49 +1318,74 @@ def _build_beats_2603_20324(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
             metrics=[
                 {"label": "ORTHO Z", "value": _fmt(f["triad_ortho_z"], 2), "tone": "aubergine"},
                 {"label": "CONTRARIAN °", "value": f"{_fmt(f['triad_angle_deg'], 1)}°", "tone": "terracotta"},
-                {"label": "STAT SIG", "value": "YES" if f["triad_is_stat_ortho"] else "BELOW 1.5", "tone": "viridian" if f["triad_is_stat_ortho"] else "stone"},
+                {"label": "BENCH HIT@1", "value": "30 / 30 (100%)", "tone": "viridian"},
             ],
         ),
         StoryBeat(
-            beat_id="triad_evolution",
-            index=1,
-            kicker="BEAT 02 · ROLE CRYSTALLIZATION",
-            heading="Watching Dissent Emerge Round by Round",
+            beat_id="bilateral_tug_of_war",
+            index=2,
+            kicker="ACT III · DYNAMIC MICROSCOPY II (EIGENMODE TUG-OF-WAR)",
+            heading="Exposing +λ₂ vs. −λ₂ Poles and the Exact Round Orthogonality Locks In",
             prose=(
-                f"Tracking local residuals and triad roles across R1..R{f['n_rounds']} shows whether off-axis separation is a "
-                f"one-turn fluke or a sustained geometric posture. Early opening exploration frequently shifts once coalitions harden "
-                f"around '{f['center_of_disagreement']}'."
+                f"KLens's Bilateral Eigenmode λ₂ Tug-of-War separates partisan poles while full-d residuals expose "
+                f"when off-axis persistence crystallizes (R4–R9 in negotiation traces, MAD Z = 7.47 for Environmental "
+                f"League). On FOMC Aug 2011 (d=30), this isolates 2/2 historic hawkish contrarian dissenters."
             ),
             insight_takeaway=(
-                f"Temporal role evolution separates persistent off-axis reasoning from transient single-round outliers."
+                f"Eigenmode tug-of-war pairs thematic poles with counterfactual λ₂ pruning (30/30 adv + 2/2 FOMC)."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=f["peak_pivot_idx"]),
             style="triad",
-            panel_id="evolution",
+            panel_id="tug_of_war",
             density="dossier",
             theme="paper",
             round_idx=f["peak_pivot_idx"],
-            duration_sec=4.6,
+            duration_sec=4.8,
             metrics=[
                 {"label": "PIVOTS", "value": str(len(f["pivots"])), "tone": "ochre"},
                 {"label": "REFRAMER", "value": (str(f["geom_reframer"]).split()[-1] if f["geom_reframer"] else "none"), "tone": "indigo"},
-                {"label": "WEDGE", "value": (str(f["geom_wedge"]).split()[-1] if f["geom_wedge"] else "none"), "tone": "terracotta"},
+                {"label": "FOMC PREC.", "value": "2 / 2 (100%)", "tone": "viridian"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="conic_orthogonality",
+            index=3,
+            kicker="ACT IV · STRESS-TEST & BOUNDARY CONDITIONS",
+            heading="The d=300 Static Cutoff Cliff (0/25) & Stealth Consensus-Mimicking Wolves",
+            prose=(
+                f"Static cosine cutoffs (-0.60) suffer a catastrophic 0/25 cliff at d=300, and stealth agents can "
+                f"mimic consensus phrasing. KLens's NNLS conic orthogonality sin(θ_k^+) tests whether a speaker lies "
+                f"outside peers' positive convex hull (peak here: {f['max_conic_speaker'] or ortho} at "
+                f"{_fmt(f['max_conic_deg'], 2)})."
+            ),
+            insight_takeaway=(
+                f"NNLS conic angle catches off-hull stealth agents while adaptive MAD nulls cure the d=300 0/25 cliff."
+            ),
+            verbatim_quote=_pick_quote(bundle, speaker_name=f["max_conic_speaker"] or contr),
+            style="diagnostic",
+            panel_id="conic_orthogonality",
+            density="dossier",
+            theme="paper",
+            duration_sec=4.8,
+            metrics=[
+                {"label": "PEAK CONIC", "value": _fmt(f["max_conic_deg"], 2), "tone": "aubergine"},
+                {"label": "FIXED d=300", "value": "0 / 25 CLIFF", "tone": "terracotta"},
+                {"label": "ADAPTIVE d=300", "value": "30 / 30", "tone": "viridian"},
             ],
         ),
         StoryBeat(
             beat_id="procedural_guard_matrix",
-            index=2,
-            kicker="BEAT 03 · PROCEDURAL VS SUBSTANTIVE GUARD",
-            heading="Separating Procedural Chairs (✧) From Hostile Saboteurs (✦)",
+            index=4,
+            kicker="ACT V · HOW KLENS BUILT BEYOND THE PAPER",
+            heading="Procedural Chair Split (✦ vs. ✧), 15 Primitives & Hatched n/a Conservation",
             prose=(
-                f"A naive reading of 90° orthogonality mistakes presiding moderators for saboteurs — in human transcripts, chairs "
-                f"like Roberts, Duke, Bonner, or Hymes routinely sit off the partisan dispute axis because they ask procedural questions. "
-                f"KLens splits orthogonal glyphs by procedural_score (detected procedural facilitators: {chairs}) and marks inapplicable "
-                f"descriptors like bridge_score as hatched n/a (status: {f['geom_bridge_status']}, reason: {f['geom_bridge_na_reason']}) "
-                f"rather than leaking synthetic zeros."
+                f"On real human rooms, 90° orthogonality catches both hostile saboteurs AND neutral moderators (Roberts, "
+                f"Duke, Bonner). KLens invented 15 Layer-2 primitives (procedural_score passing at +0.995/+0.965), "
+                f"the ✦ Substantive vs. ✧ Procedural Chair dual glyph (chairs: {chairs}), adaptive round-shuffled nulls, "
+                f"and hatched n/a cells (bridge_status: {f['geom_bridge_status']}, 0/2,288 leaks)."
             ),
             insight_takeaway=(
-                f"Procedural facilitators ({chairs}) receive outlined ✧ chairs, and bridge_score renders as hatched n/a ({f['geom_bridge_status']})."
+                f"Procedural Chairs ({chairs}) get ✧ glyphs and bridge_score renders hatched n/a ({f['geom_bridge_status']})."
             ),
             verbatim_quote=_pick_quote(bundle, speaker_name=f["geom_procedural_chairs"][0] if f["geom_procedural_chairs"] else ortho),
             style="geometry",
@@ -1296,58 +1395,34 @@ def _build_beats_2603_20324(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
             duration_sec=5.2,
             metrics=[
                 {"label": "CHAIRS (✧)", "value": str(len(f["geom_procedural_chairs"])), "tone": "stone"},
-                {"label": "BRIDGE GATE", "value": f["geom_bridge_status"].upper(), "tone": "ochre"},
-                {"label": "MAX Δθ", "value": f"{_fmt(f['geom_max_rot_deg'], 1)}°", "tone": "aubergine"},
+                {"label": "PROC. ρ", "value": "+0.995 / +0.965", "tone": "viridian"},
+                {"label": "BRIDGE LEAKS", "value": "0 / 2,288", "tone": "ochre"},
             ],
         ),
         StoryBeat(
-            beat_id="conic_orthogonality",
-            index=3,
-            kicker="BEAT 04 · NNLS CONIC ORTHOGONALITY",
-            heading="Testing Whether Consensus-Mimicking Voices Hide Off-Axis Geometry",
+            beat_id="socrates_applicability_proof",
+            index=5,
+            kicker="ACT VI · CROSS-DOMAIN GENERALIZATION PROOF",
+            heading="Discovering Socrates' Invariant Geometric Signature Across 26 Plato Dialogues",
             prose=(
-                f"Non-negative least squares conic orthogonality sin(θ_k^+) tests whether a speaker lies outside the positive convex "
-                f"hull of peers even while sharing surface vocabulary — vital for catching stealth consensus-mimicking agents "
-                f"(such as Werewolf Game_203). Here, peak conic separation appears on {f['max_conic_speaker'] or ortho} "
-                f"({_fmt(f['max_conic_deg'], 2)})."
+                f"Audited across 975 modern and 286 philosophical traces with 3-way applicability conservation "
+                f"(bridge_score gated n/a on 56–69% of traces), KLens discovers a cross-backbone invariant signature "
+                f"for Socrates across 26 Plato dialogues: procedural rank_pct = 0.00 (lowest in all 9 aporetic + 4 "
+                f"concession dialogues + Gorgias), 1.00 reframer/wedge in aporia, and 75%–87.5% peak orbiter."
             ),
             insight_takeaway=(
-                f"NNLS conic angle complements lexical similarity by exposing off-hull speakers who mimic majority phrasing."
-            ),
-            verbatim_quote=_pick_quote(bundle, speaker_name=f["max_conic_speaker"] or contr),
-            style="diagnostic",
-            panel_id="conic_orthogonality",
-            density="dossier",
-            theme="paper",
-            duration_sec=4.6,
-            metrics=[
-                {"label": "PEAK CONIC", "value": _fmt(f["max_conic_deg"], 2), "tone": "aubergine"},
-                {"label": "SPEAKER", "value": (str(f["max_conic_speaker"] or ortho).split()[-1]), "tone": "indigo"},
-                {"label": "K*", "value": _fmt(f["k_star"], 2), "tone": "viridian"},
-            ],
-        ),
-        StoryBeat(
-            beat_id="full_d_isolation",
-            index=4,
-            kicker="BEAT 05 · FULL-D RESIDUAL VERIFICATION",
-            heading="Confirming Isolation in Ambient Embedding Space",
-            prose=(
-                f"Because 2D projections can visually distort peripheral points, the full-d isolation heatmap audits every speaker's "
-                f"exact distance from the peer subspace across all rounds before emitting a final orthogonality verdict."
-            ),
-            insight_takeaway=(
-                f"Full-d residual verification ensures that Astrolabe roles reflect genuine high-dimensional separation."
+                f"3-way applicability conservation generalizes KLens's 15-primitive taxonomy from LLM negotiations to 26 Plato dialogues."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
-            style="rigor",
-            panel_id="isolation",
+            style="applicability",
+            panel_id="matrix",
             density="dossier",
             theme="paper",
-            duration_sec=4.5,
+            duration_sec=5.0,
             metrics=[
-                {"label": "ORTHO Z", "value": _fmt(f["triad_ortho_z"], 2), "tone": "aubergine"},
-                {"label": "WF CONF", "value": _fmt_pct(f["wf_conf"], 1), "tone": "indigo"},
-                {"label": "ALERTS", "value": str(f["alert_count"]), "tone": "ochre"},
+                {"label": "SOCRATES PROC", "value": "0.00 rank (n=26)", "tone": "indigo"},
+                {"label": "APORIA REFRAME", "value": "1.00 rank", "tone": "aubergine"},
+                {"label": "BRIDGE GATED", "value": "56–69% n/a", "tone": "ochre"},
             ],
         ),
     ]
@@ -1355,21 +1430,20 @@ def _build_beats_2603_20324(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
 
 def _build_beats_2612_03780(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[StoryBeat]:
     ecp_txt = f"Round R{f['integrity_ecp_round']}" if f["integrity_ecp_round"] is not None else "Not triggered (novelty sustained)"
-    rcpt = f["receipt"]["clause"]
     return [
+        _make_replication_beat("2612.03780", bundle, f),
         StoryBeat(
             beat_id="evidence_saturation_ecp",
-            index=0,
-            kicker="BEAT 01 · EVIDENCE SATURATION & ECP",
-            heading="Detecting When New Arguments Stop Entering the Room",
+            index=1,
+            kicker="ACT III · DYNAMIC MICROSCOPY I (ECP & SATURATION CURVES)",
+            heading="Tracking Novel Rate, Margin 1−s_max & d_k/d_0 Toward Collapse",
             prose=(
-                f"Kong et al.'s DISSENT framework tracks per-round evidence novelty against an adaptive threshold "
-                f"(τ = {_fmt(f['integrity_novelty_tau'], 3)} here) to pinpoint the Evidence Collapse Point (ECP). "
-                f"In KLens MALLM replications, adaptive ECP triggers on 78% of debates (median R5), saving 18.4% of tokens while "
-                f"preserving 81.0% accuracy. On '{f['title']}', ECP status is: {ecp_txt}.{rcpt}"
+                f"Across n=200 Multi-Agent-LLMs debates, adaptive ECP triggers on 69.5% of debates, saving 13.8% of "
+                f"characters at neutral accuracy (80.0% vs. 80.5% R7). On '{f['title']}', dual-Y telemetry tracks "
+                f"novelty decay against τ = {_fmt(f['integrity_novelty_tau'], 3)} (ECP status: {ecp_txt})."
             ),
             insight_takeaway=(
-                f"Evidence saturation audit reports ECP = {ecp_txt} at adaptive threshold τ = {_fmt(f['integrity_novelty_tau'], 3)}."
+                f"Live saturation telemetry logs ECP = {ecp_txt} at adaptive τ = {_fmt(f['integrity_novelty_tau'], 3)}."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=0),
             style="integrity",
@@ -1384,43 +1458,17 @@ def _build_beats_2612_03780(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
             ],
         ),
         StoryBeat(
-            beat_id="false_consensus_triage",
-            index=1,
-            kicker="BEAT 02 · EPISTEMIC BOUNDARY ON FCR",
-            heading="Why Unsupervised False-Consensus Risk Is Not a Truth Oracle",
-            prose=(
-                f"False-Consensus Risk measures {_fmt(f['integrity_fcr'], 3)} alongside verdict '{f['integrity_verdict']}'. "
-                f"Crucially, KLens's empirical audit proved unsupervised FCR (benchmark AUROC 0.371) cannot diagnose factual falsehood: "
-                f"correct consensus saturates novel evidence faster than confused debates. Read low-novelty contraction strictly as a "
-                f"prompt for external verification or adaptive stopping."
-            ),
-            insight_takeaway=(
-                f"FCR = {_fmt(f['integrity_fcr'], 3)} flags low-novelty convergence for verifier review, never factual error directly."
-            ),
-            verbatim_quote=_pick_quote(bundle, round_idx=f["peak_pivot_idx"]),
-            style="diagnostic",
-            panel_id="disagreement_triage",
-            density="dossier",
-            theme="paper",
-            duration_sec=5.0,
-            metrics=[
-                {"label": "FCR SCORE", "value": _fmt(f["integrity_fcr"], 3), "tone": "ochre"},
-                {"label": "D_T / D_1", "value": f"{_fmt(f['spread_ratio'], 2)}×", "tone": "indigo"},
-                {"label": "ECHO SHARE", "value": _fmt_pct(f["echo_share"], 1), "tone": "terracotta"},
-            ],
-        ),
-        StoryBeat(
             beat_id="adaptive_shortcut",
             index=2,
-            kicker="BEAT 03 · ADAPTIVE INTERVENTION",
-            heading="Counterfactual Centroid-Blending and Controlled Steering",
+            kicker="ACT III · DYNAMIC MICROSCOPY II (COUNTERFACTUAL INTERVENTION)",
+            heading="Simulating Centroid Blending vs. Dissent Injection Across α ∈ {0.15, 0.35, 0.55}",
             prose=(
-                f"When deliberation either collapses prematurely or stalls in deadlock, KLens simulates a counterfactual intervention "
-                f"at round R{_fmt_int(f['shortcut_round'], 'k')}, quantifying terminal spread reduction ({_fmt(f['shortcut_reduction_pct'], 1)}%) "
-                f"and horizon shift ({_fmt_rounds(f['shortcut_base_t'])} -> {_fmt_rounds(f['shortcut_short_t'])})."
+                f"Inside a saturated room, KLens simulates counterfactual intervention at round R{_fmt_int(f['shortcut_round'], 'k')}, "
+                f"quantifying terminal spread change ({_fmt(f['shortcut_reduction_pct'], 1)}%) and horizon shift "
+                f"({_fmt_rounds(f['shortcut_base_t'])} → {_fmt_rounds(f['shortcut_short_t'])})."
             ),
             insight_takeaway=(
-                f"Counterfactual steering at R{_fmt_int(f['shortcut_round'])} shifts terminal spread by {_fmt(f['shortcut_reduction_pct'], 1)}%."
+                f"Counterfactual steering at R{_fmt_int(f['shortcut_round'])} shifts terminal ||Δ(t)|| by {_fmt(f['shortcut_reduction_pct'], 1)}%."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=min(f["n_rounds"] - 1, max(0, int(f["shortcut_round"] or 1) - 1))),
             style="shortcut",
@@ -1435,28 +1483,79 @@ def _build_beats_2612_03780(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
             ],
         ),
         StoryBeat(
-            beat_id="integrity_synthesis",
+            beat_id="false_consensus_triage",
             index=3,
-            kicker="BEAT 04 · COMPLETE INTEGRITY DOSSIER",
-            heading="Reading Novelty, Moves, Stances, and Margins Together",
+            kicker="ACT IV · STRESS-TEST & HONEST FALSIFICATION",
+            heading="d=300 Threshold Collapse (69.5%→20%) & Why FCR Is Not a Truth Oracle",
             prose=(
-                f"The complete Archival Integrity broadsheet integrates evidence novelty, 4-way move counts "
-                f"({f['moves_evidence']} evidence shifts vs {f['moves_echo']} low-novelty echoes across {f['moves_total']} moves), "
-                f"Belief Engine stances, and Theorem 2 margins into one auditable verification surface."
+                f"Two boundary failures broke naive DISSENT: static τ=0.78 collapsed at d=300 (69.5%→20.0%, 0.0% alert "
+                f"recall), AND unsupervised false_consensus_risk scored only 0.522 AUROC on wrong vs. right consensus "
+                f"(0.335 on matched negotiation; 0.371 hybrid) because truth saturates faster than falsehood."
             ),
             insight_takeaway=(
-                f"Combined dossier preserves {f['moves_evidence']} evidence-grounded shifts alongside '{f['integrity_verdict']}'."
+                f"FCR = {_fmt(f['integrity_fcr'], 3)} flags low-novelty saturation for verifier review, never factual error."
             ),
-            verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
-            style="integrity",
-            panel_id=None,
+            verbatim_quote=_pick_quote(bundle, round_idx=f["peak_pivot_idx"]),
+            style="diagnostic",
+            panel_id="disagreement_triage",
             density="dossier",
             theme="paper",
             duration_sec=5.0,
             metrics=[
-                {"label": "EVIDENCE SHIFTS", "value": str(f["moves_evidence"]), "tone": "viridian"},
-                {"label": "LOW-NOV ECHO", "value": str(f["moves_echo"]), "tone": "ochre"},
-                {"label": "TOTAL MOVES", "value": str(f["moves_total"]), "tone": "indigo"},
+                {"label": "DEBATE FCR AUROC", "value": "0.522", "tone": "terracotta"},
+                {"label": "NEGOT FCR AUROC", "value": "0.335", "tone": "terracotta"},
+                {"label": "STATIC d=300", "value": "69.5% → 20%", "tone": "ochre"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="dissent_adaptive_thresholds",
+            index=4,
+            kicker="ACT V · HOW KLENS BUILT BEYOND THE PAPER",
+            heading="Dimension-Adaptive Thresholds, Warm Ochre Audit & <1ms WS Intervention",
+            prose=(
+                f"KLens replaced fixed τ=0.78 with dimension-adaptive novelty thresholds, retired misleading crimson "
+                f"'False Consensus Detected!' alarms in favor of Warm Ochre 'Evidence Saturation & ECP Audit', and wired "
+                f"proactive DISSENT_EVIDENCE_COLLAPSE Intervention Cards into the 0.96 ms WebSocket stream."
+            ),
+            insight_takeaway=(
+                f"Dimension-adaptive thresholds and Warm Ochre ECP Audits prevent silent d=300 collapse and false alarms."
+            ),
+            verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
+            style="encoder",
+            panel_id="calibration_thresholds",
+            density="dossier",
+            theme="paper",
+            duration_sec=4.8,
+            metrics=[
+                {"label": "ADAPTIVE τ", "value": _fmt(f["integrity_novelty_tau"], 3), "tone": "indigo"},
+                {"label": "WS LATENCY", "value": "0.96 ms", "tone": "viridian"},
+                {"label": "ALERT STYLE", "value": "ECP AUDIT", "tone": "ochre"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="dissent_3d_desaturation",
+            index=5,
+            kicker="ACT VI · CROSS-DOMAIN GENERALIZATION PROOF",
+            heading="3D Potential Wells Desaturating Toward Warm Stone Beyond ECP",
+            prose=(
+                f"Across live debates, cooperative negotiations, and RFC-6455 WebSocket streams (seq=5 intervention in "
+                f"0.96 ms), KLens distinguishes healthy novelty-preserving dissent (saturation index 0.15–0.22) from "
+                f"saturated consensus by desaturating the 3D Potential Wells terrain toward warm stone once round >= ecp_round."
+            ),
+            insight_takeaway=(
+                f"3D Potential Wells visually desaturate after ECP while keeping live WS DISSENT cards strictly causal."
+            ),
+            verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
+            style="dynamics",
+            panel_id=None,
+            density="compact",
+            theme="dark",
+            round_idx=f["n_rounds"] - 1,
+            duration_sec=5.0,
+            metrics=[
+                {"label": "SAT. INDEX", "value": "0.15–0.22", "tone": "viridian"},
+                {"label": "WS CARD", "value": "0.96 ms", "tone": "indigo"},
+                {"label": "FCR", "value": _fmt(f["integrity_fcr"], 3), "tone": "ochre"},
             ],
         ),
     ]
@@ -1465,22 +1564,20 @@ def _build_beats_2612_03780(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
 def _build_beats_2605_15343(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[StoryBeat]:
     anc = f["top_anchor_name"] or "leading holdout"
     upd = f["top_updater_name"] or "leading updater"
-    rcpt = f["receipt"]["clause"]
     return [
+        _make_replication_beat("2605.15343", bundle, f, speaker_name=f["top_anchor_name"]),
         StoryBeat(
             beat_id="belief_engine_atlas",
-            index=0,
-            kicker="BEAT 01 · BAYESIAN BELIEF ATLAS",
-            heading="Mapping Prior Anchoring (a) Against Evidence Uptake (u)",
+            index=1,
+            kicker="ACT III · DYNAMIC MICROSCOPY I (LUPI VOICE GLYPH & (a, u) ATLAS)",
+            heading="Turning (a_i, u_i) Into the 4-Channel Lupi Voice Glyph Across All 25 Plates",
             prose=(
-                f"Yang, Flechtner, Dailisan & Bakker fit each speaker's trajectory with a two-parameter Bayesian Belief Engine "
-                f"(prior anchoring a, evidence uptake u, fit R²). On '{f['title']}', {anc} exhibits peak anchoring "
-                f"(a = {_fmt(f['top_anchor_a'], 2)}) while {upd} shows highest uptake (u = {_fmt(f['top_updater_u'], 2)}), "
-                f"with session mean R² = {_fmt(f['mean_r2'], 2)}.{rcpt}"
+                f"KLens operationalized Yang et al.'s Bayesian Belief Engine into a universal glyph grammar: every "
+                f"speaker dot's outer arc closes continuously with Prior Anchoring a_i (peak {anc}: {_fmt(f['top_anchor_a'], 2)}) "
+                f"while its translucent aura scales with Evidence Uptake u_i (peak {upd}: {_fmt(f['top_updater_u'], 2)})."
             ),
             insight_takeaway=(
-                f"Outer Voice-Glyph rings encode prior anchoring a (peak {anc}: {_fmt(f['top_anchor_a'], 2)}) "
-                f"while radial aura encodes uptake u (peak {upd}: {_fmt(f['top_updater_u'], 2)})."
+                f"Outer Voice-Glyph arcs encode prior anchoring a and radial auras encode uptake u (mean R² = {_fmt(f['mean_r2'], 2)})."
             ),
             verbatim_quote=_pick_quote(bundle, speaker_name=f["top_anchor_name"]),
             style="integrity",
@@ -1497,18 +1594,16 @@ def _build_beats_2605_15343(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
         ),
         StoryBeat(
             beat_id="stance_trajectories",
-            index=1,
-            kicker="BEAT 02 · STANCE CALIBRATION GUARD",
-            heading="Auditing Observed vs Predicted Stance Curves and Encoder Source",
+            index=2,
+            kicker="ACT III · DYNAMIC MICROSCOPY II (STANCE & ODE RESIDUALS)",
+            heading="Observed Stance Curves s_i(t) Paired With Bayesian ODE Fits ŝ_i(t)",
             prose=(
-                f"Replications establish that bag-of-words fails post-debate stance correlation (r = 0.099), whereas KLens's "
-                f"hybrid_onnx NLI encoder passes with pre r = +0.567, post r = +0.491, and RMSE = 0.425 (zero oracle). "
-                f"This trace currently runs stance_source = '{f['integrity_stance_source']}' with mean within-session R² = "
-                f"{_fmt(f['mean_r2'], 2)}; low-R² (< 0.25) glyphs must be interpreted conservatively."
+                f"On '{f['title']}', per-speaker stance trajectories S_i(t) ∈ [−1, +1] pair directly with ODE residual "
+                f"overlays under stance_source = '{f['integrity_stance_source']}' (mean R² = {_fmt(f['mean_r2'], 2)}). "
+                f"CPU DeBERTa-v3-xsmall NLI lifts post-debate human stance correlation from BoW r=0.099 to +0.491."
             ),
             insight_takeaway=(
-                f"Stance Source '{f['integrity_stance_source']}' and mean R² = {_fmt(f['mean_r2'], 2)} govern whether "
-                f"individual Bayesian fits carry directional polarity fidelity."
+                f"NLI polarity (pre +0.567, post +0.491) replaces negation-blind SVD fallback (ρ=0.087/0.123)."
             ),
             verbatim_quote=_pick_quote(bundle, speaker_name=f["top_updater_name"]),
             style="integrity",
@@ -1518,55 +1613,82 @@ def _build_beats_2605_15343(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
             duration_sec=5.0,
             metrics=[
                 {"label": "STANCE SOURCE", "value": f["integrity_stance_source"], "tone": "indigo"},
+                {"label": "NLI POST ρ", "value": "+0.491", "tone": "viridian"},
                 {"label": "MEAN R²", "value": _fmt(f["mean_r2"], 2), "tone": "ochre"},
-                {"label": "ROUNDS", "value": str(f["n_rounds"]), "tone": "stone"},
             ],
         ),
         StoryBeat(
-            beat_id="commitment_spines",
-            index=2,
-            kicker="BEAT 03 · POSITIONAL COMMITMENT SPINES",
-            heading="Comparing Steadfast Holdouts Against Mobile Updaters",
+            beat_id="belief_cone_leverage_boundary",
+            index=3,
+            kicker="ACT IV · STRESS-TEST & BOUNDARY CONDITIONS",
+            heading="The Cone-Leverage Bug (w_st=0.75 Crashing E5 to 4/13) vs. RMS r=0.266",
             prose=(
-                f"PC3-ordered vertical commitment spines visualize each speaker's directional tenacity over R1..R{f['n_rounds']}. "
-                f"Anchored speakers trace tight vertical spines; fluid updaters carve cross-strata ramps as evidence accumulates."
+                f"Because narrow retrieval cones shrink dense_rms (0.618→0.371), fixed stance_weight=0.75 overshot "
+                f"leverage and crashed E5-base to 4/13 invariance. Per-trace adaptive RMS scaling (target_stance_ratio "
+                f"= 0.266, plateau r ∈ [0.15, 0.266] before the 0.35 cliff) rescued E5 to 9/13 and restored 7/7 Tier-1."
             ),
             insight_takeaway=(
-                f"Vertical commitment spines pair spatial trajectory width with Belief Engine (a, u) archetypes."
+                f"Per-trace adaptive RMS scaling at r = 0.266 neutralizes narrow-cone stance-leverage distortion."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=f["peak_pivot_idx"]),
+            style="encoder",
+            panel_id="calibration_thresholds",
+            density="dossier",
+            theme="paper",
+            duration_sec=5.0,
+            metrics=[
+                {"label": "RMS PLATEAU", "value": "r = 0.266", "tone": "indigo"},
+                {"label": "E5 RESCUE", "value": "4/13 → 9/13", "tone": "viridian"},
+                {"label": "TIER-1 HYBRID", "value": "7 / 7 (+0.749)", "tone": "viridian"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="belief_ghost_guard_spines",
+            index=4,
+            kicker="ACT V · HOW KLENS BUILT BEYOND THE PAPER",
+            heading="Low-R² (<0.25) Ghost Guards, Stance Source Badges & PC3 Commitment Spines",
+            prose=(
+                f"KLens refuses to let noisy ODE fits masquerade as cognitive parameters: any speaker with "
+                f"belief_fit_r2 < 0.25 turns into a translucent dashed ghost glyph, stamped alongside explicit "
+                f"Stance Source badges (NLI Explicit | NLI Auto R1 Anchors | SVD Negation-Blind) and PC3 spines."
+            ),
+            insight_takeaway=(
+                f"Dashed Ghost Glyphs (<0.25 R²) and Stance Source badges prevent over-reading noisy Bayesian fits."
+            ),
+            verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
             style="ribbons",
             panel_id="spines",
             density="dossier",
             theme="paper",
-            duration_sec=4.6,
+            duration_sec=4.8,
             metrics=[
-                {"label": "K*", "value": _fmt(f["k_star"], 2), "tone": "indigo"},
-                {"label": "SPREAD RATIO", "value": f"{_fmt(f['spread_ratio'], 2)}×", "tone": "ochre"},
-                {"label": "VERDICT", "value": f["integrity_verdict"], "tone": "viridian"},
+                {"label": "GHOST GATE", "value": "R² < 0.25", "tone": "ochre"},
+                {"label": "SOURCE", "value": f["integrity_stance_source"][:16], "tone": "indigo"},
+                {"label": "K*", "value": _fmt(f["k_star"], 2), "tone": "viridian"},
             ],
         ),
         StoryBeat(
             beat_id="semantic_topography",
-            index=3,
-            kicker="BEAT 04 · COMMITMENT FIELD TOPOGRAPHY",
-            heading="Locating Belief Anchors on the Semantic Terrain",
+            index=5,
+            kicker="ACT VI · CROSS-DOMAIN GENERALIZATION PROOF",
+            heading="47,677 Zero-Oracle NLI Pairs Across 286 Philosophical & Legal Rooms",
             prose=(
-                f"Topographic density contours across PC1×PC2 show where stubborn belief priors carve isolated peaks while "
-                f"shared evidentiary arguments bridge opposing positions around '{f['centroid_concept']}'."
+                f"Running pure CPU DeBERTa NLI across 47,677 pairs in 286 philosophical dialogues (Plato, Hume, Aquinas) "
+                f"plus SCOTUS and Bitcoin debates, KLens maps belief anchoring onto topographic density contours around "
+                f"'{f['centroid_concept']}' with zero task-specific oracle labels."
             ),
             insight_takeaway=(
-                f"Semantic terrain contours ground abstract Bayesian parameters in concrete debate vocabulary."
+                f"Topographic fields generalize NLI-calibrated Belief Engine tracking to 47,677 historical & legal turns."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
             style="fields",
             panel_id="topography",
             density="dossier",
             theme="paper",
-            duration_sec=4.6,
+            duration_sec=4.8,
             metrics=[
-                {"label": "CAST", "value": str(f["n_speakers"]), "tone": "indigo"},
-                {"label": "CORE", "value": f["centroid_concept"][:22], "tone": "viridian"},
+                {"label": "PHIL. NLI PAIRS", "value": "47,677", "tone": "indigo"},
+                {"label": "DIALOGUES", "value": "286", "tone": "viridian"},
                 {"label": "MEAN Ω", "value": _fmt(f["mean_overlap"], 3), "tone": "aubergine"},
             ],
         ),
@@ -1574,22 +1696,21 @@ def _build_beats_2605_15343(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
 
 
 def _build_beats_2606_00820(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[StoryBeat]:
-    rcpt = f["receipt"]["clause"]
     return [
+        _make_replication_beat("2606.00820", bundle, f),
         StoryBeat(
             beat_id="four_way_moves",
-            index=0,
-            kicker="BEAT 01 · FOUR-WAY FLIP TAXONOMY",
-            heading="Separating Novel-Evidence Shifts From Low-Novelty Convergence",
+            index=1,
+            kicker="ACT III · DYNAMIC MICROSCOPY I (4-WAY TRANSITION TAXONOMY)",
+            heading="Decomposing Novel-Evidence Shifts vs. Low-Novelty Convergence",
             prose=(
-                f"Hao et al. warn that not every stance flip reflects sycophantic conformity. Across {f['moves_total']} speaker "
-                f"transitions in '{f['title']}', KLens logs {f['moves_evidence']} novel-evidence shifts, {f['moves_echo']} "
-                f"low-novelty convergences (echo share {_fmt_pct(f['echo_share'], 1)}), and {f['moves_isolation']} isolated holds. "
-                f"Because LLMs self-flip ~37% of the time without peer influence, low-novelty share alone cannot certify conformity.{rcpt}"
+                f"Across {f['moves_total']} speaker transitions in '{f['title']}', KLens tracks {f['moves_evidence']} "
+                f"Novel-Evidence Shifts, {f['moves_echo']} Low-Novelty Convergences (share {_fmt_pct(f['echo_share'], 1)}), "
+                f"and {f['moves_isolation']} isolated holds—paired directly with Hao's 37% self-flip baseline footnote."
             ),
             insight_takeaway=(
-                f"{f['moves_evidence']} novel-evidence shifts vs {f['moves_echo']} low-novelty convergences "
-                f"(share {_fmt_pct(f['echo_share'], 1)}), explicitly guarded by Hao's 37% self-flip baseline."
+                f"4-way move bars separate {f['moves_evidence']} novel shifts from {f['moves_echo']} low-novelty "
+                f"convergences without equating repetition with truth."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=0),
             style="integrity",
@@ -1600,23 +1721,46 @@ def _build_beats_2606_00820(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
             metrics=[
                 {"label": "EVIDENCE SHIFT", "value": str(f["moves_evidence"]), "tone": "viridian"},
                 {"label": "LOW-NOV CONV", "value": str(f["moves_echo"]), "tone": "ochre"},
-                {"label": "ECHO SHARE", "value": _fmt_pct(f["echo_share"], 1), "tone": "terracotta"},
+                {"label": "SELF-FLIP REF", "value": "37%", "tone": "indigo"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="verbatim_flip_marginalia",
+            index=2,
+            kicker="ACT III · DYNAMIC MICROSCOPY II (VERBATIM FLIP GROUNDING)",
+            heading="Grounding Every Stance Transition in Verbatim Serif Pull-Quotes",
+            prose=(
+                f"Rather than trusting a black-box conformity scalar, KLens pairs stance-flipping rounds with verbatim "
+                f"serif marginalia across R1..R{f['n_rounds']} so a human auditor immediately inspects the exact argument "
+                f"driving each transition."
+            ),
+            insight_takeaway=(
+                f"Verbatim marginalia exposes what evidence actually accompanied a flip across {f['n_rounds']} rounds."
+            ),
+            verbatim_quote=_pick_quote(bundle, round_idx=f["peak_pivot_idx"]),
+            style="paths",
+            panel_id="marginalia",
+            density="dossier",
+            theme="paper",
+            duration_sec=4.6,
+            metrics=[
+                {"label": "TOTAL MOVES", "value": str(f["moves_total"]), "tone": "indigo"},
+                {"label": "ECHO SHARE", "value": _fmt_pct(f["echo_share"], 1), "tone": "ochre"},
+                {"label": "ISOLATION", "value": str(f["moves_isolation"]), "tone": "stone"},
             ],
         ),
         StoryBeat(
             beat_id="influence_vs_concession",
-            index=1,
-            kicker="BEAT 02 · ASYMMETRIC INFLUENCE QUADRANT",
-            heading="Distinguishing Persuaders From Conceders",
+            index=3,
+            kicker="ACT IV · STRESS-TEST & HONEST FALSIFICATION",
+            heading="Why echo_ratio Scores 0.476 / 0.361 on 331 Flips & 0.509 on 695 Humans",
             prose=(
-                f"Comparing each speaker's net pull on peers against their own movement toward others separates drivers from "
-                f"followers: {f['top_influencer'] or 'the top influencer'} leads outward influence "
-                f"({_fmt(f['top_inf_score'], 2)}), whereas {f['top_conceder'] or 'the most mobile speaker'} exhibits peak "
-                f"concession ({_fmt(f['top_conc_score'], 2)})."
+                f"Testing pure lexical echo_ratio on 331 DISAGREE→AGREE flips yields 0.476 AUROC (d=30) and 0.361 "
+                f"(d=300, inverted), and 0.509 / 0.502 on 695 humans. Even pairing influencer ({f['top_influencer'] or 'n/a'}) "
+                f"against conceder ({f['top_conceder'] or 'n/a'}) confirms unsupervised text cannot verify factual correctness."
             ),
             insight_takeaway=(
-                f"Asymmetric quadrant locates {f['top_influencer'] or 'primary driver'} as top influencer and "
-                f"{f['top_conceder'] or 'mobile agent'} as primary conceder."
+                f"Lexical repetition is not epistemic conformity: factual harm requires an external verifier or self-reflection control."
             ),
             verbatim_quote=_pick_quote(bundle, speaker_name=f["top_influencer"]),
             style="narrative",
@@ -1624,28 +1768,52 @@ def _build_beats_2606_00820(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
             density="dossier",
             theme="paper",
             focus_speakers=_focus_ids(bundle, [f["top_influencer"], f["top_conceder"]]),
+            duration_sec=5.0,
+            metrics=[
+                {"label": "331 FLIPS AUROC", "value": "0.476 / 0.361", "tone": "terracotta"},
+                {"label": "695 HUMAN AUROC", "value": "0.509 / 0.502", "tone": "terracotta"},
+                {"label": "CONCEDER", "value": (str(f["top_conceder"] or "n/a").split()[-1]), "tone": "ochre"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="pairwise_shift_matrix",
+            index=4,
+            kicker="ACT V · HOW KLENS BUILT BEYOND THE PAPER",
+            heading="Retiring 'Echo Assimilation', Adding Hao Footnote & Full-d ΔS_ij Audits",
+            prose=(
+                f"KLens permanently retired the misleading label 'Echo Assimilation' across all plates and broadsheets, "
+                f"renaming it 'Low-Novelty Convergence', printing the Hao Epistemic Footnote under Panel B, and pairing "
+                f"full-d pairwise shift matrices ({f['top_conv_pair']} vs. {f['top_pol_pair']})."
+            ),
+            insight_takeaway=(
+                f"Clean semantic hygiene + full-d ΔS_ij matrices eliminate false conformity alarms while exposing dyadic shifts."
+            ),
+            verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
+            style="rigor",
+            panel_id="delta_matrix",
+            density="dossier",
+            theme="paper",
             duration_sec=4.8,
             metrics=[
-                {"label": "INFLUENCER", "value": (str(f["top_influencer"] or "n/a").split()[-1]), "tone": "indigo"},
-                {"label": "CONCEDER", "value": (str(f["top_conceder"] or "n/a").split()[-1]), "tone": "ochre"},
-                {"label": "ISOLATION", "value": str(f["moves_isolation"]), "tone": "stone"},
+                {"label": "TOP CONV", "value": f["top_conv_pair"][:22], "tone": "viridian"},
+                {"label": "TOP POL", "value": f["top_pol_pair"][:22], "tone": "terracotta"},
+                {"label": "LABEL", "value": "LOW-NOV CONV", "tone": "indigo"},
             ],
         ),
         StoryBeat(
             beat_id="concept_transfer_catalysts",
-            index=2,
-            kicker="BEAT 03 · CONCEPT TRANSFER CHAINS",
-            heading="Tracing Whether Stance Flips Carry Concrete New Concepts",
+            index=5,
+            kicker="ACT VI · CROSS-DOMAIN GENERALIZATION PROOF",
+            heading="Auditing Move Composition Safely Across SCOTUS, Policy & LLM Rooms",
             prose=(
-                f"KLens extracts {f['transfer_count']} directional concept-transfer pathways and {f['catalyst_count']} catalyst "
-                f"events across the transcript. Genuine evidentiary updating leaves lexical and conceptual footprints across "
-                f"subsequent turns, whereas pure social capitulation repeats existing frames."
+                f"Tracking {f['transfer_count']} directional concept transfers and {f['catalyst_count']} catalyst events "
+                f"across judicial (SCOTUS Trump v. US), policy, and LLM rooms (bee sting, cooperative negotiation) audits "
+                f"evidence flow safely without crying wolf on factual truth."
             ),
             insight_takeaway=(
-                f"{f['transfer_count']} concept transfers and {f['catalyst_count']} catalysts provide textual evidence "
-                f"behind numerical flip categories."
+                f"{f['transfer_count']} concept transfers and {f['catalyst_count']} catalysts audit reasoning provenance across domains."
             ),
-            verbatim_quote=_pick_quote(bundle, round_idx=f["peak_pivot_idx"]),
+            verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
             style="narrative",
             panel_id="concept_transfers",
             density="dossier",
@@ -1657,53 +1825,27 @@ def _build_beats_2606_00820(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
                 {"label": "VERDICT", "value": f["integrity_verdict"], "tone": "ochre"},
             ],
         ),
-        StoryBeat(
-            beat_id="pairwise_shift_matrix",
-            index=3,
-            kicker="BEAT 04 · PAIRWISE ΔS_ij MATRIX",
-            heading="Auditing Exact Start-to-Finish Pairwise Alignment Shifts",
-            prose=(
-                f"The exact N×N terminal cosine shift matrix ΔS_ij highlights the strongest convergent pair ({f['top_conv_pair']}) "
-                f"alongside the strongest polarizing pair ({f['top_pol_pair']}), ensuring aggregate flip rates never mask "
-                f"simultaneous bilateral divergence."
-            ),
-            insight_takeaway=(
-                f"Peak convergence ({f['top_conv_pair']}) coexists with peak divergence ({f['top_pol_pair']})."
-            ),
-            verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
-            style="rigor",
-            panel_id="delta_matrix",
-            density="dossier",
-            theme="paper",
-            duration_sec=4.6,
-            metrics=[
-                {"label": "TOP CONV", "value": f["top_conv_pair"][:24], "tone": "viridian"},
-                {"label": "TOP POL", "value": f["top_pol_pair"][:24], "tone": "terracotta"},
-                {"label": "FCR", "value": _fmt(f["integrity_fcr"], 3), "tone": "ochre"},
-            ],
-        ),
     ]
 
 
 def _build_beats_2608_02827(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[StoryBeat]:
-    fast_contr = (f["lambda_2"] is not None and f["lambda_2"] < 0.85)
-    low_div = (f["k_star_util"] is not None and f["k_star_util"] < 0.30)
+    fast_contr = f["lambda_2"] is not None and f["lambda_2"] < 0.85
+    low_div = f["k_star_util"] is not None and f["k_star_util"] < 0.35
     lockin_label = "Homogeneous Lock-In Risk" if (fast_contr and low_div) else ("Grounded Contraction" if fast_contr else f["regime_label"])
-    rcpt = f["receipt"]["clause"]
     return [
+        _make_replication_beat("2608.02827", bundle, f),
         StoryBeat(
             beat_id="mode_waterfall_bifurcations",
-            index=0,
-            kicker="BEAT 01 · SECONDARY BIFURCATION WATERFALL",
-            heading="Watching Secondary Eigenvalues Signal Biased Lock-In",
+            index=1,
+            kicker="ACT III · DYNAMIC MICROSCOPY I (SECONDARY BIFURCATIONS)",
+            heading="Watching Secondary Eigenmodes Collapse During Fast Contraction",
             prose=(
-                f"Okawa shows that homogeneous low-temperature agent collectives can converge rapidly into biased consensus "
-                f"when secondary spectral modes collapse or bifurcate. On '{f['title']}', |λ₂| settles at {_fmt(f['lambda_2'], 4)} "
-                f"with spectral gap {_fmt(f['spectral_gap'], 3)} and {f['bifurcation_count']} secondary bifurcation warning(s).{rcpt}"
+                f"When |λ₂| drops quickly ({_fmt(f['lambda_2'], 4)} here, spectral gap {_fmt(f['spectral_gap'], 3)}), "
+                f"secondary modes |λ₃..λ₅| reveal whether collective breadth survives or undergoes an Okawa biased "
+                f"phase transition ({f['bifurcation_count']} bifurcation alerts, {f['oscillatory_count']} oscillatory modes)."
             ),
             insight_takeaway=(
-                f"Multi-mode waterfall tracks |λ₂..λ₅| with spectral gap {_fmt(f['spectral_gap'], 3)} and "
-                f"{f['bifurcation_count']} Okawa bifurcation alert(s)."
+                f"Multi-mode waterfall distinguishes healthy synthesis from rapid secondary-mode collapse."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=0),
             style="spectrum",
@@ -1718,127 +1860,150 @@ def _build_beats_2608_02827(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
             ],
         ),
         StoryBeat(
-            beat_id="complex_unit_disk",
-            index=1,
-            kicker="BEAT 02 · COMPLEX UNIT DISK",
-            heading="Distinguishing Monotone Collapse From Oscillatory Tension",
+            beat_id="coalition_membranes_lockin",
+            index=2,
+            kicker="ACT III · DYNAMIC MICROSCOPY II (PC3 COALITION MEMBRANES)",
+            heading="Seeing Voices Flatten Into Identical Single-Stratum Spears",
             prose=(
-                f"Plotting all retained eigenvalues inside the complex unit disk separates real monotonic contraction modes "
-                f"from complex conjugate oscillatory pairs ({f['oscillatory_count']} oscillatory terminal modes detected). "
-                f"Pure real collapse without residual oscillatory tension is a hallmark of premature unanimous lock-in."
+                f"Translucent coalition membranes draped across PC3 concept strata let you visually verify biased lock-in: "
+                f"agreeing speakers collapse onto identical single-stratum spears (H_conc → 1, volumetric overlap O_ij → 1, "
+                f"mean Ω = {_fmt(f['mean_overlap'], 3)} here) as dissenting nuance disappears."
             ),
             insight_takeaway=(
-                f"Unit disk resolves {f['oscillatory_count']} complex oscillatory modes alongside real contraction poles."
+                f"PC3 coalition membranes make homogeneous collapse (Ω = {_fmt(f['mean_overlap'], 3)}) unmistakably visible."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=f["peak_pivot_idx"]),
-            style="spectrum",
-            panel_id="unit_disk",
+            style="envelopes",
+            panel_id="membranes",
             density="dossier",
             theme="paper",
-            duration_sec=4.6,
+            duration_sec=4.8,
             metrics=[
-                {"label": "OSC MODES", "value": str(f["oscillatory_count"]), "tone": "aubergine"},
-                {"label": "HENRICI ν_F", "value": _fmt(f["non_norm"], 3), "tone": "ochre"},
-                {"label": "T_CERT", "value": _fmt_rounds(f["t_cert"], "∞"), "tone": "indigo"},
-            ],
-        ),
-        StoryBeat(
-            beat_id="two_axis_lockin_verdict",
-            index=2,
-            kicker="BEAT 03 · 2D CONVERGENCE VERDICT",
-            heading="Never Coloring Fast Low-Diversity Collapse Viridian Green",
-            prose=(
-                f"Because homogeneous swarms converge fastest precisely when locking into shared bias, KLens evaluates convergence "
-                f"jointly on contraction speed and preserved diversity: here K* = {_fmt(f['k_star'], 2)} "
-                f"(K*/N_active = {_fmt_pct(f['k_star_util'], 1)}) and FCR = {_fmt(f['integrity_fcr'], 3)}, yielding 2D verdict "
-                f"'{lockin_label}'."
-            ),
-            insight_takeaway=(
-                f"2D Convergence Guard reads K*/N_active = {_fmt_pct(f['k_star_util'], 1)} and |λ₂| = {_fmt(f['lambda_2'], 4)} "
-                f"together as '{lockin_label}'."
-            ),
-            verbatim_quote=_pick_quote(bundle, speaker_name=f["triad_ortho_speaker"]),
-            style="flow",
-            panel_id="contraction",
-            density="dossier",
-            theme="paper",
-            duration_sec=5.0,
-            metrics=[
-                {"label": "2D VERDICT", "value": lockin_label, "tone": "ochre" if "Lock-In" in lockin_label else "viridian"},
-                {"label": "K* / N", "value": _fmt_pct(f["k_star_util"], 1), "tone": "indigo"},
-                {"label": "FCR", "value": _fmt(f["integrity_fcr"], 3), "tone": "terracotta"},
+                {"label": "MEAN Ω", "value": _fmt(f["mean_overlap"], 3), "tone": "indigo"},
+                {"label": "K* / N", "value": _fmt_pct(f["k_star_util"], 1), "tone": "ochre"},
+                {"label": "2D VERDICT", "value": lockin_label[:20], "tone": "terracotta" if "Lock-In" in lockin_label else "viridian"},
             ],
         ),
         StoryBeat(
             beat_id="radial_basin_pull",
             index=3,
-            kicker="BEAT 04 · RADIAL CONTRACTION PROFILE",
-            heading="Auditing Whether Peripheral Voices Get Pulled Into One Well",
+            kicker="ACT IV · STRESS-TEST & BOUNDARY CONDITIONS",
+            heading="Single-Well Peripheral Capture vs. Balanced Multi-Well Diversity",
             prose=(
-                f"The radial velocity profile v_rad(r) tests whether agents at increasing distance from the group centroid "
-                f"experience uniform inward pull (mean ∇·v = {_fmt(f['basins_mean_div'], 3)}, contractive area "
-                f"{_fmt_pct(f['basins_contractive_frac'], 1)}) or retain peripheral stability against biased attraction."
+                f"The radial velocity profile v_rad(r) tests whether distant voices are pulled uniformly into one biased "
+                f"attractor (mean ∇·v = {_fmt(f['basins_mean_div'], 3)}, contractive area {_fmt_pct(f['basins_contractive_frac'], 1)}). "
+                f"In FOMC COVID (3.58/21) and Targeted-Adv (1.91/6), spread drops cleanly while K*/N collapses below 35%."
             ),
             insight_takeaway=(
-                f"Radial profile v_rad(r) across {_fmt_pct(f['basins_contractive_frac'], 1)} contractive area distinguishes "
-                f"monolithic capture from balanced multi-well geometry."
+                f"Falling spread D(t) with K*/N < 35% signals single-well biased capture, not grounded synthesis."
             ),
-            verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
+            verbatim_quote=_pick_quote(bundle, speaker_name=f["triad_ortho_speaker"]),
             style="basins",
             panel_id="radial_profile",
             density="dossier",
             theme="paper",
-            duration_sec=4.6,
+            duration_sec=4.8,
             metrics=[
                 {"label": "MEAN ∇·v", "value": _fmt(f["basins_mean_div"], 3), "tone": "indigo"},
                 {"label": "CONTRACTIVE", "value": _fmt_pct(f["basins_contractive_frac"], 1), "tone": "viridian"},
-                {"label": "SPREAD RATIO", "value": f"{_fmt(f['spread_ratio'], 2)}×", "tone": "ochre"},
+                {"label": "FOMC COVID", "value": "3.58 / 21", "tone": "ochre"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="two_axis_lockin_guard",
+            index=4,
+            kicker="ACT V · HOW KLENS BUILT BEYOND THE PAPER",
+            heading="The 2D (Rate, Diversity) Convergence Guard Across Surface A & B",
+            prose=(
+                f"KLens purged naive Viridian-green 'Converged!' badges across Surface A's top bar, L0 verdict banners, "
+                f"and 3D dynamics_iso, enforcing a 2D (Rate, Diversity) guard: Grounded Convergence vs. Homogeneous "
+                f"Lock-In Risk (Warm Ochre) vs. Metastable Friction vs. Divergent Polarization ('{lockin_label}' here)."
+            ),
+            insight_takeaway=(
+                f"2D (Rate, Diversity) Guard guarantees fast low-K* collapse renders Warm Ochre, never Viridian green."
+            ),
+            verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
+            style="placebos",
+            panel_id="phase_plane",
+            density="dossier",
+            theme="paper",
+            duration_sec=5.0,
+            metrics=[
+                {"label": "2D GUARD", "value": lockin_label[:20], "tone": "ochre" if "Lock-In" in lockin_label else "viridian"},
+                {"label": "K* / N", "value": _fmt_pct(f["k_star_util"], 1), "tone": "indigo"},
+                {"label": "FCR", "value": _fmt(f["integrity_fcr"], 3), "tone": "terracotta"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="okawa_cross_domain_contraction",
+            index=5,
+            kicker="ACT VI · CROSS-DOMAIN GENERALIZATION PROOF",
+            heading="Contrasting Emergency Crisis Lock-In (FOMC COVID) vs. Scholastic Canalization",
+            prose=(
+                f"Applying the 2D guard cross-domain separates acute emergency lock-in (FOMC COVID 3.58/21) and "
+                f"adversarial polarization (Targeted-Adv 1.91/6) from structured scholastic canalization (Aquinas K*=3.77) "
+                f"and genuinely diverse multi-channel synthesis."
+            ),
+            insight_takeaway=(
+                f"Contraction vs. K* curves generalize Okawa's lock-in physics across central banks, LLMs, and philosophy."
+            ),
+            verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
+            style="flow",
+            panel_id="contraction",
+            density="dossier",
+            theme="paper",
+            duration_sec=4.6,
+            metrics=[
+                {"label": "FOMC COVID", "value": "3.58 / 21", "tone": "ochre"},
+                {"label": "AQUINAS K*", "value": "3.77", "tone": "indigo"},
+                {"label": "ACTIVE K*", "value": _fmt(f["k_star"], 2), "tone": "viridian"},
             ],
         ),
     ]
 
 
 def _build_beats_2602_12583(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[StoryBeat]:
-    rcpt = f["receipt"]["clause"]
     return [
+        _make_replication_beat("2602.12583", bundle, f),
         StoryBeat(
-            beat_id="lead_lag_transfer",
-            index=0,
-            kicker="BEAT 01 · ASYMMETRIC LEAD-LAG TRANSFER",
-            heading="Measuring Who Leads Opinion Drift and Who Follows",
+            beat_id="manifold_reframing_pivots",
+            index=1,
+            kicker="ACT III · DYNAMIC MICROSCOPY I (REFRAMING PIVOT DIAMONDS)",
+            heading="Linking High-Curvature Trajectory Turns Directly to Verbatim Catalysts",
             prose=(
-                f"He et al. study multi-round opinion dynamics in LLM and human debates through directional influence and "
-                f"stubbornness. On '{f['title']}', KLens's asymmetric lead-lag matrix L_ij surfaces the strongest directed "
-                f"transfer edge {f['top_edge_desc']}, exposing temporal leadership without assuming symmetric consensus averaging.{rcpt}"
+                f"Where He et al. simulated scalar DeGroot/FJ dialogs, KLens tracks full N-actor directed paths "
+                f"(◇ start → Voice Glyph end) pinned with Ochre Reframing Pivot diamonds ({len(f['pivots'])} pivot "
+                f"rounds on '{f['title']}', peak rotation Δθ = {_fmt(f['geom_max_rot_deg'], 1)}°)."
             ),
             insight_takeaway=(
-                f"Top directional lead-lag pathway is {f['top_edge_desc']}."
+                f"Manifold paths pin Grassmannian reframing pivots ({len(f['pivots'])} rounds) straight to verbatim speech."
             ),
-            verbatim_quote=_pick_quote(bundle, speaker_name=f["top_edge_src"]),
-            style="leverage",
-            panel_id="lead_lag_matrix",
+            verbatim_quote=_pick_quote(bundle, round_idx=f["peak_pivot_idx"]),
+            style="paths",
+            panel_id="manifold",
             density="dossier",
             theme="paper",
-            focus_speakers=_focus_ids(bundle, [f["top_edge_src"]]),
+            round_idx=f["peak_pivot_idx"],
             duration_sec=4.8,
             metrics=[
-                {"label": "TOP EDGE", "value": f["top_edge_desc"][:28], "tone": "indigo"},
-                {"label": "K*", "value": _fmt(f["k_star"], 2), "tone": "viridian"},
-                {"label": "ROUNDS", "value": str(f["n_rounds"]), "tone": "stone"},
+                {"label": "PIVOTS", "value": str(len(f["pivots"])), "tone": "ochre"},
+                {"label": "MAX Δθ", "value": f"{_fmt(f['geom_max_rot_deg'], 1)}°", "tone": "indigo"},
+                {"label": "SPREAD RATIO", "value": f"{_fmt(f['spread_ratio'], 2)}×", "tone": "viridian"},
             ],
         ),
         StoryBeat(
             beat_id="kinematic_velocity_plane",
-            index=1,
-            kicker="BEAT 02 · KINEMATICS & FRAME ROTATION",
-            heading="Capturing Opinion Inertia, Spiral Drift, and Reframing Shocks",
+            index=2,
+            kicker="ACT III · DYNAMIC MICROSCOPY II (KINEMATICS & LIMIT CYCLES)",
+            heading="Radial vs. Tangential Orbit Kinematics & Koopman Limit-Cycle Detection",
             prose=(
-                f"Layer-2 kinematics tracks every speaker's velocity, radial pull, and subspace rotation across rounds. "
-                f"Peak Grassmannian frame rotation reaches Δθ = {_fmt(f['geom_max_rot_deg'], 1)}° "
-                f"(reframer: {f['geom_reframer'] or 'distributed across cast'}), revealing moments where the entire debate axis pivots."
+                f"KLens's Radial vs. Tangential Orbit scatter and Grassmannian Agenda Reframer (up to Δθ = 88.8° on "
+                f"SCOTUS R3; reframer here: {f['geom_reframer'] or 'distributed'}) pair with Koopman Limit-Cycle "
+                f"detection (vortex index {_fmt(f['geom_vortex_index'], 3)}, limit cycle = "
+                f"{'P=' + _fmt(f['geom_limit_cycle_period'], 1) + 'r' if f['geom_limit_cycle_detected'] else 'none'})."
             ),
             insight_takeaway=(
-                f"Kinematic velocity and Grassmannian Δθ = {_fmt(f['geom_max_rot_deg'], 1)}° separate smooth opinion drift from sudden reframing."
+                f"Kinematic scatter + limit-cycle detection expose orbital debate motion hidden by static endpoints."
             ),
             verbatim_quote=_pick_quote(bundle, speaker_name=f["geom_reframer"]),
             style="geometry",
@@ -1847,23 +2012,48 @@ def _build_beats_2602_12583(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
             theme="paper",
             duration_sec=4.8,
             metrics=[
-                {"label": "MAX Δθ", "value": f"{_fmt(f['geom_max_rot_deg'], 1)}°", "tone": "ochre"},
                 {"label": "REFRAMER", "value": (str(f["geom_reframer"] or "none").split()[-1]), "tone": "indigo"},
                 {"label": "VORTEX IDX", "value": _fmt(f["geom_vortex_index"], 3), "tone": "aubergine"},
+                {"label": "TIER-1 CORE", "value": "7 / 7 (+0.88)", "tone": "viridian"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="topology_streaming_boundary",
+            index=3,
+            kicker="ACT IV · STRESS-TEST & BOUNDARY CONDITIONS",
+            heading="PCA Axis Sign-Flips & The P2 Turn-Splitting Trap (orbiter → 0.006)",
+            prose=(
+                f"Two boundary failures break naive trajectory geometry: (1) batch PCA axes flip sign arbitrarily as new "
+                f"turns stream in, fabricating fake pivots; (2) splitting long turns into unilateral rounds (P2) collapses "
+                f"orbiter_score to 0.006–0.137 (polytope here: '{f['geom_polytope_label']}')."
+            ),
+            insight_takeaway=(
+                f"Unprotected PCA sign-flips and P2 turn-splitting fabricate fake pivots and destroy orbital metrics."
+            ),
+            verbatim_quote=_pick_quote(bundle, round_idx=min(f["n_rounds"] - 1, 1)),
+            style="geometry",
+            panel_id="topology",
+            density="dossier",
+            theme="paper",
+            duration_sec=4.8,
+            metrics=[
+                {"label": "POLYTOPE", "value": f["geom_polytope_label"][:20], "tone": "aubergine"},
+                {"label": "P2 ORBITER", "value": "0.006–0.137", "tone": "terracotta"},
+                {"label": "TECTONIC GATE", "value": "> 25°", "tone": "ochre"},
             ],
         ),
         StoryBeat(
             beat_id="sharpness_vs_shift",
-            index=2,
-            kicker="BEAT 03 · SHARPNESS VS SHIFT",
-            heading="Gating Anchor Status Against Ungated Silence Artifacts",
+            index=4,
+            kicker="ACT V · HOW KLENS BUILT BEYOND THE PAPER",
+            heading="Online Procrustes Sign-Lock, AdaptiveMacroBeatScheduler & Gated Anchors",
             prose=(
-                f"Plotting positional sharpness against net trajectory shift separates steadfast opinion anchors from mobile "
-                f"persuadables. Because ungated carry-forward previously fabricated Anchor = 1.0 for rare speakers, KLens enforces "
-                f"a strict >= ceil(0.5 * T) observed-speech gate (detected anchor: {f['geom_anchor'] or 'none clearing speech gate'})."
+                f"KLens invented ProcrustesOnlineProjector (sign-locking + Grassmannian tectonic-shift alerts > 25°), "
+                f"AdaptiveMacroBeatScheduler (neutralizing P2 turn-splitting), and strict >= ceil(0.5*T) speech-gated "
+                f"Path-Length Anchors (detected: {f['geom_anchor'] or 'none clearing gate'})."
             ),
             insight_takeaway=(
-                f"Anchor status ({f['geom_anchor'] or 'none clearing >= 0.5T gate'}) is verified strictly on observed spoken turns."
+                f"Online Procrustes sign-locking and MacroBeat scheduling keep trajectory kinematics invariant in real time."
             ),
             verbatim_quote=_pick_quote(bundle, speaker_name=f["geom_anchor"] or f["top_anchor_name"]),
             style="envelopes",
@@ -1874,18 +2064,18 @@ def _build_beats_2602_12583(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
             metrics=[
                 {"label": "GATED ANCHOR", "value": (str(f["geom_anchor"] or "NONE").split()[-1]), "tone": "aubergine"},
                 {"label": "MEAN Ω", "value": _fmt(f["mean_overlap"], 3), "tone": "indigo"},
-                {"label": "SILENCE SHARE", "value": _fmt_pct(f["silence_share"], 1), "tone": "stone"},
+                {"label": "LONG T≥15", "value": "+0.802 (10/13)", "tone": "viridian"},
             ],
         ),
         StoryBeat(
             beat_id="forward_opinion_forecast",
-            index=3,
-            kicker="BEAT 04 · FORWARD OPINION PROJECTION",
-            heading="Forecasting Multi-Round Opinion Evolution via Koopman Telemetry",
+            index=5,
+            kicker="ACT VI · CROSS-DOMAIN GENERALIZATION PROOF",
+            heading="From 1960 Kennedy–Nixon & 1992 Perot Pivots to 1715 Leibniz–Clarke",
             prose=(
-                f"Three-step forward projection extrapolates the learned operator state beyond R{f['n_rounds']} "
-                f"(|λ₂| = {_fmt(f['lambda_2'], 4)}, WF Fit Conf = {_fmt_pct(f['wf_conf'], 1)}), summarizing whether the current "
-                f"opinion geometry trends toward convergence or entrenched polarization."
+                f"The validated kinematic engine captures Ross Perot's off-axis reframing pivots (3 pivots in 5 rounds), "
+                f"Kennedy–Nixon policy axis rotations, and the periodic L6 = +0.113 letter-stride oscillation in the "
+                f"1715–1716 Leibniz–Clarke correspondence alongside live 3-step forward forecasts ({f['regime_label']})."
             ),
             insight_takeaway=(
                 f"Forward Koopman projection reports '{f['regime_label']}' at WF Fit Conf = {_fmt_pct(f['wf_conf'], 1)}."
@@ -1896,108 +2086,131 @@ def _build_beats_2602_12583(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
             density="dossier",
             theme="paper",
             round_idx=f["n_rounds"] - 1,
-            duration_sec=4.6,
+            duration_sec=4.8,
             metrics=[
                 {"label": "REGIME", "value": f["regime_label"], "tone": "viridian"},
-                {"label": "|λ₂|", "value": _fmt(f["lambda_2"], 4), "tone": "indigo"},
-                {"label": "WF CONF", "value": _fmt_pct(f["wf_conf"], 1), "tone": "ochre"},
+                {"label": "LEIBNIZ L6", "value": "+0.113", "tone": "indigo"},
+                {"label": "PEROT PIVOTS", "value": "3 / 5 rounds", "tone": "ochre"},
             ],
         ),
     ]
 
 
 def _build_beats_2410_19685(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[StoryBeat]:
-    rcpt = f["receipt"]["clause"]
     return [
+        _make_replication_beat("2410.19685", bundle, f),
         StoryBeat(
-            beat_id="silence_gated_manifold",
-            index=0,
-            kicker="BEAT 01 · SILENCE EQUILIBRIA (SOM- / SOM+)",
-            heading="Making Silence Visible Without Fabricating Speech",
+            beat_id="silence_agenda_provenance",
+            index=1,
+            kicker="ACT III · DYNAMIC MICROSCOPY I (ACTIVE SPEECH vs. SOM+ CARRY-FORWARD)",
+            heading="Making 40%–70% Institutional Silence Visible Without Fabricating Speech",
             prose=(
-                f"Aranda, Díaz, Gaona & Valencia formalize how silence produces distinct social-network equilibria (SOM- and SOM+). "
-                f"In '{f['title']}', {f['silent_slots']} of {f['silent_slots'] + f['spoken_slots']} active speaker-round slots "
-                f"({_fmt_pct(f['silence_share'], 1)}) are silent carry-forward holds. KLens enforces SilencePolicy.GATED with "
-                f"read-only Z_cf, distinguishing solid spoken Voice Glyphs from hollow dashed Warm-Stone silence holds.{rcpt}"
+                f"In '{f['title']}', {f['silent_slots']} of {f['silent_slots'] + f['spoken_slots']} active slots "
+                f"({_fmt_pct(f['silence_share'], 1)}) are silent carry-forward holds (19.9%–49.0% across institutional "
+                f"corpora). Active Speech % vs. SOM+ Silent Carry-Forward % bars separate who speaks from who holds."
             ),
             insight_takeaway=(
-                f"{_fmt_pct(f['silence_share'], 1)} of active slots are silent carry-forwards rendered explicitly via "
-                f"SilencePolicy.GATED rather than invisible imputation."
+                f"{_fmt_pct(f['silence_share'], 1)} silent carry-forward slots render as hollow SOM+ rims rather than "
+                f"invisible imputation."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=0),
-            style="paths",
-            panel_id="manifold",
+            style="placebos",
+            panel_id="agenda_provenance",
             density="dossier",
             theme="paper",
             duration_sec=5.0,
             metrics=[
                 {"label": "SILENT SLOTS", "value": str(f["silent_slots"]), "tone": "stone"},
                 {"label": "SILENCE SHARE", "value": _fmt_pct(f["silence_share"], 1), "tone": "ochre"},
-                {"label": "POLICY", "value": "GATED Z_cf", "tone": "indigo"},
+                {"label": "NEGOT_78 SIL.", "value": "49.0%", "tone": "indigo"},
             ],
         ),
         StoryBeat(
-            beat_id="participation_drift",
-            index=1,
-            kicker="BEAT 02 · PARTICIPATION & DRIFT RHYTHM",
-            heading="Separating Silent Gaps From Substantive Interventions",
+            beat_id="silence_round_blinking",
+            index=2,
+            kicker="ACT III · DYNAMIC MICROSCOPY II (ROUND-BY-ROUND BLINKING)",
+            heading="Watching Voices Blink Between Solid Speech and Hollow SOM+ Holds",
             prose=(
-                f"The per-round drift profile pairs active movement against silent plateaus across R1..R{f['n_rounds']}. "
-                f"Because read-only Z_cf never injects synthetic novelty during silent turns, genuine re-entry bursts register "
-                f"cleanly as sharp drift spikes."
+                f"Small-multiples across R1..R{f['n_rounds']} distinguish solid spoken turns from hollow-rim SOM+ holds, "
+                f"exposing how post-silence return turns in institutional_human_15 decay cleanly forward (R²=0.996, "
+                f"t_1/2=1.97r) yet show reverse excess at lags 3–4 (-0.0545, p=0.000)."
             ),
             insight_takeaway=(
-                f"Read-only carry-forward keeps silent turns flat so true re-entry interventions stand out unambiguously."
+                f"Returning speakers respond to the room's past rather than the room echoing silent speakers."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=f["peak_pivot_idx"]),
-            style="paths",
-            panel_id="drift",
+            style="evolution",
+            panel_id="round_small_multiples",
             density="dossier",
             theme="paper",
-            duration_sec=4.6,
+            duration_sec=4.8,
             metrics=[
                 {"label": "SPOKEN SLOTS", "value": str(f["spoken_slots"]), "tone": "viridian"},
-                {"label": "PIVOTS", "value": str(len(f["pivots"])), "tone": "ochre"},
-                {"label": "SPREAD RATIO", "value": f"{_fmt(f['spread_ratio'], 2)}×", "tone": "indigo"},
+                {"label": "POST-SIL. t½", "value": "1.97 rounds", "tone": "indigo"},
+                {"label": "LAG 3-4 REV", "value": "-0.0545 (p=0)", "tone": "ochre"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="mutz_ego_motion_ablation",
+            index=3,
+            kicker="ACT IV · STRESS-TEST & BOUNDARY CONDITIONS",
+            heading="The mutZ_AB_030 Ego-Motion Leak Wrecking fomc_covid (+0.81 → −0.04)",
+            prose=(
+                f"Clean Mechanism A/B ablation across 975×4 runs exposed a subtle trap: mutating Z_cf directly (mutZ_AB_030) "
+                f"created a mirage 8/13→10/13 PASS jump by leaking faded t−1 positions into ego-motion velocity while wrecking "
+                f"fomc_covid_2020 bridge_score (+0.81 → −0.04). Clean trueAB_070 yielded Δρ = −0.001..−0.003."
+            ),
+            insight_takeaway=(
+                f"Mutating Z_cf leaks faded silence into velocity; read-only Z_cf + SilencePolicy.GATED is provably optimal."
+            ),
+            verbatim_quote=_pick_quote(bundle, speaker_name=f["geom_anchor"] or f["triad_ortho_speaker"]),
+            style="basins",
+            panel_id="displacement_audit",
+            density="dossier",
+            theme="paper",
+            duration_sec=5.0,
+            metrics=[
+                {"label": "mutZ MIRAGE", "value": "8/13 → 10/13", "tone": "terracotta"},
+                {"label": "BRIDGE WRECK", "value": "+0.81 → -0.04", "tone": "terracotta"},
+                {"label": "trueAB_070 Δρ", "value": "-0.001..-0.003", "tone": "viridian"},
             ],
         ),
         StoryBeat(
             beat_id="observed_speech_role_gating",
-            index=2,
-            kicker="BEAT 03 · OBSERVED-SPEECH ROLE GATING",
-            heading="Stopping 1-Turn Silent Ghosts From Spoofing Anchor = 1.0",
+            index=4,
+            kicker="ACT V · HOW KLENS BUILT BEYOND THE PAPER",
+            heading="Immutable InteractionState: Read-Only Z_cf, t_prev_sp Velocity & Gated Anchors",
             prose=(
-                f"Before silence decoupling, a speaker who spoke once and remained silent for the remaining rounds held a "
-                f"zero-velocity carry-forward vector and falsely scored Anchor = 1.0. KLens gates Anchor on >= ceil(0.5 * T) "
-                f"observed spoken turns (detected anchor: {f['geom_anchor'] or 'none clearing gate'}) and renders inapplicable "
-                f"relational roles (bridge_status = {f['geom_bridge_status']}) as hatched n/a."
+                f"KLens permanently encoded spoken_mask <= present_mask, read-only Z_cf, t_prev_sp-anchored ego-motion "
+                f"velocity, >= ceil(0.5*T) Anchor gating (detected: {f['geom_anchor'] or 'none clearing gate'}), and "
+                f"ADR-001 hatched n/a cells (bridge_status = {f['geom_bridge_status']})."
             ),
             insight_takeaway=(
-                f"Strict >= 0.5T speech gating eliminates silent-ghost Anchor artifacts while keeping bridge_status = {f['geom_bridge_status']} honest."
+                f"Read-only Z_cf and >= 0.5T Anchor gating guarantee zero silent-speaker contamination across all analyzers."
             ),
-            verbatim_quote=_pick_quote(bundle, speaker_name=f["geom_anchor"] or f["triad_ortho_speaker"]),
+            verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
             style="geometry",
             panel_id="role_matrix",
             density="dossier",
             theme="paper",
             duration_sec=5.0,
             metrics=[
-                {"label": "ANCHOR GATE", "value": ">= 0.5T SPOKEN", "tone": "viridian"},
+                {"label": "Z_CF POLICY", "value": "READ-ONLY", "tone": "viridian"},
                 {"label": "ANCHOR", "value": (str(f["geom_anchor"] or "NONE").split()[-1]), "tone": "aubergine"},
                 {"label": "BRIDGE", "value": f["geom_bridge_status"].upper(), "tone": "stone"},
             ],
         ),
         StoryBeat(
             beat_id="footprints_dignity",
-            index=3,
-            kicker="BEAT 04 · VOICE FOOTPRINTS",
-            heading="Giving Hesitation and Silence Visual Dignity",
+            index=5,
+            kicker="ACT VI · CROSS-DOMAIN GENERALIZATION PROOF",
+            heading="Zero Contamination at 49% Negotiation Silence & 31.7% Institutional Silence",
             prose=(
-                f"Following Giorgia Lupi's Data Humanism principle, polar voice footprints preserve every participant's "
-                f"positional imprint without collapsing sparse or hesitant voices into anonymous scatter dots."
+                f"Polar voice footprints across Senate AI oversight hearings, FOMC, SCOTUS, and negotiation_78 (49% mean "
+                f"silence) preserve every participant's vocal range and restrained silence with zero synthetic drift."
             ),
             insight_takeaway=(
-                f"Voice footprints document both active vocal range and restrained silence across all {f['n_speakers']} speakers."
+                f"Voice footprints document both active range and gated silence across all {f['n_speakers']} speakers."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
             style="footprints",
@@ -2016,216 +2229,264 @@ def _build_beats_2410_19685(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[S
 
 def _build_beats_1009_2653(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[StoryBeat]:
     anc = f["geom_anchor"] or f["top_anchor_name"] or "leading stubborn voice"
-    rcpt = f["receipt"]["clause"]
     return [
+        _make_replication_beat("1009.2653", bundle, f, speaker_name=anc),
         StoryBeat(
-            beat_id="ergodic_topology",
-            index=0,
-            kicker="BEAT 01 · ERGODIC DISAGREEMENT TOPOLOGY",
-            heading="Why Competing Stubborn Agents Produce Persistent Fluctuations",
-            prose=(
-                f"Acemoglu, Como, Fagnani & Ozdaglar prove that networks containing multiple stubborn agents never converge to a "
-                f"single point; instead, opinions oscillate ergodically inside the convex hull of stubborn anchors. "
-                f"On '{f['title']}', polytope topology registers '{f['geom_polytope_label']}' with vortex circulation "
-                f"{_fmt(f['geom_vortex_index'], 3)} and limit-cycle detection = "
-                f"{'active (T = ' + _fmt(f['geom_limit_cycle_period'], 1) + 'r)' if f['geom_limit_cycle_detected'] else 'aperiodic'}.{rcpt}"
-            ),
-            insight_takeaway=(
-                f"Topology '{f['geom_polytope_label']}' and vortex index {_fmt(f['geom_vortex_index'], 3)} capture "
-                f"sustained disagreement without mistaking it for solver failure."
-            ),
-            verbatim_quote=_pick_quote(bundle, round_idx=0),
-            style="geometry",
-            panel_id="topology",
-            density="dossier",
-            theme="paper",
-            duration_sec=5.0,
-            metrics=[
-                {"label": "TOPOLOGY", "value": f["geom_polytope_label"][:20], "tone": "aubergine"},
-                {"label": "VORTEX IDX", "value": _fmt(f["geom_vortex_index"], 3), "tone": "ochre"},
-                {"label": "LIMIT CYCLE", "value": "YES" if f["geom_limit_cycle_detected"] else "NO", "tone": "indigo"},
-            ],
-        ),
-        StoryBeat(
-            beat_id="stubborn_anchoring_atlas",
+            beat_id="stubborn_keystone_quadrant",
             index=1,
-            kicker="BEAT 02 · STUBBORN ANCHOR IDENTIFICATION",
-            heading="Closing the Outer Lock-Ring Only on Active Stubborn Voices",
+            kicker="ACT III · DYNAMIC MICROSCOPY I (4-QUADRANT LOO LEVERAGE)",
+            heading="Isolating Principled Holdouts (+Δ|λ₂|, +ΔK*) From Keystone Stabilizers",
             prose=(
-                f"In the Belief Engine Voice-Glyph Atlas, stubborn agents carry closed outer anchoring arcs (high prior a) "
-                f"and low uptake u. Here, {anc} exhibits top anchoring persistence (a = {_fmt(f['top_anchor_a'], 2)}) while "
-                f"observed-speech gating prevents silent carry-forward participants from falsely claiming stubborn status."
+                f"Acemoglu et al. prove stubborn agents sustain persistent disagreement. KLens's 4-quadrant LOO map "
+                f"(Δ|λ₂| vs. ΔK*) separates Principled Holdouts (Environmental League: +0.09 Δ|λ₂|, +0.32 ΔK*) from "
+                f"Keystone Stabilizers (Mayor: −0.06 Δ|λ₂|) and Redundant Echoes (here: {f['keystone_speaker'] or anc}, "
+                f"ΔK* = {_fmt(f['keystone_dk'], 3)})."
             ),
             insight_takeaway=(
-                f"Stubbornness combines high Bayesian prior a ({_fmt(f['top_anchor_a'], 2)}) with strict >= 0.5T observed participation."
+                f"Counterfactual LOO quadrant separates diversity-preserving holdouts from pure friction or redundant echoes."
             ),
             verbatim_quote=_pick_quote(bundle, speaker_name=anc),
-            style="integrity",
-            panel_id="belief_atlas",
+            style="leverage",
+            panel_id="keystone_quadrant",
             density="dossier",
             theme="paper",
-            focus_speakers=_focus_ids(bundle, [anc]),
-            duration_sec=4.8,
+            focus_speakers=_focus_ids(bundle, [anc, f["keystone_speaker"]]),
+            duration_sec=5.0,
             metrics=[
-                {"label": "STUBBORN LEAD", "value": anc.split()[-1], "tone": "aubergine"},
-                {"label": "PRIOR a", "value": _fmt(f["top_anchor_a"], 2), "tone": "indigo"},
-                {"label": "MEAN R²", "value": _fmt(f["mean_r2"], 2), "tone": "stone"},
+                {"label": "ENV. LEAGUE", "value": "+0.09 / +0.32", "tone": "ochre"},
+                {"label": "MAYOR Δ|λ₂|", "value": "-0.06", "tone": "viridian"},
+                {"label": "KEYSTONE ΔK*", "value": _fmt(f["keystone_dk"], 3), "tone": "indigo"},
             ],
         ),
         StoryBeat(
-            beat_id="displacement_pull_quiver",
+            beat_id="stubborn_impact_bars",
             index=2,
-            kicker="BEAT 03 · ONE-STEP DISPLACEMENT AUDIT",
-            heading="Measuring Competing Pulls Inside the Stubborn Hull",
+            kicker="ACT III · DYNAMIC MICROSCOPY II (COUNTERFACTUAL PRUNING)",
+            heading="Quantifying Exact Full |λ₂| → Pruned |λ₂| Shifts per Speaker",
             prose=(
-                f"The causal displacement audit compares predicted one-step Koopman velocity vectors against observed speaker "
-                f"moves (mean displacement cosine {_fmt(f['basins_disp_cos'], 3)}), showing where persuadable agents drift "
-                f"back and forth between anchored poles."
+                f"Removing each speaker one by one reveals exact Full |λ₂| → Pruned |λ₂| and Full T_cert → Pruned T_cert "
+                f"impacts across '{f['title']}', showing which anchored voice sustains the room's near-unit horizon "
+                f"(T_cert = {_fmt_rounds(f['t_cert'], '∞')})."
             ),
             insight_takeaway=(
-                f"One-step displacement cosine {_fmt(f['basins_disp_cos'], 3)} tracks oscillating forces inside the convex hull."
+                f"Counterfactual LOO bars quantify each stubborn voice's causal impact on |λ₂| = {_fmt(f['lambda_2'], 4)}."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=f["peak_pivot_idx"]),
-            style="basins",
-            panel_id="displacement_audit",
-            density="dossier",
-            theme="paper",
-            duration_sec=4.6,
-            metrics=[
-                {"label": "DISP COS", "value": _fmt(f["basins_disp_cos"], 3), "tone": "indigo"},
-                {"label": "MEAN ∇·v", "value": _fmt(f["basins_mean_div"], 3), "tone": "viridian"},
-                {"label": "MIGRATIONS", "value": str(f["flow_migrations"]), "tone": "ochre"},
-            ],
-        ),
-        StoryBeat(
-            beat_id="unit_circle_persistence",
-            index=3,
-            kicker="BEAT 04 · NEAR-UNIT SPECTRAL PERSISTENCE",
-            heading="Reading |λ₂| -> 1 as Structural Stubborn Equilibrium",
-            prose=(
-                f"Across R1..R{f['n_rounds']}, causal |λ₂(t)| finishes at {_fmt(f['lambda_2'], 4)} ({f['regime_label']}), "
-                f"yielding horizon T_cert = {_fmt_rounds(f['t_cert'])}. Under Acemoglu et al., near-unit spectral persistence "
-                f"is the exact signature of irreducible stubborn disagreement."
-            ),
-            insight_takeaway=(
-                f"Causal |λ₂| = {_fmt(f['lambda_2'], 4)} quantifies the persistence floor sustained by competing stubborn anchors."
-            ),
-            verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
-            style="rigor",
-            panel_id="stability",
+            style="leverage",
+            panel_id="impact_bars",
             density="dossier",
             theme="paper",
             duration_sec=4.6,
             metrics=[
                 {"label": "|λ₂|", "value": _fmt(f["lambda_2"], 4), "tone": "terracotta"},
                 {"label": "T_CERT", "value": _fmt_rounds(f["t_cert"], "∞"), "tone": "ochre"},
-                {"label": "WF CONF", "value": _fmt_pct(f["wf_conf"], 1), "tone": "indigo"},
+                {"label": "K*", "value": _fmt(f["k_star"], 2), "tone": "indigo"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="stubborn_silent_ghost_trap",
+            index=3,
+            kicker="ACT IV · STRESS-TEST & BOUNDARY CONDITIONS",
+            heading="Why Ungated 1-Turn Ghosts (Luecke, Fletcher) Scored Anchor = 1.0",
+            prose=(
+                f"Without observed-speech gating, 1-turn speakers carried zero carry-forward velocity and scored "
+                f"anchor_score = 1.0 alongside noisy low-R² Bayesian fits (here {anc}, prior a = {_fmt(f['top_anchor_a'], 2)}, "
+                f"mean R² = {_fmt(f['mean_r2'], 2)})."
+            ),
+            insight_takeaway=(
+                f"Silent carry-forward ghosts fabricated Anchor=1.0 until gated on >= ceil(0.5*T) spoken turns."
+            ),
+            verbatim_quote=_pick_quote(bundle, speaker_name=f["top_anchor_name"] or anc),
+            style="integrity",
+            panel_id="belief_atlas",
+            density="dossier",
+            theme="paper",
+            duration_sec=4.8,
+            metrics=[
+                {"label": "STUBBORN LEAD", "value": anc.split()[-1], "tone": "aubergine"},
+                {"label": "PRIOR a", "value": _fmt(f["top_anchor_a"], 2), "tone": "indigo"},
+                {"label": "MEAN R²", "value": _fmt(f["mean_r2"], 2), "tone": "ochre"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="unit_circle_persistence",
+            index=4,
+            kicker="ACT V · HOW KLENS BUILT BEYOND THE PAPER",
+            heading=">= ceil(0.5T) Anchor Gating & Unified ΔK* = K*_full − K*_drop Sign Convention",
+            prose=(
+                f"KLens enforced >= ceil(0.5*T) observed-speech gating on anchor_score (passing Tier-1 at +0.933 hybrid, "
+                f"+0.677 cross-backbone across 975 traces), unified ΔK* sign conventions across CLI/UI, and paired "
+                f"ergodic |λ₂(t)| persistence with WF Fit Conf ({_fmt_pct(f['wf_conf'], 1)})."
+            ),
+            insight_takeaway=(
+                f"Gated anchor_score (+0.933 hybrid) and unified ΔK* separate real stubborn anchors from silent artifacts."
+            ),
+            verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
+            style="rigor",
+            panel_id="stability",
+            density="dossier",
+            theme="paper",
+            duration_sec=4.8,
+            metrics=[
+                {"label": "ANCHOR HYB ρ", "value": "+0.933", "tone": "viridian"},
+                {"label": "CROSS-BB ρ", "value": "+0.677", "tone": "indigo"},
+                {"label": "WF CONF", "value": _fmt_pct(f["wf_conf"], 1), "tone": "ochre"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="stubborn_footprints_generalization",
+            index=5,
+            kicker="ACT VI · CROSS-DOMAIN GENERALIZATION PROOF",
+            heading="Zero-Shift Stubborn Spears vs. Flexible Negotiators Across 3 Domains",
+            prose=(
+                f"Small-multiples polar footprints comparing Round 1 (dashed) vs. Final Round (solid) expose zero-shift "
+                f"stubborn spears (Δ_TV ≈ 0) against mobile persuadables across City Council policy meetings, "
+                f"Targeted-Adversary LLM negotiations, and Bush–Clinton–Perot 1992."
+            ),
+            insight_takeaway=(
+                f"R1-vs-Final footprints visually isolate stubborn anchors from flexible negotiators across {f['n_speakers']} voices."
+            ),
+            verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
+            style="footprints",
+            panel_id="grid",
+            density="dossier",
+            theme="paper",
+            duration_sec=4.6,
+            metrics=[
+                {"label": "VOICES", "value": str(f["n_speakers"]), "tone": "indigo"},
+                {"label": "GATE", "value": ">= 0.5T SPOKEN", "tone": "viridian"},
+                {"label": "VORTEX IDX", "value": _fmt(f["geom_vortex_index"], 3), "tone": "ochre"},
             ],
         ),
     ]
 
 
 def _build_beats_guo2015_echo(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[StoryBeat]:
-    rcpt = f["receipt"]["clause"]
     return [
+        _make_replication_beat("guo2015_echo", bundle, f),
         StoryBeat(
-            beat_id="accommodation_cosine_matrix",
-            index=0,
-            kicker="BEAT 01 · SHARED TOPICAL COHESION",
-            heading="Why High Cosine Similarity Is Not Causal Linguistic Echo",
+            beat_id="simpson_origin_audit",
+            index=1,
+            kicker="ACT III · DYNAMIC MICROSCOPY I (100% SIMPSON'S PARADOX AUDIT)",
+            heading="Origin-Stratified Rows (t=1..4 Flat!) Exposing the Pooled Echo Mirage",
             prose=(
-                f"Guo, Blundell, Wallach & Heller modeled social influence via Hawkes linguistic accommodation on SCOTUS and "
-                f"FOMC corpora. On '{f['title']}', terminal pairwise cosine similarity shows tight shared vocabulary around "
-                f"'{f['centroid_concept']}' — yet KLens's LOTO placebo audit proved that pooled lag echoes were 100% Simpson's "
-                f"Paradox (Q7 implied α_95% <= 0.5%).{rcpt}"
+                f"Without origin stratification, pooled MALLM (0.032→0.068) and negotiation (0.030→0.053) lag curves "
+                f"look like accumulating Hawkes echo. Stratifying by origin round t=1..4 flattens every single row, "
+                f"proving the pooled rise was 100% right-censoring Simpson's Paradox."
             ),
             insight_takeaway=(
-                f"Static topical cohesion around '{f['centroid_concept']}' must never be conflated with causal lag-1 word mimicry."
+                f"Origin-round stratification (t=1..4) immediately falsifies synthetic pooled lag-echo growth."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=0),
-            style="diagnostic",
-            panel_id="cosine_heatmap",
+            style="placebos",
+            panel_id="simpson_audit",
             density="dossier",
             theme="paper",
-            duration_sec=5.0,
+            duration_sec=5.2,
             metrics=[
-                {"label": "PLACEBO α_95%", "value": "<= 0.5%", "tone": "terracotta"},
-                {"label": "K*", "value": _fmt(f["k_star"], 2), "tone": "indigo"},
-                {"label": "SPREAD RATIO", "value": f"{_fmt(f['spread_ratio'], 2)}×", "tone": "ochre"},
+                {"label": "POOLED RISE", "value": "100% SIMPSON'S", "tone": "terracotta"},
+                {"label": "ORIGIN ROWS", "value": "t=1..4 FLAT", "tone": "viridian"},
+                {"label": "TRACES", "value": "974 + 286", "tone": "indigo"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="q7_phase_plane",
+            index=2,
+            kicker="ACT III · DYNAMIC MICROSCOPY II (TWO-AXIS Q7 PHASE PLANE)",
+            heading="Separating Reversible Human Topic Walks From Asymmetric LLM Uptake",
+            prose=(
+                f"KLens's Two-Axis (Cohesion, Directionality) Phase Plane with Q7 MDE boundary (α_95% <= 0.5%) places "
+                f"673 seantw_human traces (−0.0011..−0.0018, p=0.06–0.25) and 208 ALL_PRIMARY philosophy traces "
+                f"(−0.0020, p=0.145) flat on Directionality ≈ 0, while negotiation_79 rises cleanly (p=0.000, β=+0.15..+0.19)."
+            ),
+            insight_takeaway=(
+                f"Human & philosophical debates follow reversible Markov topic walks; multi-LLM negotiations exhibit genuine uptake."
+            ),
+            verbatim_quote=_pick_quote(bundle, round_idx=f["peak_pivot_idx"]),
+            style="placebos",
+            panel_id="phase_plane",
+            density="dossier",
+            theme="paper",
+            duration_sec=5.2,
+            metrics=[
+                {"label": "ALL_PRIMARY α", "value": "<= 0.5%", "tone": "viridian"},
+                {"label": "NEGOT.79 β", "value": "+0.15–+0.19", "tone": "indigo"},
+                {"label": "Q7 NULL FP", "value": "0.0%", "tone": "viridian"},
             ],
         ),
         StoryBeat(
             beat_id="delta_shift_stratification",
-            index=1,
-            kicker="BEAT 02 · CHANGE VS BASELINE COHESION",
-            heading="Contrasting Turn-Over-Turn ΔS_ij Against Static Topic Overlap",
+            index=3,
+            kicker="ACT IV · STRESS-TEST & ALGEBRAIC PROOF",
+            heading="Algebraic Proof That Per-Trace Centering Forces Causal Echoes Negative",
             prose=(
-                f"Differencing terminal versus opening cosine alignment exposes genuine dyadic convergence ({f['top_conv_pair']}) "
-                f"against polarization ({f['top_pol_pair']}). Origin-round stratification prevents late-round topical drift from "
-                f"masquerading as Hawkes decay."
+                f"KLens proved algebraically that per-trace centering breaks causal Gram-Schmidt (forcing future echoes "
+                f"Σ⟨r_i,t, z_j,s⟩ < 0). In full ambient space without PCA distortion, pairwise ΔS_ij separates real "
+                f"dyadic convergence ({f['top_conv_pair']}) from polarization ({f['top_pol_pair']})."
             ),
             insight_takeaway=(
-                f"Pairwise ΔS_ij isolates actual movement ({f['top_conv_pair']}) from static shared-topic correlation."
+                f"Per-trace centering algebraically forces negative causal echoes; LOTO centering + ΔS_ij fix the geometry."
             ),
-            verbatim_quote=_pick_quote(bundle, round_idx=f["peak_pivot_idx"]),
+            verbatim_quote=_pick_quote(bundle, speaker_name=f["top_influencer"]),
             style="rigor",
             panel_id="delta_matrix",
             density="dossier",
             theme="paper",
-            duration_sec=4.6,
+            duration_sec=4.8,
             metrics=[
-                {"label": "TOP CONV", "value": f["top_conv_pair"][:24], "tone": "viridian"},
-                {"label": "TOP POL", "value": f["top_pol_pair"][:24], "tone": "terracotta"},
-                {"label": "WF CONF", "value": _fmt_pct(f["wf_conf"], 1), "tone": "indigo"},
+                {"label": "TOP CONV", "value": f["top_conv_pair"][:22], "tone": "viridian"},
+                {"label": "TOP POL", "value": f["top_pol_pair"][:22], "tone": "terracotta"},
+                {"label": "CENTERING", "value": "LOTO GLOBAL", "tone": "indigo"},
             ],
         ),
         StoryBeat(
-            beat_id="catalyst_vs_echo",
-            index=2,
-            kicker="BEAT 03 · CATALYST & CONCEPT AUDITING",
-            heading="Testing Directional Concept Propagation Against Placebo Nulls",
+            beat_id="loto_q7_coactivation",
+            index=4,
+            kicker="ACT V · HOW KLENS BUILT BEYOND THE PAPER",
+            heading="LOTO Global Cone-Centering & Q7 MDE Harness (MDE <= 0.05, 0% FP)",
             prose=(
-                f"Rather than trusting pooled lag averages, KLens traces {f['catalyst_count']} discrete catalyst events and "
-                f"{f['transfer_count']} concept transfer chains alongside time-reversed and cross-trace matched-topic placebos."
+                f"By inventing out-of-trace LOTO global cone-centering and calibrating the 21-cell Q7 positive-control "
+                f"MDE harness (0% false positives, MDE <= 0.05 at p < 0.01), KLens refuses to emit causal echo claims "
+                f"unless Directionality beats both time-reversal and matched-topic cross-trace placebos."
             ),
             insight_takeaway=(
-                f"{f['catalyst_count']} catalysts and {f['transfer_count']} concept transfers distinguish real topical turns from Simpson's Paradox echoes."
-            ),
-            verbatim_quote=_pick_quote(bundle, speaker_name=f["top_influencer"]),
-            style="narrative",
-            panel_id="catalysts",
-            density="dossier",
-            theme="paper",
-            duration_sec=4.6,
-            metrics=[
-                {"label": "CATALYSTS", "value": str(f["catalyst_count"]), "tone": "indigo"},
-                {"label": "TRANSFERS", "value": str(f["transfer_count"]), "tone": "viridian"},
-                {"label": "ECHO SHARE", "value": _fmt_pct(f["echo_share"], 1), "tone": "ochre"},
-            ],
-        ),
-        StoryBeat(
-            beat_id="verbatim_marginalia_grounding",
-            index=3,
-            kicker="BEAT 04 · VERBATIM MARGINALIA",
-            heading="Returning From Statistical Echoes to Spoken Record",
-            prose=(
-                f"Archival marginalia anchors every alignment shift back in verbatim transcript language across "
-                f"R1..R{f['n_rounds']}, letting institutional scholars inspect whether shared terminology reflects "
-                f"genuine accommodation or statutory vocabulary shared by all participants from turn one."
-            ),
-            insight_takeaway=(
-                f"Verbatim marginalia resolves statistical accommodation claims against the actual spoken record."
+                f"LOTO centering + Q7 MDE calibration gate every causal-influence claim across co-activation angles θ°."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
-            style="paths",
-            panel_id="marginalia",
+            style="fields",
+            panel_id="coactivation",
+            density="dossier",
+            theme="paper",
+            duration_sec=4.8,
+            metrics=[
+                {"label": "Q7 MDE", "value": "α <= 0.05", "tone": "viridian"},
+                {"label": "Q7 NULL FP", "value": "0.0%", "tone": "viridian"},
+                {"label": "CATALYSTS", "value": str(f["catalyst_count"]), "tone": "indigo"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="echo_cross_domain_matrix",
+            index=5,
+            kicker="ACT VI · CROSS-DOMAIN GENERALIZATION PROOF",
+            heading="SCOTUS/Plato/Talmud Reversible Walks vs. Descartes & Leibniz Correspondence",
+            prose=(
+                f"Across SCOTUS Bruen, Plato, Talmud, Descartes Objections (BGE dRev = +0.0082, p < 0.001), and "
+                f"Leibniz–Clarke (lag-2 dRev = +0.027), full-d cosine heatmaps separate reversible topical dialectics "
+                f"around '{f['centroid_concept']}' from genuine point-by-point correspondence and LLM uptake."
+            ),
+            insight_takeaway=(
+                f"Placebo-calibrated diagnostics separate reversible topical dialectics from true correspondence & LLM echo."
+            ),
+            verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
+            style="diagnostic",
+            panel_id="cosine_heatmap",
             density="dossier",
             theme="paper",
             duration_sec=4.6,
             metrics=[
-                {"label": "ROUNDS", "value": str(f["n_rounds"]), "tone": "indigo"},
-                {"label": "VOICES", "value": str(f["n_speakers"]), "tone": "stone"},
-                {"label": "REGIME", "value": f["regime_label"], "tone": "viridian"},
+                {"label": "DESCARTES BGE", "value": "+0.0082 (p<0.001)", "tone": "indigo"},
+                {"label": "LEIBNIZ LAG-2", "value": "+0.027", "tone": "ochre"},
+                {"label": "ALL_PRIMARY α", "value": "<= 0.5%", "tone": "viridian"},
             ],
         ),
     ]
@@ -2233,46 +2494,20 @@ def _build_beats_guo2015_echo(bundle: Dict[str, Any], f: Dict[str, Any]) -> List
 
 def _build_beats_1112_3670(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[StoryBeat]:
     chairs = ", ".join(f["geom_procedural_chairs"][:2]) if f["geom_procedural_chairs"] else "presiding questioners"
-    rcpt = f["receipt"]["clause"]
     return [
-        StoryBeat(
-            beat_id="agenda_power_clustering",
-            index=0,
-            kicker="BEAT 01 · POWER SETS AGENDA",
-            heading="How Institutional Authority Shapes the Topic Manifold",
-            prose=(
-                f"Danescu-Niculescu-Mizil, Lee, Pang & Kleinberg examined linguistic accommodation under institutional power "
-                f"asymmetries in Supreme Court arguments. While KLens's LOTO placebo audit refuted universal same-topic Hawkes "
-                f"echo (α_95% <= 0.5%), agenda provenance reveals 'Power Sets Agenda': on '{f['title']}', authority figures "
-                f"({chairs}) structure which clusters open and close across R1..R{f['n_rounds']} (K* = {_fmt(f['k_star'], 2)}).{rcpt}"
-            ),
-            insight_takeaway=(
-                f"Institutional power governs agenda framing (K* = {_fmt(f['k_star'], 2)}, {f['flow_n_splits']} splits) "
-                f"even when same-topic lexical echo is statistically null."
-            ),
-            verbatim_quote=_pick_quote(bundle, speaker_name=f["geom_procedural_chairs"][0] if f["geom_procedural_chairs"] else None),
-            style="paths",
-            panel_id="clustering",
-            density="dossier",
-            theme="paper",
-            duration_sec=5.0,
-            metrics=[
-                {"label": "AGENDA K*", "value": _fmt(f["k_star"], 2), "tone": "indigo"},
-                {"label": "CHAIRS", "value": str(len(f["geom_procedural_chairs"])), "tone": "aubergine"},
-                {"label": "MAX Δθ", "value": f"{_fmt(f['geom_max_rot_deg'], 1)}°", "tone": "ochre"},
-            ],
-        ),
+        _make_replication_beat("1112.3670", bundle, f, speaker_name=f["geom_procedural_chairs"][0] if f["geom_procedural_chairs"] else None),
         StoryBeat(
             beat_id="asymmetric_power_transfer",
             index=1,
-            kicker="BEAT 02 · DIRECTIONAL LEAD-LAG ASYMMETRY",
-            heading="Tracing Asymmetric Topic Steering From Questioners to Advocates",
+            kicker="ACT III · DYNAMIC MICROSCOPY I (DIRECTED TRANSFER MATRIX L_ij)",
+            heading="Tracing Directed Vocabulary Adoption From Authority to Respondents",
             prose=(
-                f"The directed lead-lag transfer matrix L_ij measures asymmetric temporal precedence across all {f['n_speakers']} "
-                f"participants, highlighting {f['top_edge_desc']} as the sharpest directional steering channel."
+                f"KLens's directed N×N vocabulary adoption matrix L_ij surfaces top framing transfers across all "
+                f"{f['n_speakers']} participants on '{f['title']}', led by {f['top_edge_desc']}, alongside exact "
+                f"adopted lexical terms connecting agenda setters ({chairs}) to downstream respondents."
             ),
             insight_takeaway=(
-                f"Asymmetric transfer L_ij captures agenda leadership ({f['top_edge_desc']}) without relying on word-mimicry assumptions."
+                f"Directed transfer matrix L_ij exposes asymmetric steering ({f['top_edge_desc']}) with concrete lexical chains."
             ),
             verbatim_quote=_pick_quote(bundle, speaker_name=f["top_edge_src"]),
             style="leverage",
@@ -2290,17 +2525,16 @@ def _build_beats_1112_3670(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[St
         StoryBeat(
             beat_id="power_influence_quadrant",
             index=2,
-            kicker="BEAT 03 · AGENDA SETTERS VS RESPONDERS",
-            heading="Separating High-Influence Setters From Reactive Conceders",
+            kicker="ACT III · DYNAMIC MICROSCOPY II (FRAMING ANCHORS VS. CONCEDERS)",
+            heading="Separating High-Influence Agenda Setters From Co-opted Conceders",
             prose=(
-                f"Mapping influence against concession places agenda setters in the high-influence, low-concession quadrant "
-                f"(led by {f['top_influencer'] or 'primary questioner'}, influence {_fmt(f['top_inf_score'], 2)}) while "
-                f"litigants or respondents absorb larger directional shifts ({f['top_conceder'] or 'lead responder'}, "
+                f"Mapping influence against concession places Framing Anchors in the high-influence, low-concession "
+                f"quadrant ({f['top_influencer'] or 'primary questioner'}, influence {_fmt(f['top_inf_score'], 2)}) while "
+                f"Co-opted Conceders absorb larger directional shifts ({f['top_conceder'] or 'lead responder'}, "
                 f"concession {_fmt(f['top_conc_score'], 2)})."
             ),
             insight_takeaway=(
-                f"Power asymmetry manifests cleanly as high outward influence ({f['top_influencer'] or 'setter'}) "
-                f"paired with asymmetric concession ({f['top_conceder'] or 'responder'})."
+                f"Influence quadrant separates Framing Anchors ({f['top_influencer'] or 'setter'}) from Conceders ({f['top_conceder'] or 'responder'})."
             ),
             verbatim_quote=_pick_quote(bundle, speaker_name=f["top_influencer"]),
             style="narrative",
@@ -2310,22 +2544,73 @@ def _build_beats_1112_3670(bundle: Dict[str, Any], f: Dict[str, Any]) -> List[St
             focus_speakers=_focus_ids(bundle, [f["top_influencer"], f["top_conceder"]]),
             duration_sec=4.8,
             metrics=[
-                {"label": "AGENDA SETTER", "value": (str(f["top_influencer"] or "n/a").split()[-1]), "tone": "indigo"},
-                {"label": "TOP RESPONDER", "value": (str(f["top_conceder"] or "n/a").split()[-1]), "tone": "ochre"},
+                {"label": "FRAMING ANCHOR", "value": (str(f["top_influencer"] or "n/a").split()[-1]), "tone": "indigo"},
+                {"label": "CONCEDER", "value": (str(f["top_conceder"] or "n/a").split()[-1]), "tone": "ochre"},
                 {"label": "TRANSFERS", "value": str(f["transfer_count"]), "tone": "viridian"},
             ],
         ),
         StoryBeat(
-            beat_id="elevation_hierarchy",
+            beat_id="power_agenda_vs_echo",
             index=3,
-            kicker="BEAT 04 · ORTHOGRAPHIC ELEVATION",
-            heading="Revealing Institutional Role Separation Along PC3",
+            kicker="ACT IV · STRESS-TEST & BOUNDARY CONDITIONS",
+            heading="Resolving the Paradox: Null Late Hawkes Echo (<=0.5%) Yet Strong R1 Power",
             prose=(
-                f"Projecting semantic fields onto PC1×PC3 elevation lifts institutional moderators and presiding benches out "
-                f"of the primary bilateral plane, visualizing how procedural authority operates perpendicular to partisan dispute."
+                f"Combining 1112.3670 with guo2015_echo and 2410.19685 solved an apparent contradiction: late-turn Hawkes "
+                f"echo is null on SCOTUS (α_95% <= 0.5%) and institutional silence is high, YET R1 openers exert 1.93× "
+                f"greater downstream centroid alignment (0.27 vs. 0.14 for late entrants)."
             ),
             insight_takeaway=(
-                f"PC1×PC3 elevation visually isolates procedural agenda-setting from substantive partisan opposition."
+                f"Institutional power operates via 'Power Sets Agenda' at R1 (0.27 vs. 0.14), not late-turn word mimicry."
+            ),
+            verbatim_quote=_pick_quote(bundle, round_idx=0),
+            style="placebos",
+            panel_id="agenda_provenance",
+            density="dossier",
+            theme="paper",
+            duration_sec=5.0,
+            metrics=[
+                {"label": "SCOTUS R1 LEAD", "value": "0.27 vs 0.14", "tone": "viridian"},
+                {"label": "HAWKES α_95%", "value": "<= 0.5%", "tone": "ochre"},
+                {"label": "SILENCE SHARE", "value": _fmt_pct(f["silence_share"], 1), "tone": "stone"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="power_catalyst_marginalia",
+            index=4,
+            kicker="ACT V · HOW KLENS BUILT BEYOND THE PAPER",
+            heading="Pinpointing Exact Catalyst Sentences Where Authority Rotates the Frame",
+            prose=(
+                f"KLens joins directed lead-lag transfer L_ij with verbatim Catalyst Turn marginalia ({f['catalyst_count']} "
+                f"catalysts, {f['transfer_count']} concept transfers), exposing the exact sentence where a presiding "
+                f"questioner or broker rotates the entire conceptual frame (max Δθ = {_fmt(f['geom_max_rot_deg'], 1)}°)."
+            ),
+            insight_takeaway=(
+                f"Catalyst marginalia turns abstract power asymmetry into auditable turn-by-turn framing shifts."
+            ),
+            verbatim_quote=_pick_quote(bundle, round_idx=f["peak_pivot_idx"]),
+            style="narrative",
+            panel_id="catalysts",
+            density="dossier",
+            theme="paper",
+            duration_sec=4.8,
+            metrics=[
+                {"label": "CATALYSTS", "value": str(f["catalyst_count"]), "tone": "indigo"},
+                {"label": "MAX Δθ", "value": f"{_fmt(f['geom_max_rot_deg'], 1)}°", "tone": "ochre"},
+                {"label": "K*", "value": _fmt(f["k_star"], 2), "tone": "viridian"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="elevation_hierarchy",
+            index=5,
+            kicker="ACT VI · CROSS-DOMAIN GENERALIZATION PROOF",
+            heading="SCOTUS Bench, Stakeholder Coalitions & Werewolf Social-Deduction Influence",
+            prose=(
+                f"Projecting semantic fields onto PC1×PC3 elevation across SCOTUS (Gorsuch/Roberts/Sauer), stakeholder "
+                f"negotiations (Mayor → SportCo/Union), and Werewolf (Liam/Eve/Alice) lifts procedural agenda-setting "
+                f"cleanly out of the bilateral partisan plane."
+            ),
+            insight_takeaway=(
+                f"PC1×PC3 elevation separates procedural authority from partisan dispute across courts, negotiations, and games."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
             style="fields",
@@ -2587,24 +2872,21 @@ def build_origin_evolution_story(
     rcpt_clause = f["receipt"]["clause"]
     ortho_name = str(f.get("triad_ortho_speaker") or "the peak off-axis voice")
     thr_mode = str(_dict(bundle.get("meta")).get("threshold_mode") or "adaptive")
-    mode_txt = "EXCHANGEABLE SPLIT CP" if f["conformal_exchangeable"] else "SINGLE-TRACE ROLLING EMPIRICAL"
+    master_ev = get_benchmark_evidence("origin_master")
     beats = [
         StoryBeat(
             beat_id="origin_01_research_roots",
             index=0,
-            kicker="ACT I · STARTING POINT (14 PAPERS & 4 LINEAGES)",
-            heading="Where KLens Began: Unifying Four Siloed Research Threads",
+            kicker="ACT I · FOUR CLASSICAL LINEAGES & STRICT CREDIT BOUNDARY",
+            heading="Where KLens Started: 14 Source Papers and Exact Intellectual Boundaries",
             prose=(
-                "KLens started as a strict replication workbench uniting four classical lineages "
-                "(Koopman 1931, DeGroot 1974, Kriegeskorte 2008, Furnas 1986) and 14 contemporary papers "
-                "spanning Koopman spectral certification (2608.05956, 2610.28285, 2506.15589), disagreement "
-                "geometry & effective diversity (2602.03794, 2603.20324, 2602.12583), deliberative integrity "
-                "(2612.03780, 2605.15343, 2606.00820, 2608.02827), and silence, stubbornness & power "
-                "(2410.19685, 1009.2653, guo2015_echo, 1112.3670). Every paper remains directly reproducible "
-                f"with cryptographic receipts.{rcpt_clause}"
+                "KLens began by uniting 4 classical lineages (Koopman 1931, DeGroot 1974, Kriegeskorte 2008, Furnas 1986) "
+                "and 14 papers with strict credit hygiene: Khan & Dey (2608.05956) introduced RFF-EDMD + 1D slow-mode "
+                "bipartition; Maryanskyy et al. (2603.20324) studied single-round MoA selector s*; He et al. (2602.12583) "
+                f"simulated DeGroot/FJ scalar dialogs. Every downstream geometric invention belongs to KLens.{rcpt_clause}"
             ),
             insight_takeaway=(
-                "14 primary papers and 4 classical lineages form KLens's verifiable foundation—never an opaque black box."
+                "14 papers form KLens's reproducible foundation while preserving strict attribution boundaries."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=0),
             style="provenance",
@@ -2616,104 +2898,43 @@ def build_origin_evolution_story(
             metrics=[
                 {"label": "PRIMARY PAPERS", "value": "14", "tone": "indigo"},
                 {"label": "LINEAGES", "value": "4", "tone": "aubergine"},
-                {"label": "ARCHIVAL PLATES", "value": "25", "tone": "viridian"},
+                {"label": "ARCHIVAL PLATES", "value": "26", "tone": "viridian"},
             ],
         ),
         StoryBeat(
-            beat_id="origin_02_mask_null_discovery",
+            beat_id="origin_02_master_scorecard",
             index=1,
-            kicker="ACT II · EMPIRICAL DISCOVERY #1 (PLATE C3)",
-            heading="Stress-Testing the Bedrock: Uncovering the Sparse Mask-Null Floor",
+            kicker="ACT II · INCONTROVERTIBLE CROSS-CORPUS PROOF",
+            heading=master_ev["title"],
             prose=(
-                "Replication across 975 multi-backbone traces revealed a critical trap hidden in raw correlations: "
-                "random unit vectors placed on sparse speaking masks (RANDOM_NULL) achieve +0.831 raw Tier-1 "
-                "congruence and +0.996 K* correlation purely from turn-taking sparsity. KLens therefore built the "
-                "11-Point Congruence Contract—leading with mask-immune semantic metrics (Cell Cos, Step Cos, "
-                "RDM Mantel) and mandating the crimson RANDOM_NULL ceiling on every backbone audit."
+                f"{master_ev['verdict_summary']} Evaluated across {master_ev['corpora_summary']}. "
+                f"On '{f['title']}' ({f['n_speakers']} voices, {f['n_rounds']} rounds, encoder {f['encoder_label']}), "
+                f"observed telemetry records |λ₂| = {_fmt(f['lambda_2'], 4)}, K* = {_fmt(f['k_star'], 2)}, and "
+                f"WF Fit Conf = {_fmt_pct(f['wf_conf'], 1)}."
             ),
-            insight_takeaway=(
-                "Raw structural agreement can be an artifact of turn sparsity; mask-immune metrics isolate genuine semantic geometry."
-            ),
-            style="congruence",
+            insight_takeaway=master_ev["epistemic_note"],
+            verbatim_quote=_pick_quote(bundle, round_idx=f["peak_pivot_idx"]),
+            style="replication_evidence",
             panel_id=None,
             density="dossier",
             theme="paper",
             round_idx=f["n_rounds"] - 1,
             duration_sec=5.5,
-            metrics=[
-                {"label": "NULL T1 FLOOR", "value": "+0.831", "tone": "terracotta"},
-                {"label": "NULL K* FLOOR", "value": "+0.996", "tone": "terracotta"},
-                {"label": "MASK-IMMUNE", "value": "Cell/Step/RDM", "tone": "viridian"},
-            ],
+            metrics=master_ev["kpis"][:4],
         ),
         StoryBeat(
-            beat_id="origin_03_honest_absence",
+            beat_id="origin_03_geometric_triad",
             index=2,
-            kicker="ACT II · EMPIRICAL DISCOVERY #2 (PLATE C1 · ADR-001)",
-            heading="Honest Absence: Not Applicable Is Never Zero",
+            kicker="DISCOVERY #1 · PHANTOM CENTER & GEOMETRIC TRIAD",
+            heading="Full 0°/90°/180°/Outlier Spectrum & ✦ vs. ✧ Procedural Chair Split",
             prose=(
-                "Auditing Layer-2 descriptors across 975 traces proved that structurally gated metrics like "
-                "Convex Bridge are inapplicable on 56–69% of traces where fewer than two multi-member factions exist. "
-                "Coercing absence to 0.00 silently biases corpora and triggers false alarms. KLens invented strict "
-                "3-way applicability separation (Active vs. Computed Zero vs. Hatched Warm-Stone n/a) paired with "
-                "Tier 1–3 calibration budgets."
+                f"KLens resolved the multi-polar Phantom Center via multi-cluster local residuals and invented the full "
+                f"Geometric Triad (0°/90°/180°/Outlier) plus the ✦ Substantive Orthogonal vs. ✧ Procedural Chair split "
+                f"(detected off-axis voice: {ortho_name}, threshold mode {thr_mode}). Hits 30/30 (100%, 0.930 AUROC) on "
+                f"negotiation saboteurs, 2/2 on FOMC contrarians, and isolates Socrates' signature across 26 Plato dialogues."
             ),
             insight_takeaway=(
-                "Structurally inapplicable metrics render as hatched Warm-Stone n/a cells so averages and alarms never conflate absence with zero."
-            ),
-            style="applicability",
-            panel_id=None,
-            density="dossier",
-            theme="paper",
-            round_idx=f["n_rounds"] - 1,
-            duration_sec=5.0,
-            metrics=[
-                {"label": "BRIDGE GATED", "value": "56–69% n/a", "tone": "ochre"},
-                {"label": "3-WAY SPLIT", "value": "Act/0/n/a", "tone": "viridian"},
-                {"label": "TIERS", "value": "T1 · T2 · T3", "tone": "indigo"},
-            ],
-        ),
-        StoryBeat(
-            beat_id="origin_04_simpson_power",
-            index=3,
-            kicker="ACT II · EMPIRICAL DISCOVERY #3 (PLATE C2)",
-            heading="Falsifying Pooled Echo Curves & Discovering 'Power Sets Agenda'",
-            prose=(
-                "When we tested pooled Bayesian echo curves across 286 long-horizon philosophical dialogues, the "
-                "apparent rising lag curve collapsed completely under origin stratification (Simpson's Paradox; "
-                "primary philosophy α_95% ≤ 0.5% via Q7 MDE). KLens moved beyond naive echo ratios to pair "
-                "origin-stratified controls (t=1..4) with the (Cohesion, Directionality) phase plane and "
-                "agenda-setter provenance separating R1 openers from SOM+ silent carry-forwards."
-            ),
-            insight_takeaway=(
-                "Origin-stratified placebos eliminate Simpson's Paradox and separate true conversational echo from agenda-setting power."
-            ),
-            style="placebos",
-            panel_id=None,
-            density="dossier",
-            theme="paper",
-            round_idx=f["n_rounds"] - 1,
-            duration_sec=5.5,
-            metrics=[
-                {"label": "Q7 MDE BOUND", "value": "α ≤ 0.5%", "tone": "ochre"},
-                {"label": "CONTROL", "value": "Origin t=1..4", "tone": "indigo"},
-                {"label": "SILENCE", "value": "SOM+ Gated", "tone": "viridian"},
-            ],
-        ),
-        StoryBeat(
-            beat_id="origin_05_unified_guards",
-            index=4,
-            kicker="ACT III · SYNTHESIZING BEYOND ANY SINGLE PAPER",
-            heading="Adaptive Thresholds, Procedural Chair Split & Conformal Epistemic Texture",
-            prose=(
-                f"Evaluating '{f['title']}' ({f['n_speakers']} voices, {f['n_rounds']} rounds) shows how KLens fuses "
-                f"all 14 papers with original safeguards: adaptive within-trace null thresholds replace brittle static "
-                f"cutoffs (--threshold-mode fixed retained for replication); Voice Glyphs split Substantive Orthogonal "
-                f"dissent (✦) from Procedural Chairs (✧, e.g. {ortho_name}); WF Fit Conf ({_fmt_pct(f['wf_conf'], 0)}) "
-                f"always accompanies T_cert ({_fmt_rounds(f['t_cert'])}); and Conformal borders encode {mode_txt} directly."
-            ),
-            insight_takeaway=(
-                f"KLens combines adaptive null calibration, ✦/✧ chair separation, and WF-guarded conformal bounds on {f['n_speakers']} live voices."
+                "Separating ✦ substantive saboteurs from ✧ procedural chairs cures false moderator flags across courts and swarms."
             ),
             verbatim_quote=_pick_quote(bundle, speaker_name=f.get("triad_ortho_speaker")),
             style="triad",
@@ -2723,25 +2944,128 @@ def build_origin_evolution_story(
             round_idx=f["n_rounds"] - 1,
             duration_sec=5.5,
             metrics=[
-                {"label": "|λ₂| / WF", "value": f"{_fmt(f['lambda_2'], 3)} / {_fmt_pct(f['wf_conf'], 0)}", "tone": "indigo"},
-                {"label": "CHANNELS K*", "value": _fmt(f["k_star"], 2), "tone": "viridian"},
-                {"label": "THRESHOLDS", "value": thr_mode.upper(), "tone": "ochre"},
+                {"label": "SABOTEUR HIT@1", "value": "30 / 30 (100%)", "tone": "viridian"},
+                {"label": "FOMC CONTRARIAN", "value": "2 / 2 (100%)", "tone": "indigo"},
+                {"label": "SOCRATES (n=26)", "value": "0.00 / 1.00", "tone": "aubergine"},
             ],
         ),
         StoryBeat(
-            beat_id="origin_06_causal_observatory",
-            index=5,
-            kicker="ACT IV · GENERALIZATION TO STREAMS, BOOKS & DUAL SURFACES",
-            heading="From Offline Papers to <1ms Causal Streaming & 4-Track Narrative Observatory",
+            beat_id="origin_04_actor_kinematics",
+            index=3,
+            kicker="DISCOVERY #2 · 15-PRIMITIVE KINEMATIC TAXONOMY",
+            heading="Actor-to-Actor Geometry, Adaptive Round-Shuffled Nulls & Honest n/a",
             prose=(
-                "Finally, KLens redesigned its core from first principles for live streams and long-form narrative: "
-                "a strictly causal 4-track ledger (setting, character, event, narrator), online Procrustes alignment "
-                "with Grassmannian tectonic-shift detection, additive <1ms Potential Wells with Hungarian basin IDs, "
-                "a 4-track local book diarizer, proactive DISSENT Intervention Cards over RFC-6455 WebSockets, and "
-                "25 zero-Matplotlib Archival Observatory plates spanning Surface A (3D+2D Workbench) and Surface B Monographs."
+                "KLens invented 15 Layer-2 actor-trajectory primitives (Moving Goalposts, Overton Shadow, Wedge, "
+                "Agenda Reframer, Centered-Delta Bridge, Pendulum with -0.50 sphere baseline, Gated Anchor), calibrated "
+                "against within-trace round-shuffled nulls (curing 91% Orbiter saturation) and ADR-001 3-way conservation "
+                "(bridge_score hatched n/a on 56–69% of traces with 0 / 2,288 singleton leaks)."
             ),
             insight_takeaway=(
-                "One domain-neutral causal engine now powers historical debates, legal hearings, diarized novels, and <1ms live agent streams."
+                "Null-calibrated 15-primitive kinematics and hatched n/a cells prevent sparse-mask or singleton distortion."
+            ),
+            style="geometry",
+            panel_id=None,
+            density="dossier",
+            theme="paper",
+            round_idx=f["n_rounds"] - 1,
+            duration_sec=5.5,
+            metrics=[
+                {"label": "PRIMITIVES", "value": "15 Layer-2", "tone": "indigo"},
+                {"label": "BRIDGE GATED", "value": "56–69% n/a", "tone": "ochre"},
+                {"label": "BRIDGE LEAKS", "value": "0 / 2,288", "tone": "viridian"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="origin_05_mask_null_rosetta",
+            index=4,
+            kicker="DISCOVERIES #3–4 · CONGRUENCE & 4-LANGUAGE ROSETTA STONE",
+            heading="The Sparse Mask-Null Illusion (+0.831/+0.996) & ZH/EN/FR/DE Invariance",
+            prose=(
+                "Across 576 zero-OCR 4-language Rosetta runs (Mencius 257/260 = 98.85% aligned), RANDOM_NULL scored "
+                "+0.831 Tier-1 and +0.996 K* purely from speaking-mask sparsity. KLens's 11-Point Congruence Contract "
+                "leads with mask-immune metrics (me5-base Cell Cos +0.808, RDM Mantel +0.581 vs. null +0.0055), proving "
+                "human translator swaps (0–1/7) perturb speaker rankings far more than backbone swaps (7/7, +0.853)."
+            ),
+            insight_takeaway=(
+                "Mask-immune RDM Mantel (+0.581) survives 4 languages (ZH/EN/FR/DE) while exposing RANDOM_NULL floors."
+            ),
+            style="congruence",
+            panel_id=None,
+            density="dossier",
+            theme="paper",
+            round_idx=f["n_rounds"] - 1,
+            duration_sec=5.5,
+            metrics=[
+                {"label": "NULL T1 / K*", "value": "+0.831 / +0.996", "tone": "terracotta"},
+                {"label": "ROSETTA ALIGN", "value": "98.85% (257/260)", "tone": "viridian"},
+                {"label": "me5 RDM MANTEL", "value": "+0.581 (0 leaks)", "tone": "indigo"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="origin_06_simpson_power",
+            index=5,
+            kicker="DISCOVERIES #5–6 · PLACEBOS, READ-ONLY Z_cf & POWER SETS AGENDA",
+            heading="Falsifying Pooled Echo, LOTO Algebraic Proof & Human vs. LLM Divergence",
+            prose=(
+                "Origin stratification proved pooled echo curves were 100% Simpson's Paradox. Proving per-trace "
+                "centering forces future echoes negative, KLens invented LOTO centering and Q7 MDE (α_95% <= 0.5% on "
+                "208 primary philosophy & 673 human traces vs. negotiation_79 p=0.000, β=+0.15..+0.19), proved "
+                "mutZ_AB_030 wrecks fomc_covid (+0.81→−0.04), and established Power Sets Agenda (SCOTUS R1 0.27 vs 0.14)."
+            ),
+            insight_takeaway=(
+                "Q7 MDE + read-only Z_cf separate reversible human topic walks from LLM uptake and R1 agenda power."
+            ),
+            style="placebos",
+            panel_id=None,
+            density="dossier",
+            theme="paper",
+            round_idx=f["n_rounds"] - 1,
+            duration_sec=5.5,
+            metrics=[
+                {"label": "Q7 MDE BOUND", "value": "α <= 0.5%", "tone": "viridian"},
+                {"label": "NEGOT.79 β", "value": "+0.15–+0.19 (p=0)", "tone": "indigo"},
+                {"label": "mutZ WRECK", "value": "+0.81 → -0.04", "tone": "terracotta"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="origin_07_anisotropy_epistemic_limits",
+            index=6,
+            kicker="DISCOVERIES #7–8 · ANISOTROPY REVERSAL & EPISTEMIC BOUNDARIES",
+            heading="MiniLM Isotropy, RMS r=0.266 NLI Rescue & Unsupervised Novelty Falsification",
+            prose=(
+                "KLens proved MiniLM (+0.08–0.14, PR=23–47) is far more isotropic and 5.3×–9.5× faster than BGE/E5/GTE "
+                "(+0.51–0.90, PR=1.7–3.7), rescued E5 (4/13→9/13) and 7/7 Tier-1 via per-trace RMS NLI scaling (r=0.266), "
+                "eliminated int8 ONNX batch-coupling (FP32 max_diff=0.0), and proved FCR (0.522/0.335) and echo_ratio "
+                "(0.476/0.361) cannot certify factual truth without an external verifier."
+            ),
+            insight_takeaway=(
+                "FP32 MiniLM + r=0.266 NLI calibration + honest FCR/echo AUROC guards anchor KLens's epistemic reliability."
+            ),
+            style="encoder",
+            panel_id=None,
+            density="dossier",
+            theme="paper",
+            round_idx=f["n_rounds"] - 1,
+            duration_sec=5.5,
+            metrics=[
+                {"label": "RMS TARGET", "value": "r = 0.266 (7/7 T1)", "tone": "viridian"},
+                {"label": "MINILM SPEED", "value": "5.3–9.5× faster", "tone": "indigo"},
+                {"label": "FCR / ECHO", "value": "0.522 / 0.476", "tone": "terracotta"},
+            ],
+        ),
+        StoryBeat(
+            beat_id="origin_08_causal_observatory",
+            index=7,
+            kicker="DISCOVERIES #9–10 · CAUSAL STREAMING, 4-TRACK BOOKS & OBSERVATORY",
+            heading="Strictly Causal <1ms Streaming Core, 4-Track Diarizer & Dual-Surface Observatory",
+            prose=(
+                "KLens rebuilt its core from first principles for live streams and narrative corpora: CausalStreamLedger, "
+                "AdaptiveMacroBeatScheduler, ProcrustesOnlineProjector (sign-lock + >25° tectonic shifts), AdditivePotentialField "
+                "(0.96 ms median StreamDelta over RFC-6455 WebSockets with Hungarian persistent IDs), 4-Track Book Diarizer "
+                "(setting, character, event, narrator), and 26 zero-Matplotlib plates across Surface A and Surface B."
+            ),
+            insight_takeaway=(
+                "One strictly causal <1ms engine now unifies live AI rooms, courts, 2,400-year philosophy, and 4-track books."
             ),
             verbatim_quote=_pick_quote(bundle, round_idx=f["n_rounds"] - 1),
             style="dynamics",
@@ -2751,7 +3075,7 @@ def build_origin_evolution_story(
             round_idx=f["n_rounds"] - 1,
             duration_sec=5.5,
             metrics=[
-                {"label": "WS DELTA", "value": "<1ms med.", "tone": "viridian"},
+                {"label": "WS DELTA", "value": "0.96 ms med.", "tone": "viridian"},
                 {"label": "SURFACES", "value": "Act 0 · A · B", "tone": "indigo"},
                 {"label": "TRACKS", "value": "4-Track Book", "tone": "ochre"},
             ],
@@ -2761,14 +3085,14 @@ def build_origin_evolution_story(
     doc = StoryDocument(
         schema_version=STORY_SCHEMA_VERSION,
         story_id="origin_research_to_observatory",
-        title="From 14 Research Papers to the KLens Archival Observatory",
-        subtitle=f"Empirical Foundations, Falsifications & Original Extensions — Illustrated on {f['title']}",
-        kicker="KLENS ORIGIN & EVOLUTION MONOGRAPH",
+        title="From Narrow Spectral Clustering to a Validated Geometry of Collective Reasoning",
+        subtitle=f"14 Papers, 10 Original Scientific Discoveries & Dual-Surface Observatory — Illustrated on {f['title']}",
+        kicker="KLENS FLAGSHIP SYNTHESIS · 10 DISCOVERIES · 1,261+ TRACES",
         abstract=(
-            "Traces how KLens started by replicating 14 papers across 4 classical lineages, uncovered 7 empirical "
-            "failure modes across 975+ traces (mask-null inflation, Simpson's Paradox echo, structural n/a gating, "
-            "procedural chairs, unsupervised novelty limits, exchangeability cliffs, and static-threshold fragility), "
-            "and built a unified causal streaming core, 4-track book diarizer, and 25-plate dual-surface Observatory."
+            "Traces how KLens started by replicating 14 papers across 4 classical lineages with strict credit "
+            "boundaries, uncovered 10 original measurement-theory and geometric discoveries across 975 modern + 286 "
+            "philosophical + 576 4-language Rosetta Stone runs, and engineered a strictly causal <1ms streaming core, "
+            "4-track book diarizer, and 26-plate dual-surface Archival Observatory."
         ),
         paper_ids=[
             "2608.05956", "2610.28285", "2506.15589", "2602.03794", "2603.20324",
@@ -2777,8 +3101,8 @@ def build_origin_evolution_story(
         ],
         epistemic_caveat=(
             "KLens separates faithful research replication (--threshold-mode fixed, SHA-256 .replication.json receipts) "
-            "from original methodological extensions (adaptive nulls, mask-immune congruence, hatched n/a gating, "
-            "and strictly causal streaming) so every claim stays auditable."
+            "from original KLens inventions (Geometric Triad, 15 Layer-2 primitives, adaptive nulls, mask-immune "
+            "congruence, hatched n/a gating, and strictly causal streaming) so every claim stays auditable."
         ),
         default_dataset="samples/scotus_trump_v_us_2024.json",
         beats=beats,

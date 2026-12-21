@@ -59,10 +59,12 @@ def test_analysis_request_cli_parity():
         style="triad",
     )
     argv = req_custom.to_cli_argv()
-    assert "--encoder" in argv and "hybrid" in argv
+    assert "--encoder" not in argv
     assert "--backbone" in argv and "bge-base" in argv
     assert "--precision" in argv and "fp32" in argv
     assert "--proposition" in argv and "Adopt strict policy" in argv
+    argv_tfidf = AnalysisRequest(transcript_path="samples/demo.json", encoder_mode="tfidf").to_cli_argv()
+    assert "--encoder" in argv_tfidf and "tfidf" in argv_tfidf
     assert "--threshold-mode" in argv and "fixed" in argv
     assert "--hierarchical" in argv
     assert "--max-factions" in argv and "5" in argv

@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from klens.monograph.benchmark_evidence import PAPER_BENCHMARK_EVIDENCE, get_benchmark_evidence
 from klens.monograph.schema import STORY_SCHEMA_VERSION, StoryBeat, StoryDocument
 from klens.render_svg import (
     HeadlessSvgRenderer,
@@ -103,6 +104,33 @@ def resolve_beat_dimensions(
     return resolved_w, resolved_h
 
 
+def _resolve_beat_bundle(
+    story: StoryDocument,
+    beat: StoryBeat,
+    bundle: Dict[str, Any],
+) -> Dict[str, Any]:
+    if str(beat.style or "").strip().lower() != "replication_evidence":
+        return bundle
+    story_key = (
+        "origin_master"
+        if story.story_id == "origin_research_to_observatory"
+        else (story.paper_ids[0] if story.paper_ids else "")
+    )
+    if not story_key or story_key not in PAPER_BENCHMARK_EVIDENCE:
+        return bundle
+    existing = bundle.get("replication_evidence")
+    if isinstance(existing, dict) and existing:
+        existing_id = str(existing.get("paper_id") or "").strip()
+        if existing_id == story_key or (
+            story_key == "origin_master"
+            and existing_id in {"origin_master", "origin_research_to_observatory"}
+        ):
+            return bundle
+    beat_bundle = dict(bundle)
+    beat_bundle["replication_evidence"] = get_benchmark_evidence(story_key)
+    return beat_bundle
+
+
 def render_story_beat_svgs(
     story: StoryDocument,
     bundle: Dict[str, Any],
@@ -117,10 +145,11 @@ def render_story_beat_svgs(
     rendered: List[Dict[str, Any]] = []
     try:
         for beat in story.beats:
+            beat_bundle = _resolve_beat_bundle(story, beat, bundle)
             w, h = resolve_beat_dimensions(beat, width=width, height=height)
-            focus_ids = resolve_focus_speaker_ids(bundle, beat.focus_speakers)
+            focus_ids = resolve_focus_speaker_ids(beat_bundle, beat.focus_speakers)
             svg_xml = active_renderer.render_svg(
-                bundle,
+                beat_bundle,
                 beat.style,
                 panel=beat.panel_id,
                 round_idx=beat.round_idx,

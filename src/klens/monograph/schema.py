@@ -38,6 +38,7 @@ VALID_PANEL_IDS: Dict[str, FrozenSet[str]] = {
     "congruence": frozenset(("mask_immune_bars", "mask_null_ceiling")),
     "encoder": frozenset(("calibration_thresholds", "encoder_profile")),
     "provenance": frozenset(("paper_canon", "receipt_card")),
+    "replication_evidence": frozenset(("scorecard", "cohort_bars", "credit_boundary")),
 }
 
 

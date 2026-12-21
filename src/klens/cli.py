@@ -374,7 +374,7 @@ def run_file(
     video_path: Optional[str] = None,
     calibration_dir: Optional[str] = None,
     include_conformal_csv: bool = False,
-    encoder_mode: str = "tfidf",
+    encoder_mode: str = "hybrid",
     proposition: Optional[str] = None,
     threshold_mode: str = "adaptive",
     backbone: str = "minilm",
@@ -416,11 +416,15 @@ def run_file(
     alert_cfg = AlertConfig(t_cert_limit=t_cert_limit)
     all_turns, file_meta = load_turns_from_file(transcript_file)
 
+    effective_req = req
+    effective_encoder_mode = encoder_mode
     if encoder_mode in {"dense", "hybrid"}:
         analysis_res = run_analysis(req, build_bundle=False)
         processor = analysis_res.processor
         source_id = analysis_res.source_id
         analysis_id = analysis_res.analysis_id
+        effective_req = analysis_res.request
+        effective_encoder_mode = effective_req.encoder_mode
         _emit_single_pass_round_rows(
             processor=processor,
             output_csv=output_csv,
@@ -518,7 +522,7 @@ def run_file(
             else os.path.basename(transcript_file)
         )
         resolved_domain = str(file_meta.get("domain") or "dialogue")
-        cli_cmd_tokens = req.to_cli_argv()
+        cli_cmd_tokens = effective_req.to_cli_argv()
         if max_speakers is not None:
             cli_cmd_tokens.extend(["--max-speakers", str(max_speakers)])
         if narrator_mode != "context_only":
@@ -530,10 +534,10 @@ def run_file(
             domain=resolved_domain,
             cli_command=cli_cmd_str,
             encoder_meta={
-                "mode": encoder_mode,
-                "backbone": backbone if encoder_mode in {"dense", "hybrid"} else None,
-                "precision": precision if encoder_mode in {"dense", "hybrid"} else None,
-                "proposition": proposition if encoder_mode == "hybrid" else None,
+                "mode": effective_encoder_mode,
+                "backbone": backbone if effective_encoder_mode in {"dense", "hybrid"} else None,
+                "precision": precision if effective_encoder_mode in {"dense", "hybrid"} else None,
+                "proposition": proposition if effective_encoder_mode == "hybrid" else None,
             },
             threshold_mode=threshold_mode,
             cast_filter={
@@ -633,6 +637,12 @@ def run_file(
 
     return 0
 
+
+_ENCODER_HELP = (
+    "Text encoder backend (default: hybrid (MiniLM + DeBERTa NLI, falls back to tfidf if ONNX cache unavailable)): "
+    "hybrid (ONNX dense + per-trace RMS-calibrated DeBERTa NLI stance), dense (ONNX semantic geometry), "
+    "or tfidf/tfidf-300 (fast lexical geometry baseline; see docs/GEOMETRY_CONSISTENCY_AUDIT.md)"
+)
 
 _BACKBONE_HELP = (
     "Dense ONNX backbone preset for --encoder dense/hybrid: "
@@ -769,8 +779,8 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument(
         "--encoder",
         choices=["tfidf", "tfidf-300", "dense", "hybrid"],
-        default="tfidf",
-        help="Text encoder backend: tfidf/tfidf-300 (fast lexical geometry baseline; see docs/GEOMETRY_CONSISTENCY_AUDIT.md), dense (ONNX semantic geometry), or hybrid (ONNX dense + per-trace RMS-calibrated DeBERTa NLI stance)",
+        default="hybrid",
+        help=_ENCODER_HELP,
     )
     run_parser.add_argument(
         "--backbone",
@@ -913,8 +923,8 @@ def build_parser() -> argparse.ArgumentParser:
     plot_parser.add_argument(
         "--encoder",
         choices=["tfidf", "tfidf-300", "dense", "hybrid"],
-        default="tfidf",
-        help="Text encoder backend: tfidf/tfidf-300 (fast lexical geometry baseline; see docs/GEOMETRY_CONSISTENCY_AUDIT.md), dense (ONNX semantic geometry), or hybrid (ONNX dense + per-trace RMS-calibrated DeBERTa NLI stance)",
+        default="hybrid",
+        help=_ENCODER_HELP,
     )
     plot_parser.add_argument(
         "--backbone",
@@ -1067,7 +1077,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Transcript path (required for --mode active_source)",
     )
-    rep_parser.add_argument("--encoder", choices=["tfidf", "dense", "hybrid"], default="tfidf")
+    rep_parser.add_argument(
+        "--encoder",
+        choices=["tfidf", "dense", "hybrid"],
+        default="hybrid",
+        help="Text encoder backend (default: hybrid (MiniLM + DeBERTa NLI, falls back to tfidf if ONNX cache unavailable))",
+    )
     rep_parser.add_argument("--backbone", choices=list(list_backbone_presets()), default="minilm")
     rep_parser.add_argument("--out-dir", default=None, help="Optional directory to write .replication.json and .klens.json")
 
@@ -1091,7 +1106,12 @@ def build_parser() -> argparse.ArgumentParser:
     mono_parser.add_argument("--screenshots", default=None, help="Output directory for per-beat Archival SVG + retina PNG figures")
     mono_parser.add_argument("--video", default=None, help="Output path (.mp4 or .webm) for deterministic walkthrough video")
     mono_parser.add_argument("--title", default=None, help="Optional title override for custom transcripts")
-    mono_parser.add_argument("--encoder", choices=["tfidf", "dense", "hybrid"], default="tfidf")
+    mono_parser.add_argument(
+        "--encoder",
+        choices=["tfidf", "dense", "hybrid"],
+        default="hybrid",
+        help="Text encoder backend (default: hybrid (MiniLM + DeBERTa NLI, falls back to tfidf if ONNX cache unavailable))",
+    )
     mono_parser.add_argument("--backbone", choices=list(list_backbone_presets()), default="minilm")
     mono_parser.add_argument("--with-receipt", action="store_true", default=False, help="Run paper replication receipt and embed in monograph")
 

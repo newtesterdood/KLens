@@ -42,6 +42,7 @@ const LENS_MODULES = {
   congruence: require(path.join(__dirname, "lenses", "congruence.js")),
   encoder: require(path.join(__dirname, "lenses", "encoder.js")),
   provenance: require(path.join(__dirname, "lenses", "provenance.js")),
+  replication_evidence: require(path.join(__dirname, "lenses", "replication_evidence.js")),
 };
 
 function renderRequest(req) {

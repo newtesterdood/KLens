@@ -120,6 +120,7 @@ CANONICAL_PAPERS: List[Dict[str, object]] = [
         "title": "Certifying Collective Reasoning via Koopman Spectral Analysis",
         "authors": "Khan & Dey",
         "modules": ["spectral.py", "vis_spectrum.py", "vis_basins.py"],
+        "paper_scope": "RFF-EDMD Koopman spectral certification (|lambda_2|, T_cert), state centering, and 1D eigenmode sign bipartition; zero outlier/contrarian/orthogonal Triad and zero 15-primitive actor-trajectory descriptors.",
     },
     {
         "id": "2610.28285",
@@ -127,6 +128,7 @@ CANONICAL_PAPERS: List[Dict[str, object]] = [
         "title": "Conformal Koopman Certificates",
         "authors": "Dey & Marchetti",
         "modules": ["spectral.py", "vis_conformal.py", "evidence.py"],
+        "paper_scope": "Split Conformal prefactor q_{1-delta}, Corollary 1 deadline curves, Section IV-4 kappa(W) guard, and Theorem 2 robustness margin.",
     },
     {
         "id": "2506.15589",
@@ -134,6 +136,7 @@ CANONICAL_PAPERS: List[Dict[str, object]] = [
         "title": "Multi-Agent, Multi-Scale Systems with the Koopman Operator",
         "authors": "Bakker",
         "modules": ["spectral.py", "stream.py"],
+        "paper_scope": "Multi-agent, multi-scale Koopman coarse-graining (extended in KLens with Hungarian cross-round cluster migration tracking).",
     },
     {
         "id": "2602.03794",
@@ -141,6 +144,7 @@ CANONICAL_PAPERS: List[Dict[str, object]] = [
         "title": "Agent Scaling via Diversity",
         "authors": "Yang et al.",
         "modules": ["spectral.py", "vis_leverage.py"],
+        "paper_scope": "Information-theoretic effective reasoning channel count K* (extended in KLens with LOO Delta K*(-i) and K*/N_active utilization).",
     },
     {
         "id": "2603.20324",
@@ -148,6 +152,7 @@ CANONICAL_PAPERS: List[Dict[str, object]] = [
         "title": "When Agents Disagree: The Selection Bottleneck",
         "authors": "Maryanskyy et al.",
         "modules": ["spectral.py", "vis_triad.py", "geometry.py"],
+        "paper_scope": "Single-round generate-then-select LLM pipelines (MoA vs. Self-MoA) and scalar judge selection bottleneck threshold s*; zero Geometric Triad, procedural_score, or bridge_status (all KLens originals).",
     },
     {
         "id": "2612.03780",
@@ -155,6 +160,7 @@ CANONICAL_PAPERS: List[Dict[str, object]] = [
         "title": "DISSENT: Breaking False Consensus",
         "authors": "Kong et al.",
         "modules": ["evidence.py", "vis_integrity.py", "alerts.py"],
+        "paper_scope": "Evidence novelty decay and Evidence Collapse Point (ECP) adaptive termination.",
     },
     {
         "id": "2605.15343",
@@ -162,6 +168,7 @@ CANONICAL_PAPERS: List[Dict[str, object]] = [
         "title": "Belief Engine: Auditable Agent Stance",
         "authors": "Yang, Flechtner, Dailisan & Bakker",
         "modules": ["encoders.py", "evidence.py", "vis_integrity.py"],
+        "paper_scope": "Log-odds Bayesian stance updates (u, a); upgraded in KLens with per-trace RMS-scaled ONNX NLI polarity and low-R^2 ghost guards.",
     },
     {
         "id": "2606.00820",
@@ -169,6 +176,7 @@ CANONICAL_PAPERS: List[Dict[str, object]] = [
         "title": "Not All Flips Are Conformity",
         "authors": "Hao et al.",
         "modules": ["evidence.py", "vis_integrity.py"],
+        "paper_scope": "Stance-flip decomposition (evidence shift vs. echo assimilation vs. 37% self-flip baseline).",
     },
     {
         "id": "2608.02827",
@@ -176,6 +184,7 @@ CANONICAL_PAPERS: List[Dict[str, object]] = [
         "title": "Emergence of Biased Consensus",
         "authors": "Okawa",
         "modules": ["evidence.py", "vis_spectrum.py", "geometry.py"],
+        "paper_scope": "Conformity-driven biased consensus phase transitions under agent homogeneity.",
     },
     {
         "id": "2602.12583",
@@ -183,6 +192,7 @@ CANONICAL_PAPERS: List[Dict[str, object]] = [
         "title": "Opinion Dynamics with LLM Agents",
         "authors": "He et al.",
         "modules": ["geometry.py", "vis_leverage.py", "evidence.py"],
+        "paper_scope": "DeGroot and Friedkin-Johnsen scalar LLM dialog opinion dynamics simulation; zero Grassmannian reframing pivots, Path-Length Anchor, or 5-state Topological Phase Machine (all KLens originals).",
     },
     {
         "id": "2410.19685",
@@ -190,6 +200,7 @@ CANONICAL_PAPERS: List[Dict[str, object]] = [
         "title": "The Sound of Silence in Social Networks",
         "authors": "Aranda, Díaz, Gaona & Valencia (2024)",
         "modules": ["state.py", "calibration/placebos.py"],
+        "paper_scope": "Epistemic SOM-/SOM+ silence modeling (extended in KLens with SilencePolicy.GATED and read-only Z_cf invariant).",
     },
     {
         "id": "1009.2653",
@@ -197,6 +208,7 @@ CANONICAL_PAPERS: List[Dict[str, object]] = [
         "title": "Opinion Fluctuations and Disagreement in Social Networks",
         "authors": "Acemoglu, Como, Fagnani & Ozdaglar (2013)",
         "modules": ["geometry.py", "state.py"],
+        "paper_scope": "Stubborn agent network opinion fluctuations (operationalized in KLens via speech-gated Path-Length Anchor).",
     },
     {
         "id": "guo2015_echo",
@@ -204,6 +216,7 @@ CANONICAL_PAPERS: List[Dict[str, object]] = [
         "title": "The Bayesian Echo Chamber: Modeling Social Influence via Linguistic Accommodation",
         "authors": "Guo, Blundell, Wallach & Heller (AISTATS 2015)",
         "modules": ["calibration/placebos.py"],
+        "paper_scope": "Hawkes Bayesian echo-chamber accommodation (audited in KLens via origin-stratified LOTO Q7 two-axis placebos).",
     },
     {
         "id": "1112.3670",
@@ -211,7 +224,16 @@ CANONICAL_PAPERS: List[Dict[str, object]] = [
         "title": "Echoes of Power: Language Effects and Power Differences in Social Interaction",
         "authors": "Danescu-Niculescu-Mizil, Lee, Pang & Kleinberg (WWW 2012)",
         "modules": ["calibration/placebos.py"],
+        "paper_scope": "Power-asymmetric linguistic accommodation (extended in KLens with Power Sets Agenda opening provenance).",
     },
+]
+
+KLENS_ORIGINAL_CONTRIBUTIONS: List[str] = [
+    "Phantom-Center Multi-Cluster Residual Resolution & Full Geometric Disagreement Spectrum (0-deg Aligned / 90-deg Substantive Orthogonal vs. Procedural Chair / 180-deg Antipodal Contrarian / Radial Outlier)",
+    "15-Primitive Actor-to-Actor & Trajectory Geometric Taxonomy (radial_velocity, anchor_score, orbiter_score, spiral_score, pendulum_score, satellite_score, bridge_score, wedge_score, reframer_score, shadow_score, vortex_score, goalpost_score, procedural_score, Polytope, Shear, Limit Cycle) & 5-State Topological Phase Machine",
+    "Within-Trace Round-Shuffled Null Adaptive Calibration (--threshold-mode adaptive) & 3-Way Applicability Conservation (computed_active / computed_zero / hatched n/a)",
+    "11-Point Mask-Immune Congruence Contract (RANDOM_NULL floor), LOTO Global Cone-Centering + Q7 MDE Two-Axis (Cohesion, Directionality) Phase Plane",
+    "Per-Trace RMS Hybrid NLI Scaling (r=0.266) & Strictly Causal <1ms Streaming Core + 4-Track Book Diarizer",
 ]
 
 FOUNDATIONAL_LINEAGES: List[Dict[str, object]] = [
@@ -1627,8 +1649,15 @@ def build_klens_bundle(
 
     resolved_enc_meta = dict(encoder_meta or {})
     if not resolved_enc_meta:
+        enc_obj = getattr(processor, "encoder", None)
+        if getattr(enc_obj, "latest_stance_matrix", None) is not None or hasattr(enc_obj, "nli_scorer"):
+            inferred_mode = "hybrid"
+        elif getattr(enc_obj, "is_dense", False):
+            inferred_mode = "dense"
+        else:
+            inferred_mode = "tfidf"
         resolved_enc_meta = {
-            "mode": "dense" if getattr(processor.encoder, "is_dense", False) else "tfidf",
+            "mode": inferred_mode,
             "backbone": state.encoder_metadata.get("backbone"),
             "precision": state.encoder_metadata.get("precision"),
             "encoder_class": state.encoder_metadata.get("encoder_class", type(processor.encoder).__name__),
@@ -2981,6 +3010,7 @@ def build_klens_bundle(
         "provenance": {
             "applicable_papers": [dict(p) for p in CANONICAL_PAPERS],
             "foundational_lineages": [dict(lin) for lin in FOUNDATIONAL_LINEAGES],
+            "klens_original_contributions": list(KLENS_ORIGINAL_CONTRIBUTIONS),
             "descriptor_applicability": dict(geometry_audit.get("descriptor_applicability") or {}),
             "descriptor_tiers": dict(geometry_audit.get("descriptor_tiers") or {}),
             "hybrid_nli_telemetry": hybrid_nli_telemetry,

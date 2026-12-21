@@ -82,14 +82,16 @@ PRIMARY_PAPERS: Tuple[PaperReference, ...] = (
             "samples/fomc_monetary_policy_aug2011.json",
         ),
         key_claim=(
-            "State-centered Random Fourier Feature EDMD estimates the sub-dominant Koopman "
-            "contraction rate |lambda_2| and convergence timescale T_cert, outperforming naive "
-            "persistence in walk-forward prediction across 93.8-97.1% of real transcripts."
+            "Centered RFF-EDMD Koopman spectral certification (|lambda_2|, T_cert), state "
+            "centering, and 1D slow-mode eigenmode sign bipartition (clustering), outperforming "
+            "persistence in walk-forward prediction across 93.8-97.1% of real transcripts. "
+            "Contains zero outlier/contrarian/orthogonal Triad and zero 15-primitive actor-trajectory descriptors."
         ),
         epistemic_guard=(
-            "Always pair T_cert with walk-forward fit confidence (WF Fit Conf); non-normal "
-            "||K_sub^k||_2 can overshoot >1.0 despite |lambda_2| < 1, and lambda_2 loadings "
-            "track bilateral mode tug-of-war rather than third-party sabotage."
+            "Scope 2608.05956 strictly to RFF-EDMD |lambda_2|, T_cert, state centering, and 1D "
+            "eigenmode bipartition; lambda_2 loadings track bilateral tug-of-war rather than "
+            "third-party sabotage. Multi-Cluster Local Residuals (Phantom Center), Geometric "
+            "Triad, WF Fit Conf pairing, Limit Cycle, and 5-state Phase Machine are KLens originals."
         ),
         replication_metrics=(
             "lambda_2",
@@ -296,14 +298,16 @@ PRIMARY_PAPERS: Tuple[PaperReference, ...] = (
             "samples/real_llm_werewolf_wolves_win.json",
         ),
         key_claim=(
-            "Decomposing disagreement into Consensus, 180-deg Contrarian, 90-deg Orthogonal, and "
-            "Outlier geometric roles isolates targeted saboteurs (100% Hit@1, 0.930 AUROC) and "
-            "prevents unresolved selection bottlenecks."
+            "Analyzes single-round generate-then-select LLM pipelines (MoA vs. Self-MoA) and "
+            "derives the scalar judge selection bottleneck threshold s* under disagreement. "
+            "Contains zero embedding geometry, zero multi-turn trajectories, and zero Geometric "
+            "Triad, procedural_score, or bridge_status (all 100% KLens original inventions)."
         ),
         epistemic_guard=(
-            "Split 90-deg Orthogonal agents by procedural_score into Substantive Off-Axis "
-            "dissenters vs Procedural Chairs so moderators are never moralized as saboteurs, "
-            "and surface non-applicable Layer-2 descriptors explicitly as hatched n/a."
+            "Credit 2603.20324 strictly as motivation (single-round scalar judge selection "
+            "bottleneck s*). The Geometric Triad (0/90/180/Outlier), Procedural Chair vs. "
+            "Substantive Orthogonal split (procedural_score), bridge_status, 15 Layer-2 "
+            "primitives, and hatched n/a 3-way applicability conservation are KLens originals."
         ),
         replication_metrics=(
             "orthogonal_agent",
@@ -543,14 +547,15 @@ PRIMARY_PAPERS: Tuple[PaperReference, ...] = (
             "samples/debate_baldwin_buckley_1965.json",
         ),
         key_claim=(
-            "Multi-round LLM dialog bridges DeGroot mutual influence and Friedkin-Johnsen "
-            "initial-opinion anchoring, manifesting in reframing pivots, trajectory curvature, "
-            "directed lead-lag transfer L_ij, and 5-state topological phase transitions."
+            "Simulates DeGroot mutual-influence and Friedkin-Johnsen scalar LLM opinion dynamics "
+            "in multi-round dialog via a self-trust index. Contains zero Grassmannian math, "
+            "Path-Length Anchor, Agenda Reframer, or 5-state Topological Phase Machine (all KLens originals)."
         ),
         epistemic_guard=(
-            "Read Grassmannian reframing pivots jointly with trajectory curvature and the 5-state "
-            "Topological Phase Machine (Dissolution | Migration | Dissent | Factionalization | "
-            "Convergence), noting reframer_score is Tier-2 sensitive to 2D subspace swaps."
+            "Scope 2602.12583 strictly to DeGroot / Friedkin-Johnsen scalar LLM dialog "
+            "simulation; credit Grassmannian principal-angle Agenda Reframer, Path-Length Anchor, "
+            "directed lead-lag L_ij, and the 5-state Topological Phase Machine to KLens "
+            "(noting reframer_score is Tier-2 sensitive to 2D subspace swaps)."
         ),
         replication_metrics=(
             "terminal_topological_state",
@@ -837,6 +842,14 @@ FOUNDATIONAL_LINEAGES: Tuple[LineageReference, ...] = (
     ),
 )
 
+KLENS_ORIGINAL_CONTRIBUTIONS: Tuple[str, ...] = (
+    "Phantom-Center Multi-Cluster Residual Resolution & Full Geometric Disagreement Spectrum (0-deg Aligned / 90-deg Substantive Orthogonal vs. Procedural Chair / 180-deg Antipodal Contrarian / Radial Outlier)",
+    "15-Primitive Actor-to-Actor & Trajectory Geometric Taxonomy (radial_velocity, anchor_score, orbiter_score, spiral_score, pendulum_score, satellite_score, bridge_score, wedge_score, reframer_score, shadow_score, vortex_score, goalpost_score, procedural_score, Polytope, Shear, Limit Cycle) + 5-State Topological Phase Machine",
+    "Within-Trace Round-Shuffled Null Adaptive Calibration (--threshold-mode adaptive) & 3-Way Applicability Conservation (computed_active / computed_zero / hatched n/a)",
+    "11-Point Mask-Immune Congruence Contract (RANDOM_NULL floor), LOTO Global Cone-Centering + Q7 MDE Two-Axis (Cohesion, Directionality) Phase Plane",
+    "Per-Trace RMS Hybrid NLI Scaling (r=0.266) & Strictly Causal <1ms Streaming Core (ProcrustesOnlineProjector, AdaptiveMacroBeatScheduler, AdditivePotentialField) + 4-Track Book Diarizer",
+)
+
 PAPERS_BY_ID: Dict[str, PaperReference] = {p.id: p for p in PRIMARY_PAPERS}
 LINEAGES_BY_ID: Dict[str, LineageReference] = {lin.id: lin for lin in FOUNDATIONAL_LINEAGES}
 
@@ -924,6 +937,11 @@ def format_references_markdown() -> str:
                 "",
             ]
         )
+
+    lines.extend(["## KLens Original Scientific & Systems Contributions", ""])
+    for contrib in KLENS_ORIGINAL_CONTRIBUTIONS:
+        lines.append(f"- {contrib}")
+    lines.append("")
     return "\n".join(lines).rstrip() + "\n"
 
 

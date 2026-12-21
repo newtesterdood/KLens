@@ -183,6 +183,54 @@ def _require_semantic_deps():
         ) from e
 
 
+def _has_local_onnx_artifacts(
+    hf_hub_download,
+    repo_id: str,
+    onnx_file: str,
+    *,
+    need_config: bool = False,
+) -> bool:
+    try:
+        hf_hub_download(repo_id=repo_id, filename="tokenizer.json", local_files_only=True)
+        if need_config:
+            hf_hub_download(repo_id=repo_id, filename="config.json", local_files_only=True)
+        try:
+            hf_hub_download(repo_id=repo_id, filename=onnx_file, local_files_only=True)
+        except Exception:
+            hf_hub_download(repo_id=repo_id, filename="onnx/model.onnx", local_files_only=True)
+        return True
+    except Exception:
+        return False
+
+
+def resolve_default_encoder_mode(
+    preferred: str = "hybrid",
+    backbone: str = "minilm",
+    precision: str = "int8",
+) -> str:
+    if preferred not in {"hybrid", "dense"}:
+        return preferred
+    try:
+        _, _, hf_hub_download = _require_semantic_deps()
+        spec = get_backbone_spec(backbone)
+    except (ImportError, ValueError):
+        return "tfidf"
+
+    dense_file = spec.fp32_file if precision == "fp32" else spec.int8_file
+    if not _has_local_onnx_artifacts(hf_hub_download, spec.repo_id, dense_file):
+        return "tfidf"
+    if preferred == "dense":
+        return "dense"
+    if _has_local_onnx_artifacts(
+        hf_hub_download,
+        "Xenova/nli-deberta-v3-xsmall",
+        "onnx/model_quantized.onnx",
+        need_config=True,
+    ):
+        return "hybrid"
+    return "dense"
+
+
 def _configure_tokenizer(tok, *, max_length: int, pad_id: int, pad_token: str):
     if hasattr(tok, "enable_truncation"):
         tok.enable_truncation(max_length=max_length)

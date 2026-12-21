@@ -16,6 +16,7 @@ from klens.render_svg import (
     BEDROCK_STYLES,
     DOSSIER_DEFAULT_HEIGHTS,
     DOSSIER_STYLES,
+    EVIDENCE_STYLES,
     TIER_A_STYLES,
     HeadlessSvgRenderer,
     find_js_runtime,
@@ -46,8 +47,9 @@ def test_js_runtime_and_ui_assets_present():
     assert has_ui_assets() is True
     assert len(TIER_A_STYLES) == 20
     assert len(BEDROCK_STYLES) == 5
-    assert ALL_SVG_STYLES == TIER_A_STYLES + BEDROCK_STYLES
-    assert len(DOSSIER_STYLES) == 24
+    assert len(EVIDENCE_STYLES) == 1
+    assert ALL_SVG_STYLES == TIER_A_STYLES + BEDROCK_STYLES + EVIDENCE_STYLES
+    assert len(DOSSIER_STYLES) == 25
     assert "dynamics" not in DOSSIER_STYLES
     assert set(DOSSIER_DEFAULT_HEIGHTS.keys()) == set(DOSSIER_STYLES)
 

@@ -49,6 +49,7 @@ SCRIPT_FILES: Tuple[str, ...] = (
     "lenses/congruence.js",
     "lenses/encoder.js",
     "lenses/provenance.js",
+    "lenses/replication_evidence.js",
     "components/stage3d.js",
     "components/timeline.js",
     "components/marginalia.js",

@@ -40,7 +40,9 @@ BEDROCK_STYLES = (
     "provenance",
 )
 
-ALL_SVG_STYLES = TIER_A_STYLES + BEDROCK_STYLES
+EVIDENCE_STYLES = ("replication_evidence",)
+
+ALL_SVG_STYLES = TIER_A_STYLES + BEDROCK_STYLES + EVIDENCE_STYLES
 
 DOSSIER_STYLES = frozenset(style for style in ALL_SVG_STYLES if style != "dynamics")
 
@@ -69,6 +71,7 @@ DOSSIER_DEFAULT_HEIGHTS: Dict[str, int] = {
     "congruence": 1080,
     "encoder": 1080,
     "provenance": 1080,
+    "replication_evidence": 1080,
 }
 
 VALID_THEMES = frozenset(("dark", "paper"))
