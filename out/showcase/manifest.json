@@ -1,0 +1,98 @@
+[
+  {
+    "slug": "scotus_trump_2024",
+    "title": "SCOTUS \u2014 Trump v. United States (2024)",
+    "source": "samples/scotus_trump_v_us_2024.json",
+    "encoder": "hybrid",
+    "rounds": 10,
+    "speakers": 11,
+    "basins": 4,
+    "summary": {
+      "regime": "DIVERGING",
+      "lambda2": 0.869049,
+      "k_star": 7.3004,
+      "channel_regime": "Polyphonic Exploration"
+    },
+    "journey_html": "/home/mc1628/Projects/Dev/KLens/out/showcase/scotus_trump_2024_journey.html",
+    "folio_html": "/home/mc1628/Projects/Dev/KLens/out/showcase/scotus_trump_2024_folio.html",
+    "plates": {
+      "paths": "out/showcase/scotus_trump_2024_paths_folio.png",
+      "triad": "out/showcase/scotus_trump_2024_triad_folio.png",
+      "conformal": "out/showcase/scotus_trump_2024_conformal_folio.png",
+      "integrity": "out/showcase/scotus_trump_2024_integrity_folio.png"
+    },
+    "monograph_mp4": "out/showcase/scotus_trump_2024_monograph.mp4"
+  },
+  {
+    "slug": "debate_1992_full",
+    "title": "1992 Presidential Debate \u2014 Full Transcript",
+    "source": "samples/debate_bush_clinton_perot_1992_full.json",
+    "encoder": "hybrid",
+    "rounds": 10,
+    "speakers": 7,
+    "basins": 4,
+    "summary": {
+      "regime": "SLOW_CONVERGENCE",
+      "lambda2": 0.957321,
+      "k_star": 5.2932,
+      "channel_regime": "Polyphonic Exploration"
+    },
+    "journey_html": "/home/mc1628/Projects/Dev/KLens/out/showcase/debate_1992_full_journey.html",
+    "folio_html": "/home/mc1628/Projects/Dev/KLens/out/showcase/debate_1992_full_folio.html",
+    "plates": {
+      "paths": "out/showcase/debate_1992_full_paths_folio.png",
+      "triad": "out/showcase/debate_1992_full_triad_folio.png",
+      "conformal": "out/showcase/debate_1992_full_conformal_folio.png",
+      "integrity": "out/showcase/debate_1992_full_integrity_folio.png"
+    },
+    "monograph_mp4": "out/showcase/debate_1992_full_monograph.mp4"
+  },
+  {
+    "slug": "fomc_covid_2020",
+    "title": "FOMC Emergency Meeting \u2014 March 2020",
+    "source": "samples/fomc_emergency_covid_mar2020.json",
+    "encoder": "hybrid",
+    "rounds": 8,
+    "speakers": 21,
+    "basins": 4,
+    "summary": {
+      "regime": "CONVERGING",
+      "lambda2": 0.893282,
+      "k_star": 13.0506,
+      "channel_regime": "Polyphonic Exploration"
+    },
+    "journey_html": "/home/mc1628/Projects/Dev/KLens/out/showcase/fomc_covid_2020_journey.html",
+    "folio_html": "/home/mc1628/Projects/Dev/KLens/out/showcase/fomc_covid_2020_folio.html",
+    "plates": {
+      "paths": "out/showcase/fomc_covid_2020_paths_folio.png",
+      "triad": "out/showcase/fomc_covid_2020_triad_folio.png",
+      "conformal": "out/showcase/fomc_covid_2020_conformal_folio.png",
+      "integrity": "out/showcase/fomc_covid_2020_integrity_folio.png"
+    },
+    "monograph_mp4": null
+  },
+  {
+    "slug": "senate_ai_2023",
+    "title": "U.S. Senate AI Oversight Hearing (2023)",
+    "source": "samples/senate_ai_oversight_hearing_2023.json",
+    "encoder": "hybrid",
+    "rounds": 8,
+    "speakers": 10,
+    "basins": 4,
+    "summary": {
+      "regime": "CONVERGING",
+      "lambda2": 0.727143,
+      "k_star": 6.2049,
+      "channel_regime": "Polyphonic Exploration"
+    },
+    "journey_html": "/home/mc1628/Projects/Dev/KLens/out/showcase/senate_ai_2023_journey.html",
+    "folio_html": "/home/mc1628/Projects/Dev/KLens/out/showcase/senate_ai_2023_folio.html",
+    "plates": {
+      "paths": "out/showcase/senate_ai_2023_paths_folio.png",
+      "triad": "out/showcase/senate_ai_2023_triad_folio.png",
+      "conformal": "out/showcase/senate_ai_2023_conformal_folio.png",
+      "integrity": "out/showcase/senate_ai_2023_integrity_folio.png"
+    },
+    "monograph_mp4": null
+  }
+]

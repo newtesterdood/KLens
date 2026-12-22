@@ -14,8 +14,9 @@ build/
 .coverage
 htmlcov/
 
-# Local runtime outputs & logs
-out/
+# Local runtime outputs & logs (keep tracked showcase artifacts)
+out/*
+!out/showcase/
 *.log
 *.csv
 *.sqlite
