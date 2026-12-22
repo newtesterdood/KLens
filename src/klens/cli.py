@@ -386,6 +386,7 @@ def run_file(
     plot_theme: str = "auto",
     max_speakers: Optional[int] = None,
     narrator_mode: str = "context_only",
+    default_surface: str = "observatory",
 ) -> int:
     if not os.path.exists(transcript_file):
         print(f"Error: file not found: {transcript_file}", file=sys.stderr)
@@ -491,7 +492,11 @@ def run_file(
             resolved_plot = plot_path
         elif plot_path is not None:
             base = os.path.splitext(os.path.basename(transcript_file))[0]
-            suffix = "_evolution.png" if plot_style == "evolution" else "_telemetry.png"
+            suffix = (
+                "_evolution.png"
+                if plot_style == "evolution"
+                else ("_channels.png" if plot_style == "channels" else "_telemetry.png")
+            )
             resolved_plot = os.path.join("out", f"{base}{suffix}")
 
     try:
@@ -600,6 +605,7 @@ def run_file(
                     output_path=resolved_html,
                     title=f"KLens 3D Dynamics: {os.path.basename(transcript_file)}",
                     default_lens="dynamics",
+                    default_surface=default_surface,
                 )
             else:
                 from klens.vis_dynamics import export_dynamics_threejs_html
@@ -747,7 +753,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run_parser.add_argument(
         "--style",
-        choices=["telemetry", "diagnostic", "evolution", "shortcut", "paths", "flow", "narrative", "rigor", "fields", "envelopes", "footprints", "ribbons", "triad", "leverage", "basins", "spectrum", "conformal", "integrity", "geometry", "dynamics", "applicability", "placebos", "congruence", "encoder", "provenance"],
+        choices=["telemetry", "diagnostic", "evolution", "shortcut", "paths", "flow", "narrative", "rigor", "fields", "envelopes", "footprints", "ribbons", "triad", "leverage", "channels", "basins", "spectrum", "conformal", "integrity", "geometry", "dynamics", "applicability", "placebos", "congruence", "encoder", "provenance"],
         default="telemetry",
         help="Plot style: 20 deliberation lenses plus C1-C5 epistemic bedrock plates (applicability, placebos, congruence, encoder, provenance) (default: telemetry)",
     )
@@ -757,6 +763,12 @@ def build_parser() -> argparse.ArgumentParser:
         const="",
         default=None,
         help="Export standalone interactive HTML5 evolution timeline (default: out/<basename>_interactive.html)",
+    )
+    run_parser.add_argument(
+        "--surface",
+        choices=["observatory", "folio", "journey"],
+        default="observatory",
+        help="Default interactive HTML surface when exporting --html with --style dynamics (observatory, folio, or journey)",
     )
     run_parser.add_argument(
         "--video",
@@ -862,7 +874,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     plot_parser.add_argument(
         "--style",
-        choices=["telemetry", "diagnostic", "evolution", "shortcut", "paths", "flow", "narrative", "rigor", "fields", "envelopes", "footprints", "ribbons", "triad", "leverage", "basins", "spectrum", "conformal", "integrity", "geometry", "dynamics", "applicability", "placebos", "congruence", "encoder", "provenance"],
+        choices=["telemetry", "diagnostic", "evolution", "shortcut", "paths", "flow", "narrative", "rigor", "fields", "envelopes", "footprints", "ribbons", "triad", "leverage", "channels", "basins", "spectrum", "conformal", "integrity", "geometry", "dynamics", "applicability", "placebos", "congruence", "encoder", "provenance"],
         default="telemetry",
         help="Plot style: 20 deliberation lenses plus C1-C5 epistemic bedrock plates (applicability, placebos, congruence, encoder, provenance) (default: telemetry)",
     )
@@ -872,6 +884,12 @@ def build_parser() -> argparse.ArgumentParser:
         const="",
         default=None,
         help="Export standalone interactive HTML5 evolution timeline (default: out/<basename>_interactive.html)",
+    )
+    plot_parser.add_argument(
+        "--surface",
+        choices=["observatory", "folio", "journey"],
+        default="observatory",
+        help="Default interactive HTML surface when exporting --html with --style dynamics (observatory, folio, or journey)",
     )
     plot_parser.add_argument(
         "--video",
@@ -1127,6 +1145,44 @@ def build_parser() -> argparse.ArgumentParser:
     ingest_parser.add_argument("--max-speakers", type=int, default=16)
     ingest_parser.add_argument("--turns-per-round", type=int, default=12)
 
+    compare_parser = subparsers.add_parser(
+        "compare",
+        help="Run a controlled K-Channels A/B comparison across two transcripts at matched encoder settings",
+    )
+    compare_parser.add_argument("trace_a", help="Path to baseline transcript JSON or JSONL file (Run A)")
+    compare_parser.add_argument("trace_b", help="Path to comparison transcript JSON or JSONL file (Run B)")
+    compare_parser.add_argument("--label-a", default=None, help="Optional display label for Run A")
+    compare_parser.add_argument("--label-b", default=None, help="Optional display label for Run B")
+    compare_parser.add_argument(
+        "--encoder",
+        choices=["tfidf", "tfidf-300", "dense", "hybrid"],
+        default="hybrid",
+        help=_ENCODER_HELP,
+    )
+    compare_parser.add_argument(
+        "--backbone",
+        choices=list(list_backbone_presets()),
+        default="minilm",
+        help=_BACKBONE_HELP,
+    )
+    compare_parser.add_argument(
+        "--precision",
+        choices=["int8", "fp32"],
+        default="int8",
+        help="ONNX dense graph precision: int8 or fp32",
+    )
+    compare_parser.add_argument(
+        "--exclude-speakers",
+        default=None,
+        help="Optional comma-separated speaker names to exclude from channel calculations",
+    )
+    compare_parser.add_argument(
+        "--json",
+        dest="json_out",
+        default=None,
+        help="Optional path to save structured JSON comparison report",
+    )
+
     serve_parser = subparsers.add_parser(
         "serve",
         help="Start the KLens Archival Observatory REST/SSE/WebSocket server and Act 0 Corpus Atlas",
@@ -1143,6 +1199,12 @@ def build_parser() -> argparse.ArgumentParser:
     ui_parser.add_argument("--host", default="127.0.0.1")
     ui_parser.add_argument("--port", type=int, default=8765)
     ui_parser.add_argument("--corpus-dir", default="samples")
+    ui_parser.add_argument(
+        "--surface",
+        choices=["observatory", "folio", "journey"],
+        default="observatory",
+        help="Initial UI surface when launching a transcript directly (observatory, folio, or journey)",
+    )
     ui_parser.add_argument("--no-browser", action="store_true", default=False)
 
     return parser
@@ -1189,6 +1251,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             plot_theme=args.theme,
             max_speakers=args.max_speakers,
             narrator_mode=args.narrator_mode,
+            default_surface=args.surface,
         )
     elif args.command == "plot":
         temp_csv = args.csv or os.path.join("out", f"_tmp_{os.path.basename(args.transcript)}.csv")
@@ -1217,6 +1280,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 suffix = "_triad.png"
             elif args.style == "leverage":
                 suffix = "_leverage.png"
+            elif args.style == "channels":
+                suffix = "_channels.png"
             elif args.style == "basins":
                 suffix = "_basins.png"
             elif args.style == "spectrum":
@@ -1258,6 +1323,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             plot_theme=args.theme,
             max_speakers=args.max_speakers,
             narrator_mode=args.narrator_mode,
+            default_surface=args.surface,
         )
         if args.csv is None and os.path.exists(temp_csv):
             try:
@@ -1454,6 +1520,110 @@ def main(argv: Optional[List[str]] = None) -> int:
                 f"({vmeta['width']}x{vmeta['height']}, {vmeta['duration_sec']}s, {vmeta['size_bytes']} B)"
             )
         return 0
+    elif args.command == "compare":
+        from klens.channels import analyze_k_channels, compare_channel_analyses
+        from klens.engine import AnalysisRequest, run_analysis
+
+        label_a = args.label_a or os.path.splitext(os.path.basename(args.trace_a))[0]
+        label_b = args.label_b or os.path.splitext(os.path.basename(args.trace_b))[0]
+        excl = (
+            [s.strip() for s in str(args.exclude_speakers).split(",") if s.strip()]
+            if args.exclude_speakers
+            else ()
+        )
+
+        res_a = run_analysis(
+            AnalysisRequest(
+                transcript_path=args.trace_a,
+                encoder_mode=args.encoder,
+                backbone=args.backbone,
+                precision=args.precision,
+            )
+        )
+        res_b = run_analysis(
+            AnalysisRequest(
+                transcript_path=args.trace_b,
+                encoder_mode=args.encoder,
+                backbone=args.backbone,
+                precision=args.precision,
+            )
+        )
+
+        def _extract_proc_scores(res) -> dict[str, float]:
+            geom = (res.bundle.get("lenses") or {}).get("geometry") or {}
+            return {
+                str(p["speaker"]): float(p.get("procedural_score", 0.0))
+                for p in (geom.get("speaker_profiles") or [])
+                if isinstance(p, dict) and "speaker" in p
+            }
+
+        def _extract_proc_facs(res) -> list[str]:
+            geom = (res.bundle.get("lenses") or {}).get("geometry") or {}
+            return list(geom.get("procedural_facilitators") or [])
+
+        ch_a = analyze_k_channels(
+            res_a.processor.latest_state,
+            records=res_a.processor.transcript_buffer,
+            vectorizer=getattr(getattr(res_a.processor, "encoder", None), "vectorizer", None),
+            procedural_scores=_extract_proc_scores(res_a),
+            procedural_facilitators=_extract_proc_facs(res_a),
+            exclude_speakers=excl,
+        )
+        ch_b = analyze_k_channels(
+            res_b.processor.latest_state,
+            records=res_b.processor.transcript_buffer,
+            vectorizer=getattr(getattr(res_b.processor, "encoder", None), "vectorizer", None),
+            procedural_scores=_extract_proc_scores(res_b),
+            procedural_facilitators=_extract_proc_facs(res_b),
+            exclude_speakers=excl,
+        )
+        comp = compare_channel_analyses(ch_a, ch_b, label_a=label_a, label_b=label_b)
+
+        def _fmt_opt(val: Optional[float], signed: bool = False) -> str:
+            if val is None:
+                return "n/a"
+            return f"{val:+.3f}" if signed else f"{val:.3f}"
+
+        print(f"=== KLens K-Channels A/B Comparison ({comp.encoder_a}) ===")
+        print(f"• Run A: {comp.label_a} (N={comp.cast_size_a}, T={comp.rounds_a}, Regime={comp.regime_a})")
+        print(f"• Run B: {comp.label_b} (N={comp.cast_size_b}, T={comp.rounds_b}, Regime={comp.regime_b})")
+        print(
+            f"• Terminal K*_delta (backbone-invariant): {_fmt_opt(comp.k_delta_terminal_a)} -> "
+            f"{_fmt_opt(comp.k_delta_terminal_b)} (Δ={_fmt_opt(comp.delta_k_delta_terminal, signed=True)})"
+        )
+        print(
+            f"• Terminal K*_raw:                        {comp.k_raw_terminal_a:.3f} -> "
+            f"{comp.k_raw_terminal_b:.3f} (Δ={comp.delta_k_raw_terminal:+.3f})"
+        )
+        print(
+            f"• Terminal RMS Spread:                    {comp.rms_delta_terminal_a:.3f} -> "
+            f"{comp.rms_delta_terminal_b:.3f} (Δ={comp.delta_rms_delta_terminal:+.3f})"
+        )
+        print(
+            f"• Top-1 Variance Concentration:           {comp.top1_concentration_a:.1%} -> "
+            f"{comp.top1_concentration_b:.1%} (Δ={comp.delta_top1_concentration:+.1%})"
+        )
+        print(
+            f"• Named Perspectives / Unreconciled:      {comp.n_perspectives_a}/{comp.n_unreconciled_a} -> "
+            f"{comp.n_perspectives_b}/{comp.n_unreconciled_b}"
+        )
+        for warn in comp.warnings:
+            print(f"  [GUARD] {warn}")
+        print(f"• Verdict: {comp.verdict}")
+
+        if args.json_out:
+            out_dir = os.path.dirname(os.path.abspath(args.json_out))
+            if out_dir:
+                os.makedirs(out_dir, exist_ok=True)
+            payload = {
+                "comparison": comp.to_dict(),
+                "run_a": ch_a.to_dict(),
+                "run_b": ch_b.to_dict(),
+            }
+            with open(args.json_out, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh, indent=2)
+            print(f"Saved comparison JSON to: {os.path.abspath(args.json_out)}")
+        return 0
     elif args.command == "ingest":
         from klens.ingest import diarize_file
 
@@ -1491,7 +1661,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         url = srv.base_url
         if args.command == "ui" and args.transcript:
             rec = srv.analysis_store.analyze(AnalysisRequest(transcript_path=args.transcript))
-            url = f"{srv.base_url}/api/v1/analyses/{rec['analysis_id']}/workbench"
+            surf = getattr(args, "surface", "observatory")
+            endpoint = "folio" if surf == "folio" else ("journey" if surf == "journey" else "workbench")
+            url = f"{srv.base_url}/api/v1/analyses/{rec['analysis_id']}/{endpoint}"
         print(f"KLens Archival Observatory listening at {url}")
         if args.command == "ui" and not args.no_browser:
             try:

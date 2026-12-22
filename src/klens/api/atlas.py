@@ -705,7 +705,14 @@ _ATLAS_JS = r"""
         transcript_path: transcriptPath,
         title: title || undefined
       });
-      const target = surfaceKey === "workbench" ? res.workbench_url : res.monograph_url;
+      const target =
+        surfaceKey === "folio"
+          ? res.folio_url
+          : surfaceKey === "journey"
+            ? res.journey_url
+            : surfaceKey === "workbench"
+              ? res.workbench_url
+              : res.monograph_url;
       setStatus(`Opened ${surfaceKey} for ${res.analysis_id.slice(0, 16)}.`);
       window.open(API_BASE + target, "_blank", "noopener");
     } catch (err) {
@@ -795,7 +802,14 @@ _ATLAS_JS = r"""
       };
       if (uploadStatus) uploadStatus.textContent = "Running spectral analysis...";
       const res = await postJson("/api/v1/analyses", payload);
-      const url = surfaceKey === "workbench" ? res.workbench_url : res.monograph_url;
+      const url =
+        surfaceKey === "folio"
+          ? res.folio_url
+          : surfaceKey === "journey"
+            ? res.journey_url
+            : surfaceKey === "workbench"
+              ? res.workbench_url
+              : res.monograph_url;
       if (uploadStatus) uploadStatus.textContent = `Analyzed (${res.analysis_id.slice(0, 14)}). Opening ${surfaceKey}...`;
       window.open(API_BASE + url, "_blank", "noopener");
     } catch (err) {
@@ -804,8 +818,12 @@ _ATLAS_JS = r"""
   }
 
   const btnOpenWb = document.getElementById("btn-upload-workbench");
+  const btnOpenFolio = document.getElementById("btn-upload-folio");
+  const btnOpenJourney = document.getElementById("btn-upload-journey");
   const btnOpenMono = document.getElementById("btn-upload-monograph");
   if (btnOpenWb) btnOpenWb.addEventListener("click", () => submitUploaded("workbench"));
+  if (btnOpenFolio) btnOpenFolio.addEventListener("click", () => submitUploaded("folio"));
+  if (btnOpenJourney) btnOpenJourney.addEventListener("click", () => submitUploaded("journey"));
   if (btnOpenMono) btnOpenMono.addEventListener("click", () => submitUploaded("monograph"));
 
   let activeWs = null;
@@ -931,7 +949,13 @@ def render_atlas_html(atlas: Dict[str, Any], *, server_base: str = "") -> str:
             "</div>"
             f'<blockquote class="card-quote">“{esc(q_text)}” — {esc(q_spk)}</blockquote>'
             '<div class="card-actions">'
-            f'<button type="button" class="btn btn-primary" data-open-surface="workbench" '
+            f'<button type="button" class="btn btn-primary" data-open-surface="folio" '
+            f'data-transcript-path="{esc(t_path, quote=True)}" data-title="{esc(t_title, quote=True)}">'
+            "Open Folio</button>"
+            f'<button type="button" class="btn btn-viridian" data-open-surface="journey" '
+            f'data-transcript-path="{esc(t_path, quote=True)}" data-title="{esc(t_title, quote=True)}">'
+            "Open 3D Journey</button>"
+            f'<button type="button" class="btn" data-open-surface="workbench" '
             f'data-transcript-path="{esc(t_path, quote=True)}" data-title="{esc(t_title, quote=True)}">'
             "Open Workbench</button>"
             f'<button type="button" class="btn" data-open-surface="monograph" '
@@ -1033,7 +1057,9 @@ def render_atlas_html(atlas: Dict[str, Any], *, server_base: str = "") -> str:
         '<label class="field-label" for="atlas-upload-text">Transcript Content (JSON, JSONL, or Speaker: text)</label>\n'
         '<textarea id="atlas-upload-text" class="field-textarea"></textarea>\n'
         '<div class="form-row">\n'
-        '<button type="button" id="btn-upload-workbench" class="btn btn-primary">Analyze in Workbench</button>\n'
+        '<button type="button" id="btn-upload-folio" class="btn btn-primary">Analyze in Folio</button>\n'
+        '<button type="button" id="btn-upload-journey" class="btn btn-viridian">Open 3D Journey</button>\n'
+        '<button type="button" id="btn-upload-workbench" class="btn">Analyze in Workbench</button>\n'
         '<button type="button" id="btn-upload-monograph" class="btn">Analyze as Monograph</button>\n'
         "</div>\n"
         '<div id="atlas-upload-status" class="status-banner" role="status" aria-live="polite">Awaiting transcript input.</div>\n'

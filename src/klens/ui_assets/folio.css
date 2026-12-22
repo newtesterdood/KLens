@@ -1,0 +1,1383 @@
+.folio-root {
+  color-scheme: only light;
+  --f-paper: #f5f1e8;
+  --f-plate: #fbf8f2;
+  --f-band: #ece6d8;
+  --f-hover: #e5decb;
+  --f-ink: #1e1b18;
+  --f-ink-soft: #4e473e;
+  --f-ink-muted: #675f54;
+  --f-rule: rgba(30, 27, 24, 0.14);
+  --f-rule-strong: rgba(30, 27, 24, 0.30);
+
+  --f-indigo: #2f4562;
+  --f-indigo-soft: rgba(47, 69, 98, 0.10);
+  --f-sienna: #973b1f;
+  --f-sienna-soft: rgba(151, 59, 31, 0.12);
+  --f-sage: #2e6d56;
+  --f-sage-soft: rgba(46, 109, 86, 0.12);
+  --f-ochre: #80540d;
+  --f-ochre-soft: rgba(128, 84, 13, 0.13);
+  --f-on-ink: #fbf8f2;
+
+  --f-serif: 'Newsreader', Georgia, serif;
+  --f-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --f-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  height: 100dvh;
+  width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: var(--f-paper);
+  color: var(--f-ink);
+  font-family: var(--f-sans);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  accent-color: var(--f-sienna);
+  scrollbar-color: var(--f-rule-strong) transparent;
+  scrollbar-width: thin;
+  -webkit-font-smoothing: antialiased;
+}
+
+.folio-root[hidden] {
+  display: none;
+}
+
+.folio-root * {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+}
+
+.folio-root[data-folio-theme="dusk"] {
+  color-scheme: only dark;
+  --f-paper: #151412;
+  --f-plate: #1c1a17;
+  --f-band: #23201c;
+  --f-hover: #2d2924;
+  --f-ink: #ebe5d8;
+  --f-ink-soft: #bdb4a5;
+  --f-ink-muted: #938a7c;
+  --f-rule: rgba(235, 229, 216, 0.13);
+  --f-rule-strong: rgba(235, 229, 216, 0.28);
+
+  --f-indigo: #88a8cf;
+  --f-indigo-soft: rgba(136, 168, 207, 0.16);
+  --f-sienna: #eb8567;
+  --f-sienna-soft: rgba(235, 133, 103, 0.17);
+  --f-sage: #73ba9f;
+  --f-sage-soft: rgba(115, 186, 159, 0.16);
+  --f-ochre: #e3af54;
+  --f-ochre-soft: rgba(227, 175, 84, 0.16);
+  --f-on-ink: #151412;
+
+  background: var(--f-paper);
+  color: var(--f-ink);
+  accent-color: var(--f-sienna);
+  scrollbar-color: var(--f-rule-strong) transparent;
+}
+
+@supports not (scrollbar-color: auto) {
+  .folio-root,
+  .folio-root * {
+    scrollbar-width: auto;
+  }
+
+  .folio-root::-webkit-scrollbar,
+  .folio-root ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+
+  .folio-root::-webkit-scrollbar-track,
+  .folio-root ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .folio-root::-webkit-scrollbar-thumb,
+  .folio-root ::-webkit-scrollbar-thumb {
+    background: var(--f-rule-strong);
+    border: none;
+    border-radius: 999px;
+  }
+
+  .folio-root::-webkit-scrollbar-thumb:hover,
+  .folio-root ::-webkit-scrollbar-thumb:hover {
+    background: var(--f-sienna);
+  }
+}
+
+.folio-root :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--f-sienna);
+  outline-offset: 2px;
+}
+
+.folio-skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0.75rem;
+  z-index: 60;
+  padding: 0.45rem 0.85rem;
+  background: var(--f-ink);
+  color: var(--f-on-ink);
+  font: 500 0.8rem/1.2 var(--f-sans);
+  text-decoration: none;
+}
+
+.folio-skip-link:focus {
+  left: 0.75rem;
+}
+
+.folio-serif {
+  font-family: var(--f-serif);
+  text-wrap: balance;
+}
+
+.folio-mono {
+  font-family: var(--f-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.folio-muted {
+  color: var(--f-ink-muted);
+}
+
+.folio-soft {
+  color: var(--f-ink-soft);
+}
+
+.folio-masthead {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  background: var(--f-paper);
+  border-bottom: 1px solid var(--f-rule-strong);
+  padding: 0.6rem 1.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  flex-wrap: wrap;
+}
+
+.folio-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.folio-reg-mark {
+  display: grid;
+  grid-template-columns: 6px 6px;
+  gap: 2.5px;
+  flex-shrink: 0;
+}
+
+.folio-reg-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.folio-wordmark {
+  font-family: var(--f-serif);
+  font-size: 1.38rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--f-ink);
+}
+
+.folio-edition-tag {
+  font-family: var(--f-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  color: var(--f-ink-muted);
+  padding-left: 0.65rem;
+  border-left: 1px solid var(--f-rule-strong);
+}
+
+.folio-specimen-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--f-mono);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--f-ink-soft);
+  padding: 0.22rem 0.58rem;
+  border: 1px solid var(--f-rule);
+  background: var(--f-plate);
+  max-inline-size: 320px;
+}
+
+.folio-specimen-stamp > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folio-nav {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--f-rule-strong);
+  background: var(--f-plate);
+}
+
+.folio-nav-tab {
+  min-block-size: 30px;
+  border: none;
+  border-right: 1px solid var(--f-rule);
+  background: transparent;
+  color: var(--f-ink-soft);
+  font: 500 0.75rem/1.1 var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  padding: 0.42rem 0.78rem;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.folio-nav-tab:last-child {
+  border-right: none;
+}
+
+.folio-nav-tab:hover {
+  background: var(--f-hover);
+  color: var(--f-ink);
+}
+
+.folio-nav-tab[aria-pressed="true"] {
+  background: var(--f-ink);
+  color: var(--f-on-ink);
+}
+
+.folio-masthead-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.folio-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-block-size: 28px;
+  min-inline-size: 28px;
+  padding: 0.32rem 0.68rem;
+  border: 1px solid var(--f-rule-strong);
+  background: transparent;
+  color: var(--f-ink-soft);
+  font: 500 0.75rem/1.2 var(--f-sans);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.folio-btn.is-mono {
+  font-family: var(--f-mono);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.folio-btn:hover:not(:disabled) {
+  background: var(--f-hover);
+  color: var(--f-ink);
+}
+
+.folio-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.folio-btn.is-sienna,
+.folio-btn[aria-pressed="true"].is-sienna {
+  border-color: var(--f-sienna);
+  background: var(--f-sienna-soft);
+  color: var(--f-sienna);
+}
+
+.folio-btn.is-sage,
+.folio-btn[aria-pressed="true"].is-sage {
+  border-color: var(--f-sage);
+  background: var(--f-sage-soft);
+  color: var(--f-sage);
+}
+
+.folio-btn.is-indigo,
+.folio-btn[aria-pressed="true"].is-indigo {
+  border-color: var(--f-indigo);
+  background: var(--f-indigo-soft);
+  color: var(--f-indigo);
+}
+
+.folio-btn.is-ochre,
+.folio-btn[aria-pressed="true"].is-ochre {
+  border-color: var(--f-ochre);
+  background: var(--f-ochre-soft);
+  color: var(--f-ochre);
+}
+
+.folio-btn.is-ink,
+.folio-btn[aria-pressed="true"].is-ink {
+  border-color: var(--f-ink);
+  background: var(--f-ink);
+  color: var(--f-on-ink);
+}
+
+.folio-control-wrap {
+  border-bottom: 1px solid var(--f-rule);
+  background: var(--f-paper);
+}
+
+.folio-control-strip {
+  max-width: 1420px;
+  margin: 0 auto;
+  padding: 0.5rem 1.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+}
+
+.folio-strip-group {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.folio-ctrl-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  color: var(--f-ink-soft);
+  font-size: 0.78rem;
+}
+
+.folio-ctrl-kicker {
+  font-family: var(--f-mono);
+  font-size: 0.7rem;
+  color: var(--f-ink-muted);
+}
+
+.folio-ctrl-select {
+  min-block-size: 28px;
+  font: 500 0.78rem/1.2 var(--f-sans);
+  color: var(--f-ink);
+  background: var(--f-plate);
+  border: 1px solid var(--f-rule-strong);
+  padding: 0.24rem 0.5rem;
+  cursor: pointer;
+}
+
+.folio-root input[type="range"] {
+  accent-color: var(--f-sienna);
+  cursor: pointer;
+  min-block-size: 24px;
+}
+
+@supports not (accent-color: auto) {
+  .folio-root input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+  }
+
+  .folio-root input[type="range"]::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--f-rule-strong);
+  }
+
+  .folio-root input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 14px;
+    width: 14px;
+    margin-top: -5px;
+    border-radius: 50%;
+    border: none;
+    background: var(--f-sienna);
+    cursor: pointer;
+  }
+
+  .folio-root input[type="range"]::-moz-range-track {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--f-rule-strong);
+  }
+
+  .folio-root input[type="range"]::-moz-range-progress {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--f-sienna);
+  }
+
+  .folio-root input[type="range"]::-moz-range-thumb {
+    height: 14px;
+    width: 14px;
+    border: none;
+    border-radius: 50%;
+    background: var(--f-sienna);
+    cursor: pointer;
+  }
+}
+
+.folio-telemetry-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-block-size: 26px;
+  padding: 0.16rem 0.5rem;
+  border: 1px solid var(--f-rule);
+  background: var(--f-plate);
+  color: var(--f-ink-soft);
+  font: 500 0.72rem/1.2 var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.folio-telemetry-btn:hover {
+  background: var(--f-hover);
+  border-color: var(--f-rule-strong);
+  color: var(--f-ink);
+}
+
+.folio-telemetry-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.folio-broadsheet {
+  max-width: 1420px;
+  margin: 0 auto;
+  padding: 1.35rem 1.75rem 3.25rem;
+}
+
+.folio-plate-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding-bottom: 0.45rem;
+  margin-bottom: 0.9rem;
+  border-bottom: 1px solid var(--f-rule-strong);
+}
+
+.folio-fig-id {
+  font-family: var(--f-mono);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--f-ink-muted);
+}
+
+.folio-fig-note {
+  font-family: var(--f-mono);
+  font-size: 0.69rem;
+  color: var(--f-ink-muted);
+}
+
+.folio-top-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.14fr) minmax(410px, 0.92fr);
+  gap: 0;
+  border-bottom: 3px double var(--f-rule-strong);
+  padding-bottom: 1.65rem;
+}
+
+.folio-col-left {
+  padding-right: 1.75rem;
+  border-right: 1px solid var(--f-rule);
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.folio-col-right {
+  padding-left: 1.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.folio-headline {
+  font-family: var(--f-serif);
+  font-size: clamp(1.32rem, 1.05rem + 0.9vw, 1.72rem);
+  font-weight: 400;
+  line-height: 1.22;
+  letter-spacing: -0.015em;
+  color: var(--f-ink);
+  text-wrap: balance;
+}
+
+.folio-subhead {
+  font-family: var(--f-serif);
+  font-style: italic;
+  font-size: 0.98rem;
+  line-height: 1.45;
+  color: var(--f-ink-soft);
+  margin-top: 0.25rem;
+  text-wrap: pretty;
+}
+
+.folio-reading-bands {
+  display: grid;
+  grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.38fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.folio-baseline-band {
+  background: var(--f-band);
+  border-left: 2.5px solid var(--f-indigo);
+  padding: 0.85rem 0.95rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.folio-utterance-band {
+  background: var(--f-plate);
+  border: 1px solid var(--f-rule);
+  border-left: 2.5px solid var(--f-sienna);
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.folio-band-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.folio-band-title {
+  font-family: var(--f-sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--f-ink);
+}
+
+.folio-utterance-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 0.2rem;
+}
+
+.folio-utterance-item {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--f-rule);
+  background: var(--f-paper);
+  padding: 0.62rem 0.75rem;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 0.6rem;
+  align-items: start;
+  cursor: pointer;
+  color: inherit;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.folio-utterance-item:hover {
+  background: var(--f-hover);
+  border-color: var(--f-rule-strong);
+}
+
+.folio-utterance-item.is-focused {
+  border-color: var(--f-sienna);
+  background: var(--f-plate);
+  box-shadow: inset 2.5px 0 0 var(--f-sienna);
+}
+
+.folio-utterance-item.is-compare {
+  border-color: var(--f-indigo);
+  box-shadow: inset 2.5px 0 0 var(--f-indigo);
+}
+
+.folio-utterance-item.is-dimmed {
+  opacity: 0.55;
+}
+
+.folio-utterance-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.2rem;
+}
+
+.folio-utterance-speaker {
+  font-weight: 600;
+  font-size: 0.84rem;
+  color: var(--f-ink);
+}
+
+.folio-utterance-prose {
+  font-size: 0.9rem;
+  line-height: 1.62;
+  color: var(--f-ink);
+  max-width: 64ch;
+  text-wrap: pretty;
+}
+
+.folio-utterance-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+  font-family: var(--f-mono);
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--f-ink-muted);
+}
+
+.folio-margin-note {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.9rem;
+  align-items: center;
+  padding: 0.8rem 1rem;
+  background: var(--f-plate);
+  border-top: 1px solid var(--f-rule);
+  border-bottom: 1px solid var(--f-rule);
+  border-left: 2.5px solid var(--f-ochre);
+}
+
+.folio-margin-prose {
+  font-family: var(--f-serif);
+  font-style: italic;
+  font-size: 0.96rem;
+  line-height: 1.48;
+  color: var(--f-ink);
+  text-wrap: pretty;
+}
+
+.folio-margin-math {
+  font-family: var(--f-mono);
+  font-size: 0.71rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--f-ink-muted);
+  margin-top: 0.3rem;
+}
+
+.folio-margin-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  align-items: flex-end;
+}
+
+.folio-mech-plate {
+  background: var(--f-plate);
+  border: 1px solid var(--f-rule);
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.folio-highway {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.5rem;
+  align-items: stretch;
+}
+
+.folio-hw-node {
+  border: 1px solid var(--f-rule);
+  background: var(--f-paper);
+  padding: 0.55rem 0.6rem;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  min-block-size: 62px;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.folio-hw-node:hover {
+  background: var(--f-hover);
+  border-color: var(--f-rule-strong);
+}
+
+.folio-hw-step {
+  font-family: var(--f-mono);
+  font-size: 0.65rem;
+  color: var(--f-ink-muted);
+}
+
+.folio-hw-val {
+  font-family: var(--f-mono);
+  font-size: 0.84rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--f-ink);
+}
+
+.folio-hw-lbl {
+  font-size: 0.72rem;
+  color: var(--f-ink-soft);
+}
+
+.folio-glyph-trio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+.folio-specimen-cell {
+  border: 1px solid var(--f-rule);
+  background: var(--f-paper);
+  padding: 0.68rem 0.72rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.folio-specimen-cell.is-selected {
+  border-color: var(--f-sienna);
+  box-shadow: inset 2.5px 0 0 var(--f-sienna);
+}
+
+.folio-specimen-cell.is-compare {
+  border-color: var(--f-indigo);
+  box-shadow: inset 2.5px 0 0 var(--f-indigo);
+}
+
+.folio-specimen-head {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  width: 100%;
+  min-block-size: 46px;
+}
+
+.folio-specimen-name {
+  font-weight: 600;
+  font-size: 0.84rem;
+  color: var(--f-ink);
+  line-height: 1.2;
+}
+
+.folio-specimen-role {
+  font-family: var(--f-mono);
+  font-size: 0.69rem;
+  color: var(--f-ink-muted);
+  margin-top: 0.12rem;
+}
+
+.folio-valve-row {
+  display: flex;
+  gap: 0.35rem;
+  margin-top: auto;
+}
+
+.folio-valve-btn {
+  flex: 1;
+  min-block-size: 26px;
+  border: 1px solid var(--f-rule-strong);
+  background: transparent;
+  color: var(--f-ink-soft);
+  font: 500 0.7rem/1.2 var(--f-mono);
+  padding: 0.24rem 0.35rem;
+  cursor: pointer;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.folio-valve-btn:hover {
+  background: var(--f-hover);
+  color: var(--f-ink);
+}
+
+.folio-valve-btn.on-sienna {
+  border-color: var(--f-sienna);
+  background: var(--f-sienna-soft);
+  color: var(--f-sienna);
+}
+
+.folio-valve-btn.on-indigo {
+  border-color: var(--f-indigo);
+  background: var(--f-indigo-soft);
+  color: var(--f-indigo);
+}
+
+.folio-orrery-wrap {
+  background: var(--f-plate);
+  border: 1px solid var(--f-rule);
+  padding: 0.85rem 0.95rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.folio-orrery-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  font-size: 0.75rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--f-rule);
+}
+
+.folio-key-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--f-rule);
+  background: var(--f-band);
+  font-size: 0.72rem;
+}
+
+.folio-key-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+}
+
+.folio-key-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--f-mono);
+  font-size: 0.69rem;
+  font-weight: 600;
+  color: var(--f-ink);
+}
+
+.folio-lower-plate {
+  padding-top: 1.5rem;
+}
+
+.folio-lower-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.85fr);
+  gap: 1.1rem;
+  align-items: stretch;
+}
+
+.folio-plate-box {
+  background: var(--f-plate);
+  border: 1px solid var(--f-rule);
+  padding: 0.95rem 1.05rem;
+  min-width: 0;
+}
+
+.folio-basin-row {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--f-rule);
+  background: transparent;
+  color: inherit;
+  padding: 0.52rem 0.35rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 86px 46px;
+  gap: 0.6rem;
+  align-items: center;
+  text-align: left;
+  cursor: pointer;
+  min-block-size: 36px;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.folio-basin-row:last-child {
+  border-bottom: none;
+}
+
+.folio-basin-row:hover {
+  background: var(--f-hover);
+}
+
+.folio-basin-row.is-active {
+  background: var(--f-ochre-soft);
+  box-shadow: inset 2.5px 0 0 var(--f-ochre);
+}
+
+.folio-bar-track {
+  height: 7px;
+  background: var(--f-band);
+  border: 1px solid var(--f-rule);
+  overflow: hidden;
+}
+
+.folio-bar-fill {
+  height: 100%;
+  background: var(--f-indigo);
+}
+
+/* Plate 02 · Round Tomograph */
+.folio-tomo-rail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.1rem;
+  flex-wrap: wrap;
+  padding: 0.65rem 0.9rem;
+  margin-bottom: 1rem;
+  background: var(--f-band);
+  border: 1px solid var(--f-rule);
+}
+
+.folio-seg-group {
+  display: inline-flex;
+  border: 1px solid var(--f-rule-strong);
+  background: var(--f-plate);
+}
+
+.folio-seg-btn {
+  min-block-size: 26px;
+  border: none;
+  border-right: 1px solid var(--f-rule);
+  background: transparent;
+  color: var(--f-ink-soft);
+  font: 500 0.72rem/1.1 var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  padding: 0.25rem 0.58rem;
+  cursor: pointer;
+}
+
+.folio-seg-btn:last-child {
+  border-right: none;
+}
+
+.folio-seg-btn:hover {
+  background: var(--f-hover);
+  color: var(--f-ink);
+}
+
+.folio-seg-btn[aria-pressed="true"] {
+  background: var(--f-ink);
+  color: var(--f-on-ink);
+}
+
+.folio-tomo-grid {
+  display: grid;
+  grid-template-columns: minmax(310px, 0.88fr) minmax(0, 1.24fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.folio-spine-panel {
+  background: var(--f-plate);
+  border: 1px solid var(--f-rule);
+  display: flex;
+  flex-direction: column;
+}
+
+.folio-spine-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.folio-spine-row {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--f-rule);
+  background: transparent;
+  color: var(--f-ink);
+  display: grid;
+  grid-template-columns: 3.1rem 5.4rem minmax(0, 1fr) 4.2rem 3.8rem;
+  gap: 0.45rem;
+  align-items: center;
+  padding: 0.24rem 0.75rem;
+  text-align: left;
+  cursor: pointer;
+  min-block-size: 26px;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.folio-spine-row:last-child {
+  border-bottom: none;
+}
+
+.folio-spine-row:hover {
+  background: var(--f-hover);
+}
+
+.folio-spine-row.is-focus {
+  background: var(--f-sienna-soft);
+  box-shadow: inset 3px 0 0 var(--f-sienna);
+  padding-block: 0.5rem;
+}
+
+.folio-spine-row.is-in-slab {
+  background: var(--f-paper);
+}
+
+.folio-spine-row.is-ghost {
+  opacity: 0.48;
+}
+
+.folio-pullout-sheet {
+  background: var(--f-plate);
+  border: 1px solid var(--f-rule-strong);
+  border-top: 2.5px solid var(--f-sienna);
+  padding: 1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+}
+
+.folio-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.55rem;
+  border-top: 1px solid var(--f-rule);
+  border-bottom: 1px solid var(--f-rule);
+  padding: 0.65rem 0;
+}
+
+.folio-kpi-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+
+.folio-kpi-lbl {
+  font-size: 0.71rem;
+  color: var(--f-ink-muted);
+}
+
+.folio-kpi-val {
+  font-family: var(--f-mono);
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--f-ink);
+}
+
+.folio-scout-strip {
+  margin-top: 1.15rem;
+  background: var(--f-plate);
+  border: 1px solid var(--f-rule);
+  padding: 0.95rem 1.05rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.folio-scout-strip[hidden] {
+  display: none;
+}
+
+/* Plate 03 · Analytical Atlas */
+.folio-taxonomy-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 1.25rem;
+}
+
+.folio-tax-col {
+  background: var(--f-plate);
+  border: 1px solid var(--f-rule);
+  padding: 0.72rem 0.78rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.folio-tax-head {
+  font-family: var(--f-serif);
+  font-size: 1rem;
+  font-weight: 500;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--f-rule-strong);
+  color: var(--f-ink);
+}
+
+.folio-tax-item {
+  width: 100%;
+  min-block-size: 32px;
+  border: 1px solid var(--f-rule);
+  background: var(--f-paper);
+  color: var(--f-ink);
+  padding: 0.42rem 0.55rem;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.folio-tax-item:hover {
+  background: var(--f-hover);
+  border-color: var(--f-rule-strong);
+}
+
+.folio-tax-item[aria-pressed="true"] {
+  border-color: var(--f-sienna);
+  background: var(--f-sienna-soft);
+  box-shadow: inset 2.5px 0 0 var(--f-sienna);
+}
+
+.folio-tax-name {
+  font-weight: 600;
+  font-size: 0.8rem;
+  color: var(--f-ink);
+}
+
+.folio-tax-residue {
+  font-family: var(--f-mono);
+  font-size: 0.67rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--f-ink-muted);
+}
+
+.folio-atlas-stage {
+  background: var(--f-plate);
+  border: 1px solid var(--f-rule-strong);
+  padding: 0.9rem 1.05rem 1.1rem;
+}
+
+.folio-atlas-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding-bottom: 0.65rem;
+  margin-bottom: 0.75rem;
+  border-bottom: 1px solid var(--f-rule);
+}
+
+.folio-svg-frame {
+  width: 100%;
+  overflow-x: auto;
+  background: var(--f-paper);
+  border: 1px solid var(--f-rule);
+  padding: 0.5rem;
+}
+
+.folio-svg-frame svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Plate 04 · Specimen Key */
+.folio-spec-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.1rem;
+  margin-bottom: 1.25rem;
+}
+
+.folio-ink-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.folio-ink-swatch {
+  border: 1px solid var(--f-rule);
+  background: var(--f-paper);
+}
+
+.folio-ink-bar {
+  height: 46px;
+  border-bottom: 1px solid var(--f-rule);
+}
+
+.folio-ink-meta {
+  padding: 0.45rem 0.55rem;
+  font-size: 0.73rem;
+}
+
+.folio-papers-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 0.75rem;
+}
+
+.folio-paper-item {
+  border: 1px solid var(--f-rule);
+  background: var(--f-paper);
+  padding: 0.68rem 0.78rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.folio-cli-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+  padding: 0.65rem 0.85rem;
+  background: var(--f-band);
+  border: 1px solid var(--f-rule);
+}
+
+.folio-cli-code {
+  font-family: var(--f-mono);
+  font-size: 0.74rem;
+  color: var(--f-ink);
+  word-break: break-all;
+}
+
+.folio-is-hidden {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .folio-emerge {
+    animation: folioRise 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@keyframes folioRise {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 1120px) {
+  .folio-top-grid,
+  .folio-lower-grid,
+  .folio-tomo-grid,
+  .folio-spec-grid,
+  .folio-scout-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .folio-col-left {
+    padding-right: 0;
+    border-right: none;
+    border-bottom: 1px solid var(--f-rule);
+    padding-bottom: 1.35rem;
+  }
+
+  .folio-col-right {
+    padding-left: 0;
+    padding-top: 1.25rem;
+  }
+
+  .folio-taxonomy-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .folio-masthead,
+  .folio-control-strip,
+  .folio-broadsheet {
+    padding-inline: 1rem;
+  }
+
+  .folio-reading-bands,
+  .folio-glyph-trio,
+  .folio-highway,
+  .folio-key-grid,
+  .folio-kpi-strip,
+  .folio-ink-row,
+  .folio-taxonomy-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .folio-margin-note {
+    grid-template-columns: 1fr;
+  }
+
+  .folio-margin-actions {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
+@media (pointer: coarse) {
+  .folio-btn,
+  .folio-nav-tab,
+  .folio-seg-btn,
+  .folio-valve-btn,
+  .folio-spine-row {
+    min-block-size: 36px;
+  }
+}
+
+@media (forced-colors: active) {
+  .folio-root,
+  .folio-plate-box,
+  .folio-mech-plate,
+  .folio-orrery-wrap,
+  .folio-pullout-sheet,
+  .folio-spine-panel,
+  .folio-tax-col,
+  .folio-atlas-stage,
+  .folio-baseline-band,
+  .folio-utterance-band,
+  .folio-margin-note {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+
+  .folio-nav-tab[aria-pressed="true"],
+  .folio-seg-btn[aria-pressed="true"],
+  .folio-btn.is-ink,
+  .folio-btn.is-sienna,
+  .folio-tax-item[aria-pressed="true"] {
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+
+  .folio-btn,
+  .folio-valve-btn,
+  .folio-tax-item,
+  .folio-utterance-item {
+    border: 1px solid ButtonText;
+  }
+
+  .folio-utterance-item.is-focused,
+  .folio-specimen-cell.is-selected,
+  .folio-spine-row.is-focus {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

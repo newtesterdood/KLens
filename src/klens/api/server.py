@@ -25,7 +25,7 @@ from klens.references import (
     run_paper_replication,
 )
 from klens.render_svg import ALL_SVG_STYLES, render_lens_svg
-from klens.ui_bundle import assemble_furnas_html
+from klens.ui_bundle import assemble_folio_html, assemble_furnas_html, assemble_journey_html
 
 _WS_MAGIC = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -174,6 +174,8 @@ def _analysis_summary_response(bundle: Dict[str, Any]) -> Dict[str, Any]:
         "summary": meta.get("summary") or {},
         "bundle_url": f"/api/v1/analyses/{qid}/bundle",
         "workbench_url": f"/api/v1/analyses/{qid}/workbench",
+        "folio_url": f"/api/v1/analyses/{qid}/folio",
+        "journey_url": f"/api/v1/analyses/{qid}/journey",
         "monograph_url": f"/api/v1/analyses/{qid}/monograph",
         "shortcut_url": f"/api/v1/analyses/{qid}/shortcut",
     }
@@ -397,6 +399,16 @@ class _ObservatoryRequestHandler(BaseHTTPRequestHandler):
 
         if len(parts) == 5 and action == "workbench":
             html_doc = assemble_furnas_html(bundle)
+            self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", html_doc.encode("utf-8"))
+            return
+
+        if len(parts) == 5 and action == "folio":
+            html_doc = assemble_folio_html(bundle)
+            self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", html_doc.encode("utf-8"))
+            return
+
+        if len(parts) == 5 and action == "journey":
+            html_doc = assemble_journey_html(bundle)
             self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", html_doc.encode("utf-8"))
             return
 
@@ -713,6 +725,22 @@ def create_fastapi_app(
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         return HTMLResponse(assemble_furnas_html(bundle))
+
+    @app.get("/api/v1/analyses/{analysis_id}/folio", response_class=HTMLResponse)
+    def get_folio(analysis_id: str) -> HTMLResponse:
+        try:
+            bundle = analysis_store.get_bundle(analysis_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return HTMLResponse(assemble_folio_html(bundle))
+
+    @app.get("/api/v1/analyses/{analysis_id}/journey", response_class=HTMLResponse)
+    def get_journey(analysis_id: str) -> HTMLResponse:
+        try:
+            bundle = analysis_store.get_bundle(analysis_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return HTMLResponse(assemble_journey_html(bundle))
 
     @app.get("/api/v1/analyses/{analysis_id}/monograph", response_class=HTMLResponse)
     def get_monograph(analysis_id: str) -> HTMLResponse:

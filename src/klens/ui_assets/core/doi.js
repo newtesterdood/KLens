@@ -25,6 +25,7 @@
     { key: "triad", group: "tensions", tier: "A", label: "Triad" },
     { key: "flow", group: "tensions", tier: "A", label: "Flow" },
     { key: "leverage", group: "tensions", tier: "A", label: "Leverage" },
+    { key: "channels", group: "tensions", tier: "A", label: "K-Channels" },
     { key: "shortcut", group: "tensions", tier: "A", label: "Shortcut" },
 
     { key: "conformal", group: "certify", tier: "A", label: "Conformal" },

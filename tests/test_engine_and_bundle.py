@@ -146,7 +146,7 @@ def test_single_pass_engine_and_bundle_v1_contract(tmp_path):
         "rigor",
         "integrity",
     }
-    assert len(bundle["lens_salience"]) == 20
+    assert len(bundle["lens_salience"]) == len(LENS_CATALOG) == 21
     assert set(bundle["lens_salience"].keys()) == {entry["id"] for entry in LENS_CATALOG}
     for view_key, entry in bundle["lens_salience"].items():
         assert entry["group"] in {"space", "participants", "tensions", "certify"}

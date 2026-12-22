@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 UI_ASSETS_DIR = Path(__file__).resolve().parent / "ui_assets"
 
-CSS_FILES: Tuple[str, ...] = ("styles.css",)
+CSS_FILES: Tuple[str, ...] = ("styles.css", "folio.css", "journey.css")
 
 SCRIPT_FILES: Tuple[str, ...] = (
     "vendor/three.min.js",
@@ -36,6 +36,7 @@ SCRIPT_FILES: Tuple[str, ...] = (
     "lenses/basins.js",
     "lenses/geometry.js",
     "lenses/leverage.js",
+    "lenses/channels.js",
     "lenses/narrative.js",
     "lenses/shortcut.js",
     "lenses/fields.js",
@@ -54,10 +55,31 @@ SCRIPT_FILES: Tuple[str, ...] = (
     "components/timeline.js",
     "components/marginalia.js",
     "components/lens_strip.js",
+    "components/folio_surface.js",
+    "components/journey_surface.js",
     "app.js",
 )
 
 _CLOSING_SCRIPT_RE = re.compile(r"</(script)", re.IGNORECASE)
+_CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
+
+
+def _compact_css(text: str) -> str:
+    stripped = _CSS_COMMENT_RE.sub("", text)
+    lines = [line.strip() for line in stripped.splitlines()]
+    return "\n".join(line for line in lines if line)
+
+
+def _compact_js(text: str, rel_path: str) -> str:
+    if rel_path.startswith("vendor/"):
+        return text
+    out = []
+    for raw in text.splitlines():
+        s = raw.lstrip(" \t")
+        if not s or s.startswith("//"):
+            continue
+        out.append(s)
+    return "\n".join(out)
 
 
 def _escape_inline_script(text: str) -> str:
@@ -122,25 +144,30 @@ def assemble_furnas_html(
     *,
     title: Optional[str] = None,
     default_lens: str = "dynamics",
+    default_surface: str = "observatory",
 ) -> str:
     meta = bundle.get("meta") if isinstance(bundle.get("meta"), dict) else {}
     resolved_title = str(title or meta.get("title") or "KLens Deliberation Explorer")
     safe_title = html.escape(resolved_title, quote=True)
 
-    css_blocks = [_read_asset(rel).replace("</style>", "<\\/style>") for rel in CSS_FILES]
+    css_blocks = [_compact_css(_read_asset(rel)).replace("</style>", "<\\/style>") for rel in CSS_FILES]
     style_tag = "<style>\n" + "\n".join(css_blocks) + "\n</style>"
 
     bundle_json = _escape_inline_json(bundle)
     default_lens_json = _escape_inline_json(str(default_lens or "dynamics"))
+    surface_raw = str(default_surface or "").strip().lower()
+    resolved_surface = surface_raw if surface_raw in {"folio", "journey"} else "observatory"
+    default_surface_json = _escape_inline_json(resolved_surface)
     data_script = (
         "<script>\n"
         f"window.__KLENS_BUNDLE__ = {bundle_json};\n"
         f"window.__KLENS_DEFAULT_LENS__ = {default_lens_json};\n"
+        f"window.__KLENS_DEFAULT_SURFACE__ = {default_surface_json};\n"
         "</script>"
     )
 
     script_tags = [
-        f"<script>\n{_escape_inline_script(_read_asset(rel))}\n</script>"
+        f"<script>\n{_escape_inline_script(_compact_js(_read_asset(rel), rel))}\n</script>"
         for rel in SCRIPT_FILES
     ]
     scripts_html = "\n".join(script_tags)
@@ -172,15 +199,49 @@ def assemble_furnas_html(
     )
 
 
+def assemble_folio_html(
+    bundle: Dict[str, object],
+    *,
+    title: Optional[str] = None,
+    default_lens: str = "dynamics",
+) -> str:
+    return assemble_furnas_html(
+        bundle,
+        title=title,
+        default_lens=default_lens,
+        default_surface="folio",
+    )
+
+
+def assemble_journey_html(
+    bundle: Dict[str, object],
+    *,
+    title: Optional[str] = None,
+    default_lens: str = "dynamics",
+) -> str:
+    return assemble_furnas_html(
+        bundle,
+        title=title,
+        default_lens=default_lens,
+        default_surface="journey",
+    )
+
+
 def export_furnas_html(
     source: Union[Dict[str, object], "AnalysisResult", "LiveTranscriptStreamProcessor"],
     output_path: str,
     *,
     title: Optional[str] = None,
     default_lens: str = "dynamics",
+    default_surface: str = "observatory",
 ) -> str:
     bundle = _resolve_bundle(source, title=title)
-    html_doc = assemble_furnas_html(bundle, title=title, default_lens=default_lens)
+    html_doc = assemble_furnas_html(
+        bundle,
+        title=title,
+        default_lens=default_lens,
+        default_surface=default_surface,
+    )
     abs_path = os.path.abspath(output_path)
     parent = os.path.dirname(abs_path)
     if parent:
@@ -188,3 +249,35 @@ def export_furnas_html(
     with open(abs_path, "w", encoding="utf-8") as fh:
         fh.write(html_doc)
     return abs_path
+
+
+def export_folio_html(
+    source: Union[Dict[str, object], "AnalysisResult", "LiveTranscriptStreamProcessor"],
+    output_path: str,
+    *,
+    title: Optional[str] = None,
+    default_lens: str = "dynamics",
+) -> str:
+    return export_furnas_html(
+        source,
+        output_path,
+        title=title,
+        default_lens=default_lens,
+        default_surface="folio",
+    )
+
+
+def export_journey_html(
+    source: Union[Dict[str, object], "AnalysisResult", "LiveTranscriptStreamProcessor"],
+    output_path: str,
+    *,
+    title: Optional[str] = None,
+    default_lens: str = "dynamics",
+) -> str:
+    return export_furnas_html(
+        source,
+        output_path,
+        title=title,
+        default_lens=default_lens,
+        default_surface="journey",
+    )

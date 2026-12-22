@@ -22,6 +22,7 @@ TIER_A_STYLES = (
     "basins",
     "geometry",
     "leverage",
+    "channels",
     "narrative",
     "shortcut",
     "fields",
@@ -58,6 +59,7 @@ DOSSIER_DEFAULT_HEIGHTS: Dict[str, int] = {
     "basins": 1100,
     "geometry": 1120,
     "leverage": 1080,
+    "channels": 1160,
     "narrative": 1080,
     "shortcut": 1000,
     "fields": 1080,
@@ -74,7 +76,7 @@ DOSSIER_DEFAULT_HEIGHTS: Dict[str, int] = {
     "replication_evidence": 1080,
 }
 
-VALID_THEMES = frozenset(("dark", "paper"))
+VALID_THEMES = frozenset(("dark", "paper", "folio", "folio_dusk"))
 
 
 def resolve_render_theme(style: str, theme: str = "auto") -> str:
@@ -84,7 +86,7 @@ def resolve_render_theme(style: str, theme: str = "auto") -> str:
         return "dark" if norm_style == "dynamics" else "paper"
     if norm_theme not in VALID_THEMES:
         raise ValueError(
-            f"Unsupported theme {theme!r}. Expected 'auto', 'dark', or 'paper'."
+            f"Unsupported theme {theme!r}. Expected 'auto', 'dark', 'paper', 'folio', or 'folio_dusk'."
         )
     return norm_theme
 

@@ -13,6 +13,7 @@ from sklearn.decomposition import PCA
 from sklearn.metrics.pairwise import cosine_similarity
 
 from klens.causal_stream import compute_warmup_phase
+from klens.channels import analyze_k_channels
 from klens.geometry import analyze_geometric_relationships
 from klens.models import TranscriptTurn
 from klens.spectral import (
@@ -143,7 +144,7 @@ CANONICAL_PAPERS: List[Dict[str, object]] = [
         "short": "Yang et al.",
         "title": "Agent Scaling via Diversity",
         "authors": "Yang et al.",
-        "modules": ["spectral.py", "vis_leverage.py"],
+        "modules": ["channels.py", "spectral.py", "vis_leverage.py"],
         "paper_scope": "Information-theoretic effective reasoning channel count K* (extended in KLens with LOO Delta K*(-i) and K*/N_active utilization).",
     },
     {
@@ -312,6 +313,7 @@ LENS_CATALOG: List[Dict[str, str]] = [
     {"id": "triad", "group": "tensions", "tier": "A", "label": "Triad Compass"},
     {"id": "flow", "group": "tensions", "tier": "A", "label": "Faction Flow"},
     {"id": "leverage", "group": "tensions", "tier": "A", "label": "Leverage"},
+    {"id": "channels", "group": "tensions", "tier": "A", "label": "K-Channels"},
     {"id": "shortcut", "group": "tensions", "tier": "A", "label": "Shortcut"},
     {"id": "conformal", "group": "certify", "tier": "A", "label": "Conformal CP"},
     {"id": "rigor", "group": "certify", "tier": "A", "label": "Spectral Rigor"},
@@ -2682,6 +2684,20 @@ def build_klens_bundle(
         seed=seed,
     )
 
+    proc_scores_map = {
+        str(prof["speaker"]): float(prof.get("procedural_score", 0.0))
+        for prof in (geometry_audit.get("speaker_profiles") or [])
+        if isinstance(prof, dict) and "speaker" in prof
+    }
+    channels_analysis = analyze_k_channels(
+        state,
+        records=processor.transcript_buffer,
+        vectorizer=getattr(getattr(processor, "encoder", None), "vectorizer", None),
+        procedural_scores=proc_scores_map,
+        procedural_facilitators=geometry_audit.get("procedural_facilitators") or (),
+    )
+    channels_data = channels_analysis.to_dict()
+
     spectrum_data = _build_spectrum_lens(
         Z_cf=Z_cf,
         speakers=speakers,
@@ -2771,6 +2787,12 @@ def build_klens_bundle(
     summary = dict(dyn["summary"])
     spread_ratio = float(summary.get("spread_ratio_final_to_init", 1.0))
     summary["spread_ratio"] = spread_ratio
+    summary["k_star_delta_terminal"] = channels_analysis.summary.get("terminal_k_star_delta")
+    summary["channel_regime"] = channels_analysis.regime
+    summary["n_perspectives"] = int(channels_analysis.summary.get("n_perspectives", 0))
+    summary["n_unreconciled_perspectives"] = int(
+        channels_analysis.summary.get("n_unreconciled_perspectives", 0)
+    )
     final_spread = float(summary.get("final_spread", 0.0))
     var_explained = [
         float(v) if (v is not None and math.isfinite(float(v))) else 0.0
@@ -2862,6 +2884,22 @@ def build_klens_bundle(
         "leverage": (
             float(np.clip(0.45 + 0.45 * min(1.0, max_abs_loo), 0.2, 0.88)),
             f"ΔK*={max_abs_loo:.2f}",
+        ),
+        "channels": (
+            float(
+                np.clip(
+                    0.56
+                    + (0.20 if channels_analysis.regime == "Low-Rank Collapse" else 0.08)
+                    + 0.06 * min(3, int(channels_analysis.summary.get("n_unreconciled_perspectives", 0))),
+                    0.30,
+                    0.94,
+                )
+            ),
+            (
+                f"K*_Δ={channels_analysis.summary['terminal_k_star_delta']:.2f}"
+                if channels_analysis.summary.get("terminal_k_star_delta") is not None
+                else channels_analysis.regime
+            ),
         ),
         "shortcut": (
             float(np.clip(0.40 + (0.38 if lam2_val >= 0.90 else 0.15), 0.2, 0.84)),
@@ -2995,6 +3033,7 @@ def build_klens_bundle(
             "integrity": integrity_data,
             "geometry": geometry_audit,
             "leverage": leverage_data,
+            "channels": channels_data,
             "spectrum": spectrum_data,
             "basins": basins_data,
             "narrative": narrative_data,

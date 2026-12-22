@@ -110,7 +110,8 @@ def test_health_atlas_and_act0_html(live_server: KLensApiServer) -> None:
     assert status == 200
     health = json.loads(raw.decode("utf-8"))
     assert health["status"] == "ok"
-    assert health["styles_count"] == 25
+    from klens.render_svg import ALL_SVG_STYLES
+    assert health["styles_count"] == len(ALL_SVG_STYLES)
     assert health["papers_count"] == 14
     assert health["transport"] == "stdlib_http_ws"
 

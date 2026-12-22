@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    try {
+      const saved = localStorage.getItem("klens-folio-scheme");
+      if (saved === "light" || saved === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = saved;
+      }
+    } catch (_) {}
+  </script>
+  <title>KLens Folio · Standalone Reference Mock</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --f-paper: #f5f1e8;
+      --f-plate: #fbf8f2;
+      --f-band: #ece6d8;
+      --f-hover: #e5decb;
+      --f-ink: #1e1b18;
+      --f-ink-soft: #4e473e;
+      --f-ink-muted: #675f54;
+      --f-rule: rgba(30, 27, 24, 0.14);
+      --f-rule-strong: rgba(30, 27, 24, 0.30);
+      --f-indigo: #2f4562;
+      --f-indigo-soft: rgba(47, 69, 98, 0.10);
+      --f-sienna: #973b1f;
+      --f-sienna-soft: rgba(151, 59, 31, 0.12);
+      --f-sage: #2e6d56;
+      --f-sage-soft: rgba(46, 109, 86, 0.12);
+      --f-ochre: #80540d;
+      --f-ochre-soft: rgba(128, 84, 13, 0.13);
+      --f-on-ink: #fbf8f2;
+      --f-serif: 'Newsreader', Georgia, serif;
+      --f-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --f-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+      color-scheme: dark;
+    }
+    :root:has(> head > meta[name="color-scheme"][content="light"]) {
+      color-scheme: light;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-folio-theme="daylight"]):not(:has(> head > meta[name="color-scheme"][content="light"])) {
+        --f-paper: #151412;
+        --f-plate: #1c1a17;
+        --f-band: #23201c;
+        --f-hover: #2d2924;
+        --f-ink: #ebe5d8;
+        --f-ink-soft: #bdb4a5;
+        --f-ink-muted: #938a7c;
+        --f-rule: rgba(235, 229, 216, 0.13);
+        --f-rule-strong: rgba(235, 229, 216, 0.28);
+        --f-indigo: #88a8cf;
+        --f-indigo-soft: rgba(136, 168, 207, 0.16);
+        --f-sienna: #eb8567;
+        --f-sienna-soft: rgba(235, 133, 103, 0.17);
+        --f-sage: #73ba9f;
+        --f-sage-soft: rgba(115, 186, 159, 0.16);
+        --f-ochre: #e3af54;
+        --f-ochre-soft: rgba(227, 175, 84, 0.16);
+        --f-on-ink: #151412;
+      }
+    }
+
+    :root[data-folio-theme="dusk"] {
+      color-scheme: dark;
+      --f-paper: #151412;
+      --f-plate: #1c1a17;
+      --f-band: #23201c;
+      --f-hover: #2d2924;
+      --f-ink: #ebe5d8;
+      --f-ink-soft: #bdb4a5;
+      --f-ink-muted: #938a7c;
+      --f-rule: rgba(235, 229, 216, 0.13);
+      --f-rule-strong: rgba(235, 229, 216, 0.28);
+      --f-indigo: #88a8cf;
+      --f-indigo-soft: rgba(136, 168, 207, 0.16);
+      --f-sienna: #eb8567;
+      --f-sienna-soft: rgba(235, 133, 103, 0.17);
+      --f-sage: #73ba9f;
+      --f-sage-soft: rgba(115, 186, 159, 0.16);
+      --f-ochre: #e3af54;
+      --f-ochre-soft: rgba(227, 175, 84, 0.16);
+      --f-on-ink: #151412;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { background: var(--f-paper); }
+    body {
+      min-height: 100vh;
+      background: var(--f-paper);
+      color: var(--f-ink);
+      font-family: var(--f-sans);
+      font-size: 0.9375rem;
+      line-height: 1.55;
+      accent-color: var(--f-sienna);
+      -webkit-font-smoothing: antialiased;
+    }
+    :where(button, a, input, select):focus-visible { outline: 2px solid var(--f-sienna); outline-offset: 2px; }
+    .skip-link { position: absolute; left: -9999px; top: 0.75rem; padding: 0.45rem 0.85rem; background: var(--f-ink); color: var(--f-on-ink); text-decoration: none; z-index: 50; }
+    .skip-link:focus { left: 0.75rem; }
+    .serif { font-family: var(--f-serif); text-wrap: balance; }
+    .mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+    .muted { color: var(--f-ink-muted); }
+    .soft { color: var(--f-ink-soft); }
+
+    .masthead {
+      position: sticky; top: 0; z-index: 20;
+      background: var(--f-paper);
+      border-bottom: 1px solid var(--f-rule-strong);
+      padding: 0.6rem 1.75rem;
+      display: flex; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }
+    .reg-mark { display: grid; grid-template-columns: 6px 6px; gap: 2.5px; }
+    .reg-dot { width: 6px; height: 6px; border-radius: 50%; }
+    .wordmark { font-family: var(--f-serif); font-size: 1.38rem; font-weight: 500; letter-spacing: -0.02em; line-height: 1; }
+    .edition-tag { font-family: var(--f-mono); font-size: 0.68rem; color: var(--f-ink-muted); padding-left: 0.65rem; border-left: 1px solid var(--f-rule-strong); }
+    .specimen-stamp { font-family: var(--f-mono); font-size: 0.7rem; color: var(--f-ink-soft); padding: 0.2rem 0.55rem; border: 1px solid var(--f-rule); background: var(--f-plate); }
+
+    .folio-nav, .seg-group { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--f-rule-strong); background: var(--f-plate); }
+    .nav-tab, .seg-btn {
+      min-block-size: 28px; border: none; border-right: 1px solid var(--f-rule); background: transparent;
+      color: var(--f-ink-soft); font: 500 0.74rem/1.1 var(--f-mono); padding: 0.4rem 0.72rem; cursor: pointer;
+      transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .nav-tab:last-child, .seg-btn:last-child { border-right: none; }
+    .nav-tab:hover, .seg-btn:hover { background: var(--f-hover); color: var(--f-ink); }
+    .nav-tab[aria-pressed="true"], .seg-btn[aria-pressed="true"] { background: var(--f-ink); color: var(--f-on-ink); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
+      min-block-size: 28px; padding: 0.3rem 0.68rem; border: 1px solid var(--f-rule-strong);
+      background: transparent; color: var(--f-ink-soft); font: 500 0.75rem/1.2 var(--f-sans); cursor: pointer;
+      transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .btn.mono { font-family: var(--f-mono); font-size: 0.72rem; }
+    .btn:hover:not(:disabled) { background: var(--f-hover); color: var(--f-ink); }
+    .btn.sienna { border-color: var(--f-sienna); background: var(--f-sienna-soft); color: var(--f-sienna); }
+    .btn.indigo { border-color: var(--f-indigo); background: var(--f-indigo-soft); color: var(--f-indigo); }
+
+    .control-strip {
+      max-width: 1420px; margin: 0 auto; padding: 0.5rem 1.75rem; border-bottom: 1px solid var(--f-rule);
+      display: flex; align-items: center; justify-content: space-between; gap: 0.65rem 1rem; flex-wrap: wrap;
+    }
+    .strip-group { display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }
+    .ctrl-label { display: inline-flex; align-items: center; gap: 0.42rem; color: var(--f-ink-soft); font-size: 0.78rem; }
+    .ctrl-select { min-block-size: 28px; font: 500 0.78rem/1.2 var(--f-sans); color: var(--f-ink); background: var(--f-plate); border: 1px solid var(--f-rule-strong); padding: 0.22rem 0.5rem; }
+    .telemetry-tag { font-family: var(--f-mono); font-size: 0.72rem; color: var(--f-ink-soft); padding: 0.18rem 0.5rem; border: 1px solid var(--f-rule); background: var(--f-plate); }
+
+    .broadsheet { max-width: 1420px; margin: 0 auto; padding: 1.35rem 1.75rem 3.25rem; }
+    .plate-header { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; padding-bottom: 0.45rem; margin-bottom: 0.9rem; border-bottom: 1px solid var(--f-rule-strong); }
+    .fig-id { font-family: var(--f-mono); font-size: 0.72rem; color: var(--f-ink-muted); }
+    .fig-note { font-family: var(--f-mono); font-size: 0.69rem; color: var(--f-ink-muted); }
+
+    .top-grid { display: grid; grid-template-columns: minmax(0, 1.14fr) minmax(400px, 0.92fr); border-bottom: 3px double var(--f-rule-strong); padding-bottom: 1.6rem; }
+    .col-left { padding-right: 1.75rem; border-right: 1px solid var(--f-rule); display: flex; flex-direction: column; gap: 1.2rem; min-width: 0; }
+    .col-right { padding-left: 1.75rem; display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+    .headline { font-family: var(--f-serif); font-size: clamp(1.32rem, 1.05rem + 0.85vw, 1.7rem); font-weight: 400; line-height: 1.22; }
+    .subhead { font-family: var(--f-serif); font-style: italic; font-size: 0.98rem; color: var(--f-ink-soft); margin-top: 0.25rem; text-wrap: pretty; }
+
+    .reading-bands { display: grid; grid-template-columns: minmax(0, 0.74fr) minmax(0, 1.36fr); gap: 1rem; align-items: start; }
+    .baseline-band { background: var(--f-band); border-left: 2.5px solid var(--f-indigo); padding: 0.85rem 0.95rem; display: flex; flex-direction: column; gap: 0.55rem; }
+    .utterance-band { background: var(--f-plate); border: 1px solid var(--f-rule); border-left: 2.5px solid var(--f-sienna); padding: 0.85rem 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
+    .utterance-item {
+      width: 100%; text-align: left; border: 1px solid var(--f-rule); background: var(--f-paper); padding: 0.6rem 0.75rem;
+      display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 0.6rem; cursor: pointer; color: inherit;
+    }
+    .utterance-item:hover { background: var(--f-hover); }
+    .utterance-item.is-focused { border-color: var(--f-sienna); background: var(--f-plate); box-shadow: inset 2.5px 0 0 var(--f-sienna); }
+    .utterance-prose { font-size: 0.9rem; line-height: 1.62; max-width: 64ch; text-wrap: pretty; }
+
+    .margin-note { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.9rem; align-items: center; padding: 0.8rem 1rem; background: var(--f-plate); border-top: 1px solid var(--f-rule); border-bottom: 1px solid var(--f-rule); border-left: 2.5px solid var(--f-ochre); }
+    .margin-prose { font-family: var(--f-serif); font-style: italic; font-size: 0.96rem; line-height: 1.48; }
+    .margin-math { font-family: var(--f-mono); font-size: 0.71rem; color: var(--f-ink-muted); margin-top: 0.28rem; }
+
+    .plate-box { background: var(--f-plate); border: 1px solid var(--f-rule); padding: 0.95rem 1.05rem; }
+    .highway { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.5rem; }
+    .hw-node { border: 1px solid var(--f-rule); background: var(--f-paper); padding: 0.55rem 0.6rem; text-align: left; color: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 0.16rem; }
+    .hw-node:hover { background: var(--f-hover); }
+    .glyph-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.7rem; }
+    .specimen-cell { border: 1px solid var(--f-rule); background: var(--f-paper); padding: 0.65rem 0.72rem; display: flex; flex-direction: column; gap: 0.45rem; }
+    .specimen-cell.is-selected { border-color: var(--f-sienna); box-shadow: inset 2.5px 0 0 var(--f-sienna); }
+    .key-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; padding: 0.65rem 0.75rem; border: 1px solid var(--f-rule); background: var(--f-band); font-size: 0.72rem; }
+    .lower-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.85fr); gap: 1.1rem; }
+
+    .tomo-rail { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; flex-wrap: wrap; padding: 0.65rem 0.9rem; margin-bottom: 1rem; background: var(--f-band); border: 1px solid var(--f-rule); }
+    .tomo-grid { display: grid; grid-template-columns: minmax(300px, 0.88fr) minmax(0, 1.24fr); gap: 1.25rem; align-items: start; }
+    .spine-row { width: 100%; border: none; border-bottom: 1px solid var(--f-rule); background: transparent; color: var(--f-ink); display: grid; grid-template-columns: 3.1rem 5.4rem minmax(0, 1fr) 4.2rem 3.8rem; gap: 0.45rem; align-items: center; padding: 0.3rem 0.75rem; text-align: left; cursor: pointer; min-block-size: 28px; }
+    .spine-row:hover { background: var(--f-hover); }
+    .spine-row.is-focus { background: var(--f-sienna-soft); box-shadow: inset 3px 0 0 var(--f-sienna); padding-block: 0.5rem; }
+    .spine-row.is-ghost { opacity: 0.48; }
+    .bar-track { height: 7px; background: var(--f-band); border: 1px solid var(--f-rule); overflow: hidden; }
+    .bar-fill { height: 100%; }
+    .kpi-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.55rem; border-top: 1px solid var(--f-rule); border-bottom: 1px solid var(--f-rule); padding: 0.65rem 0; }
+    .scout-strip { margin-top: 1.1rem; background: var(--f-plate); border: 1px solid var(--f-rule); padding: 0.95rem 1.05rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+    .scout-strip[hidden] { display: none; }
+
+    .taxonomy-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.85rem; }
+    .tax-col { background: var(--f-plate); border: 1px solid var(--f-rule); padding: 0.72rem 0.78rem; display: flex; flex-direction: column; gap: 0.4rem; }
+    .tax-item { width: 100%; min-block-size: 32px; border: 1px solid var(--f-rule); background: var(--f-paper); color: var(--f-ink); padding: 0.42rem 0.55rem; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 0.14rem; }
+    .tax-item:hover { background: var(--f-hover); }
+    .tax-item[aria-pressed="true"] { border-color: var(--f-sienna); background: var(--f-sienna-soft); box-shadow: inset 2.5px 0 0 var(--f-sienna); }
+    .spec-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem; }
+    .ink-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.65rem; }
+    .ink-swatch { border: 1px solid var(--f-rule); background: var(--f-paper); }
+    .ink-bar { height: 46px; border-bottom: 1px solid var(--f-rule); }
+    .is-hidden { display: none; }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .emerge { animation: folioRise 200ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    }
+    @keyframes folioRise { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    @media (max-width: 1100px) {
+      .top-grid, .lower-grid, .tomo-grid, .spec-grid, .scout-strip { grid-template-columns: 1fr; }
+      .col-left { padding-right: 0; border-right: none; border-bottom: 1px solid var(--f-rule); padding-bottom: 1.35rem; }
+      .col-right { padding-left: 0; padding-top: 1.25rem; }
+      .taxonomy-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 720px) {
+      .reading-bands, .highway, .glyph-trio, .key-grid, .kpi-strip, .ink-row, .taxonomy-grid { grid-template-columns: 1fr; }
+    }
+    @media (forced-colors: active) {
+      .plate-box, .baseline-band, .utterance-band, .margin-note, .tax-col { background: Canvas; color: CanvasText; border: 1px solid CanvasText; }
+      .nav-tab[aria-pressed="true"], .seg-btn[aria-pressed="true"], .tax-item[aria-pressed="true"] { background: Highlight; color: HighlightText; }
+      .btn, .tax-item, .utterance-item { border: 1px solid ButtonText; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-broadsheet">Skip to Folio broadsheet</a>
+
+  <header class="masthead">
+    <div class="brand">
+      <div class="reg-mark" aria-hidden="true">
+        <span class="reg-dot" style="background:var(--f-indigo);"></span>
+        <span class="reg-dot" style="background:var(--f-sienna);"></span>
+        <span class="reg-dot" style="background:var(--f-sage);"></span>
+        <span class="reg-dot" style="background:var(--f-ochre);"></span>
+      </div>
+      <span class="wordmark">KLens</span>
+      <span class="edition-tag">Folio · Standalone Mock</span>
+      <span class="specimen-stamp">1992 Presidential Debate · 5r · 7 voices</span>
+    </div>
+
+    <nav class="folio-nav" aria-label="Folio plates">
+      <button type="button" class="nav-tab" data-plate="broadsheet" aria-pressed="true">01 · Broadsheet</button>
+      <button type="button" class="nav-tab" data-plate="tomograph" aria-pressed="false">02 · Round Tomograph</button>
+      <button type="button" class="nav-tab" data-plate="atlas" aria-pressed="false">03 · Analytical Atlas</button>
+      <button type="button" class="nav-tab" data-plate="specimen" aria-pressed="false">04 · Specimen Key</button>
+    </nav>
+
+    <div class="strip-group">
+      <button type="button" id="themeBtn" class="btn mono" aria-pressed="false">☾ Dusk</button>
+    </div>
+  </header>
+
+  <div class="control-strip">
+    <div class="strip-group">
+      <button type="button" id="prevBtn" class="btn mono" aria-label="Previous round">◀</button>
+      <button type="button" id="nextBtn" class="btn mono" aria-label="Next round">▶</button>
+      <label class="ctrl-label" for="roundSlider">
+        <span class="mono muted" style="font-size:0.7rem;">Round</span>
+        <input id="roundSlider" type="range" min="0" max="4" step="1" value="2" style="width:104px;" />
+        <span id="roundLabel" class="mono" style="color:var(--f-sienna);font-weight:600;min-width:3rem;">R3/5</span>
+      </label>
+      <label class="ctrl-label" for="voiceSelect">
+        <span class="mono muted" style="font-size:0.7rem;">Voice</span>
+        <select id="voiceSelect" class="ctrl-select"></select>
+      </label>
+    </div>
+    <div id="telemetryRow" class="strip-group"></div>
+  </div>
+
+  <main id="main-broadsheet" class="broadsheet" tabindex="-1">
+    <section id="plate-broadsheet" class="emerge"></section>
+    <section id="plate-tomograph" class="emerge is-hidden"></section>
+    <section id="plate-atlas" class="emerge is-hidden"></section>
+    <section id="plate-specimen" class="emerge is-hidden"></section>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const DATA = {
+        title: "1992 Presidential Debate — Washington University, St. Louis",
+        subtitle: "Fiscal deficit discipline vs. jobs investment vs. independent structural reform",
+        speakers: [
+          { id: 0, name: "George H.W. Bush", short: "Bush", role: "Consensus Core", roleKey: "consensus", anchor: 0.72, uptake: 0.44, l2: 0.48, dK: 0.62, ally: 3, antipode: 1, antiDeg: 146 },
+          { id: 1, name: "Bill Clinton", short: "Clinton", role: "Contrarian Pole", roleKey: "contrarian", anchor: 0.68, uptake: 0.56, l2: -0.52, dK: 0.74, ally: 2, antipode: 0, antiDeg: 146 },
+          { id: 2, name: "Ross Perot", short: "Perot", role: "Orthogonal Voice (90°)", roleKey: "orthogonal", anchor: 0.88, uptake: 0.34, l2: 0.14, dK: 0.91, ally: 1, antipode: 0, antiDeg: 164 },
+          { id: 3, name: "Jim Lehrer", short: "Lehrer", role: "Procedural Chair", roleKey: "procedural", anchor: 0.55, uptake: 0.62, l2: 0.04, dK: 0.18, ally: 0, antipode: 2, antiDeg: 94 },
+        ],
+        basins: [
+          { id: 0, label: "Budget · Deficit", share: 0.36, terms: "deficit · debt · taxes · spending", x: -1.1, z: 0.9 },
+          { id: 1, label: "Economic · Healthcare", share: 0.41, terms: "jobs · investment · healthcare · growth", x: 1.0, z: 0.4 },
+          { id: 2, label: "Governance · Leadership", share: 0.23, terms: "character · trust · reform · cold war", x: -0.1, z: -1.1 },
+        ],
+        rounds: [
+          {
+            id: 1, spread: 0.731, rate: 0.0, l2: 0.94, kStar: 4.12, phase: "Factionalization", regime: "METASTABLE", pivot: false, pivotDeg: 0, basin: "Governance · Leadership",
+            pos: [{ sid: 0, x: -0.6, z: -0.7, spoken: true, pull: 0.48 }, { sid: 1, x: 0.7, z: 0.2, spoken: true, pull: 0.54 }, { sid: 2, x: -0.9, z: 0.8, spoken: true, pull: 0.72 }, { sid: 3, x: 0.0, z: -0.3, spoken: true, pull: 0.22 }],
+            utterances: [
+              { sid: 3, text: "For the first time in American television history, three candidates share the debate stage. What fundamentally separates each of you from the others?" },
+              { sid: 2, text: "I am not a career politician. If you want gridlock ended and the deficit faced honestly, the American people have to take ownership of the store." },
+              { sid: 1, text: "We need a new approach that puts people first—investing in jobs, education, and affordable healthcare instead of trickle-down economics." },
+              { sid: 0, text: "Experience and steady character matter when guiding a post-Cold War world while keeping taxes restrained and small business growing." },
+            ],
+          },
+          {
+            id: 2, spread: 0.774, rate: -0.048, l2: 0.972, kStar: 4.58, phase: "Migration", regime: "METASTABLE", pivot: true, pivotDeg: 38, basin: "Economic · Healthcare",
+            pos: [{ sid: 0, x: -0.8, z: 0.2, spoken: true, pull: 0.61 }, { sid: 1, x: 1.1, z: 0.5, spoken: true, pull: 0.71 }, { sid: 2, x: -1.0, z: 1.0, spoken: true, pull: 0.84 }, { sid: 3, x: 0.1, z: -0.2, spoken: false, pull: 0.24 }],
+            utterances: [
+              { sid: 1, text: "Twelve years of supply-side policy doubled the national debt while middle-class wages stagnated. Investment and training must lead recovery." },
+              { sid: 0, text: "Governor Clinton proposes spending plans that inevitably raise taxes on working families rather than capping mandatory federal spending." },
+              { sid: 2, text: "Both parties keep promising painless fixes while the four-trillion-dollar debt compounds every quarter. Look under the hood before arguing." },
+            ],
+          },
+          {
+            id: 3, spread: 0.824, rate: -0.065, l2: 1.012, kStar: 5.14, phase: "Dissent", regime: "DIVERGING", pivot: true, pivotDeg: 47, basin: "Budget · Deficit",
+            pos: [{ sid: 0, x: -0.9, z: 0.6, spoken: true, pull: 0.69 }, { sid: 1, x: 1.2, z: 0.7, spoken: true, pull: 0.82 }, { sid: 2, x: -1.3, z: 1.2, spoken: true, pull: 0.94 }, { sid: 3, x: 0.0, z: -0.4, spoken: true, pull: 0.28 }],
+            utterances: [
+              { sid: 2, text: "If there is a fairer way to balance the budget in five years, put it on the table—otherwise stop pretending minor tweaks close a $300B gap." },
+              { sid: 1, text: "You cannot balance the budget on the backs of working families without growing the economy and controlling healthcare costs simultaneously." },
+              { sid: 0, text: "We need line-item veto discipline and lower capital costs, not new federal bureaucracies that slow job creation." },
+            ],
+          },
+          {
+            id: 4, spread: 0.841, rate: -0.021, l2: 1.019, kStar: 5.36, phase: "Factionalization", regime: "DIVERGING", pivot: true, pivotDeg: 31, basin: "Economic · Healthcare",
+            pos: [{ sid: 0, x: -0.7, z: -0.4, spoken: true, pull: 0.64 }, { sid: 1, x: 1.1, z: 0.6, spoken: true, pull: 0.78 }, { sid: 2, x: -1.2, z: 1.0, spoken: false, pull: 0.86 }, { sid: 3, x: 0.1, z: -0.5, spoken: true, pull: 0.30 }],
+            utterances: [
+              { sid: 3, text: "Let us turn to healthcare costs and long-term economic competitiveness." },
+              { sid: 1, text: "Universal basic coverage paired with managed competition prevents employers from being crushed by runaway premiums." },
+              { sid: 0, text: "Malpractice reform and portable tax-credit insurance protect choice without government price controls." },
+            ],
+          },
+          {
+            id: 5, spread: 0.860, rate: -0.042, l2: 1.026, kStar: 5.58, phase: "Dissolution", regime: "DIVERGING", pivot: false, pivotDeg: 0, basin: "Economic · Healthcare",
+            pos: [{ sid: 0, x: -1.0, z: -0.8, spoken: true, pull: 0.71 }, { sid: 1, x: 1.2, z: 0.5, spoken: true, pull: 0.85 }, { sid: 2, x: -1.3, z: 1.1, spoken: true, pull: 0.92 }, { sid: 3, x: 0.0, z: -0.6, spoken: true, pull: 0.25 }],
+            utterances: [
+              { sid: 0, text: "In closing, trust and tested leadership in foreign and domestic crises remain the core choice before voters." },
+              { sid: 1, text: "This election is about change versus more of the same—rebuilding American jobs and opportunity from the ground up." },
+              { sid: 2, text: "If we pass this debt to our children, we fail our basic duty. Put the country ahead of party." },
+            ],
+          },
+        ],
+        atlas: [
+          { group: "01 · Space", items: [["Paths", "1.18× spread"], ["Fields", "3 basins · 92%"], ["Evolution", "5 rounds"], ["Telemetry", "3-step proj"], ["Diagnostic", "cos matrix"]] },
+          { group: "02 · Voices", items: [["Footprints", "4 silhouettes"], ["Ribbons", "PC3 spines"], ["Envelopes", "Ω overlap"], ["Geometry", "15 primitives"], ["Narrative", "NNLS conic"]] },
+          { group: "03 · Tensions", items: [["Triad", "164° / 90°"], ["Flow", "9 migrations"], ["Leverage", "ΔK* +0.91"], ["K-Channels", "K* 5.58"], ["Shortcut", "counterfactual"]] },
+          { group: "04 · Certify", items: [["Conformal", "|λ₂|=1.026"], ["Rigor", "WF 41%"], ["Integrity", "no ECP"], ["Basins", "v(x,y) field"], ["Spectrum", "λ₂..λ₅"]] },
+          { group: "05 · Bedrock", items: [["Applicability", "3-way n/a"], ["Placebos", "LOTO Q7"], ["Congruence", "Mantel ρ"], ["Encoder", "hybrid NLI"], ["Provenance", "14 papers"]] },
+        ],
+      };
+
+      const state = {
+        plate: "broadsheet",
+        roundIdx: 2,
+        focusSid: null,
+        orreryMode: "rounds",
+        prune: 25,
+        ww: "tension",
+        slab: 2,
+        scout: false,
+        atlasSel: "Triad",
+      };
+
+      const root = document.documentElement;
+      const metaScheme = document.querySelector('meta[name="color-scheme"]');
+      const themeBtn = document.getElementById("themeBtn");
+
+      function isDarkNow() {
+        if (root.dataset.folioTheme === "dusk") return true;
+        if (root.dataset.folioTheme === "daylight") return false;
+        return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      }
+
+      function syncThemeBtn() {
+        const dark = isDarkNow();
+        themeBtn.setAttribute("aria-pressed", dark ? "true" : "false");
+        themeBtn.textContent = dark ? "☀ Daylight" : "☾ Dusk";
+      }
+
+      themeBtn.addEventListener("click", () => {
+        const nextDark = !isDarkNow();
+        root.dataset.folioTheme = nextDark ? "dusk" : "daylight";
+        if (metaScheme) metaScheme.content = nextDark ? "dark" : "light";
+        try { localStorage.setItem("klens-folio-scheme", nextDark ? "dark" : "light"); } catch (_) {}
+        syncThemeBtn();
+      });
+      syncThemeBtn();
+
+      function inkForRole(roleKey) {
+        if (roleKey === "contrarian") return "var(--f-sienna)";
+        if (roleKey === "orthogonal") return "var(--f-ochre)";
+        if (roleKey === "procedural") return "var(--f-indigo)";
+        return "var(--f-sage)";
+      }
+
+      function polar(cx, cy, r, deg) {
+        const a = ((deg - 90) * Math.PI) / 180;
+        return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
+      }
+
+      function arc(cx, cy, r, start, sweep) {
+        const p0 = polar(cx, cy, r, start);
+        const p1 = polar(cx, cy, r, start + sweep);
+        return `M ${p0.x.toFixed(1)} ${p0.y.toFixed(1)} A ${r.toFixed(1)} ${r.toFixed(1)} 0 ${sweep > 180 ? 1 : 0} 1 ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+      }
+
+      function voiceGlyph(sp, spoken, size) {
+        const s = size || 44;
+        const c = s / 2;
+        const r = s * 0.37;
+        const ink = inkForRole(sp.roleKey);
+        const fill = spoken ? ink : "var(--f-paper)";
+        const dash = spoken ? "" : ' stroke-dasharray="2.4,2"';
+        const core = sp.roleKey === "contrarian"
+          ? `<polygon points="${c},${c - 7} ${c - 7},${c + 6} ${c + 7},${c + 6}" fill="${fill}" stroke="${ink}" stroke-width="1.6"${dash}/>`
+          : sp.roleKey === "orthogonal"
+            ? `<polygon points="${c},${c - 8} ${c + 3},${c - 3} ${c + 8},${c} ${c + 3},${c + 3} ${c},${c + 8} ${c - 3},${c + 3} ${c - 8},${c} ${c - 3},${c - 3}" fill="${fill}" stroke="${ink}" stroke-width="1.4"${dash}/>`
+            : `<circle cx="${c}" cy="${c}" r="6" fill="${fill}" stroke="${ink}" stroke-width="1.6"${dash}/>`;
+        return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" aria-hidden="true" style="display:block;flex-shrink:0;">` +
+          `<circle cx="${c}" cy="${c}" r="${(s * (0.18 + sp.uptake * 0.22)).toFixed(1)}" fill="${ink}" fill-opacity="0.14"/>` +
+          `<circle cx="${c}" cy="${c}" r="${r.toFixed(1)}" fill="none" stroke="var(--f-rule-strong)" stroke-width="0.8" stroke-dasharray="2,2.4"/>` +
+          `<path d="${arc(c, c, r, 0, 42 + sp.anchor * 295)}" fill="none" stroke="${ink}" stroke-width="1.9" stroke-linecap="round"/>` +
+          core + `</svg>`;
+      }
+
+      function renderControls() {
+        const r = DATA.rounds[state.roundIdx];
+        document.getElementById("roundSlider").value = String(state.roundIdx);
+        document.getElementById("roundLabel").textContent = `R${r.id}/${DATA.rounds.length}`;
+        document.getElementById("prevBtn").disabled = state.roundIdx <= 0;
+        document.getElementById("nextBtn").disabled = state.roundIdx >= DATA.rounds.length - 1;
+        const sel = document.getElementById("voiceSelect");
+        sel.innerHTML = `<option value="">All voices (room view)</option>` +
+          DATA.speakers.map((s) => `<option value="${s.id}"${state.focusSid === s.id ? " selected" : ""}>${s.name} · ${s.role}</option>`).join("");
+        document.getElementById("telemetryRow").innerHTML = `
+          <span class="telemetry-tag" style="color:${r.l2 >= 1 ? "var(--f-sienna)" : "var(--f-sage)"};">${r.regime}</span>
+          <span class="telemetry-tag">|λ₂| ${r.l2.toFixed(3)}</span>
+          <span class="telemetry-tag" style="color:var(--f-ochre);">K* ${r.kStar.toFixed(2)}</span>
+          <span class="telemetry-tag">D ${r.spread.toFixed(3)}</span>
+          <span class="telemetry-tag">${r.phase}</span>
+        `;
+      }
+
+      function buildAstrolabe() {
+        const cx = 270, cy = 230, rRim = 152, rIn = 136;
+        const pieces = [
+          `<circle cx="${cx}" cy="${cy}" r="${rRim}" fill="none" stroke="var(--f-rule)" stroke-dasharray="2,3"/>`,
+          `<circle cx="${cx}" cy="${cy}" r="${rIn}" fill="none" stroke="var(--f-rule)"/>`,
+        ];
+        if (state.orreryMode === "rounds") {
+          const pts = DATA.rounds.map((r, i) => {
+            const deg = -225 + (i / (DATA.rounds.length - 1)) * 270;
+            return { r, i, p: polar(cx, cy, rRim, deg), pin: polar(cx, cy, rIn, deg), cor: polar(cx, cy, rRim + 10 + (r.kStar / 6) * 34, deg), lbl: polar(cx, cy, rRim + 52, deg) };
+          });
+          for (let i = 1; i < pts.length; i++) {
+            const w = Math.min(1, Math.abs(pts[i].r.spread - pts[i - 1].r.spread) * 14 + (pts[i].r.pivot ? 0.45 : 0.15));
+            const op = (i === state.roundIdx || i - 1 === state.roundIdx) ? 0.88 : (w * 100 >= state.prune ? 0.44 : 0.08);
+            pieces.push(`<path d="M ${pts[i - 1].pin.x.toFixed(1)} ${pts[i - 1].pin.y.toFixed(1)} Q ${cx} ${cy} ${pts[i].pin.x.toFixed(1)} ${pts[i].pin.y.toFixed(1)}" fill="none" stroke="${pts[i].r.pivot ? "var(--f-ochre)" : "var(--f-sienna)"}" stroke-width="${(1.1 + w * 1.8).toFixed(1)}" stroke-opacity="${op.toFixed(2)}"/>`);
+          }
+          pts.forEach((n) => {
+            const act = n.i === state.roundIdx;
+            const ink = n.r.pivot ? "var(--f-ochre)" : n.r.l2 >= 1 ? "var(--f-sienna)" : "var(--f-indigo)";
+            pieces.push(`<line x1="${n.p.x.toFixed(1)}" y1="${n.p.y.toFixed(1)}" x2="${n.cor.x.toFixed(1)}" y2="${n.cor.y.toFixed(1)}" stroke="${ink}" stroke-width="${act ? 2.4 : 1.5}"/>`);
+            if (act) pieces.push(`<circle cx="${n.p.x.toFixed(1)}" cy="${n.p.y.toFixed(1)}" r="10.5" fill="var(--f-sienna-soft)" stroke="var(--f-sienna)" stroke-width="1.5"/>`);
+            pieces.push(`<g data-pick-round="${n.i}" style="cursor:pointer;"><circle cx="${n.p.x.toFixed(1)}" cy="${n.p.y.toFixed(1)}" r="${act ? 5.6 : 4.2}" fill="${ink}" stroke="var(--f-plate)" stroke-width="1.4"/><circle cx="${n.p.x.toFixed(1)}" cy="${n.p.y.toFixed(1)}" r="14" fill="transparent"/></g>`);
+            pieces.push(`<text x="${n.lbl.x.toFixed(1)}" y="${(n.lbl.y + 3).toFixed(1)}" text-anchor="middle" font-family="var(--f-mono)" font-size="10" fill="${act ? "var(--f-sienna)" : "var(--f-ink-muted)"}">R${n.r.id}${n.r.pivot ? "★" : ""}</text>`);
+          });
+          const cur = DATA.rounds[state.roundIdx];
+          pieces.push(`<text x="${cx}" y="${cy - 6}" text-anchor="middle" font-family="var(--f-serif)" font-size="17" fill="var(--f-ink)">Round ${cur.id}</text>`);
+          pieces.push(`<text x="${cx}" y="${cy + 14}" text-anchor="middle" font-family="var(--f-mono)" font-size="10.5" fill="var(--f-ink-soft)">|λ₂| ${cur.l2.toFixed(3)} · K* ${cur.kStar.toFixed(2)}</text>`);
+        } else {
+          const pts = DATA.speakers.map((sp, i) => {
+            const deg = -210 + (i / (DATA.speakers.length - 1)) * 240;
+            return { sp, p: polar(cx, cy, rRim, deg), pin: polar(cx, cy, rIn, deg), lbl: polar(cx, cy, rRim + 42, deg) };
+          });
+          pts.forEach((a) => {
+            const anti = pts.find((x) => x.sp.id === a.sp.antipode);
+            const ally = pts.find((x) => x.sp.id === a.sp.ally);
+            if (anti && a.sp.id < anti.sp.id) pieces.push(`<path d="M ${a.pin.x.toFixed(1)} ${a.pin.y.toFixed(1)} Q ${cx} ${cy} ${anti.pin.x.toFixed(1)} ${anti.pin.y.toFixed(1)}" fill="none" stroke="var(--f-sienna)" stroke-width="2" stroke-opacity="0.72"/>`);
+            if (ally && a.sp.id < ally.sp.id) pieces.push(`<path d="M ${a.pin.x.toFixed(1)} ${a.pin.y.toFixed(1)} Q ${cx} ${cy} ${ally.pin.x.toFixed(1)} ${ally.pin.y.toFixed(1)}" fill="none" stroke="var(--f-sage)" stroke-width="1.6" stroke-dasharray="4,2.5" stroke-opacity="0.65"/>`);
+          });
+          pts.forEach((n) => {
+            const act = state.focusSid === n.sp.id;
+            const ink = inkForRole(n.sp.roleKey);
+            if (act) pieces.push(`<circle cx="${n.p.x.toFixed(1)}" cy="${n.p.y.toFixed(1)}" r="10.5" fill="var(--f-sienna-soft)" stroke="var(--f-sienna)" stroke-width="1.5"/>`);
+            pieces.push(`<g data-pick-voice="${n.sp.id}" style="cursor:pointer;"><circle cx="${n.p.x.toFixed(1)}" cy="${n.p.y.toFixed(1)}" r="5.2" fill="${ink}" stroke="var(--f-plate)" stroke-width="1.4"/><circle cx="${n.p.x.toFixed(1)}" cy="${n.p.y.toFixed(1)}" r="14" fill="transparent"/></g>`);
+            pieces.push(`<text x="${n.lbl.x.toFixed(1)}" y="${(n.lbl.y + 3).toFixed(1)}" text-anchor="middle" font-family="var(--f-mono)" font-size="10" fill="${act ? "var(--f-sienna)" : "var(--f-ink-soft)"}">${n.sp.short}</text>`);
+          });
+          pieces.push(`<text x="${cx}" y="${cy}" text-anchor="middle" font-family="var(--f-serif)" font-size="17" fill="var(--f-ink)">Voices Map</text>`);
+        }
+        return `<svg width="100%" viewBox="0 0 540 450" role="img" aria-label="Deliberation Astrolabe"><title>Deliberation Astrolabe</title>${pieces.join("")}</svg>`;
+      }
+
+      function renderBroadsheet() {
+        const r = DATA.rounds[state.roundIdx];
+        const foc = state.focusSid !== null ? DATA.speakers.find((s) => s.id === state.focusSid) : null;
+        const marginText = foc
+          ? `${foc.name} registers as ${foc.role}, carrying LOO channel leverage +${foc.dK.toFixed(2)} and ${foc.antiDeg}° opposition against ${DATA.speakers[foc.antipode].short}.`
+          : `Round ${r.id} sits in ${r.phase} phase near “${r.basin}”${r.pivot ? ` with a ${r.pivotDeg}° reframing pivot` : ""}, holding ${r.kStar.toFixed(2)} active reasoning channels.`;
+        const marginMath = foc
+          ? `Voice ${foc.short} · λ₂ loading ${foc.l2.toFixed(2)} · ΔK* +${foc.dK.toFixed(2)} · anchoring ${foc.anchor.toFixed(2)}`
+          : `R${r.id}/5 · Spread D ${r.spread.toFixed(3)} · |λ₂| ${r.l2.toFixed(3)} · K* ${r.kStar.toFixed(2)} · rate ${r.rate.toFixed(3)}`;
+
+        document.getElementById("plate-broadsheet").innerHTML = `
+          <div class="top-grid">
+            <div class="col-left">
+              <div>
+                <div class="plate-header">
+                  <span class="fig-id">FIG. 01 · Deliberation Transcript &amp; Human Marginalia</span>
+                  <span class="fig-note">Round ${r.id} of 5 · Standalone Reference</span>
+                </div>
+                <h1 class="headline">${DATA.title}</h1>
+                <p class="subhead">${DATA.subtitle}</p>
+              </div>
+              <div class="reading-bands">
+                <div class="baseline-band">
+                  <strong style="font-size:0.78rem;color:var(--f-indigo);">Room Baseline · R1 → R${r.id}</strong>
+                  <p class="soft" style="font-size:0.84rem;line-height:1.58;">Spread moved from <strong class="mono">0.731</strong> to <strong class="mono">${r.spread.toFixed(3)}</strong> across 3 semantic basins. Current phase is <strong>${r.phase}</strong>.</p>
+                  <div class="mono muted" style="font-size:0.7rem;border-top:1px solid var(--f-rule);padding-top:0.45rem;">Basin center: ${r.basin}<br/>Pivots: R2★, R3★, R4★</div>
+                </div>
+                <div class="utterance-band">
+                  <div style="display:flex;justify-content:space-between;align-items:baseline;">
+                    <strong style="font-size:0.78rem;color:var(--f-sienna);">Round ${r.id} Voices &amp; Utterances</strong>
+                    <span class="mono muted" style="font-size:0.69rem;">Click any voice to focus</span>
+                  </div>
+                  ${r.utterances.map((u) => {
+                    const sp = DATA.speakers[u.sid];
+                    const isF = state.focusSid === sp.id;
+                    return `<button type="button" class="utterance-item${isF ? " is-focused" : ""}" data-pick-voice="${sp.id}" aria-pressed="${isF ? "true" : "false"}">
+                      ${voiceGlyph(sp, true, 34)}
+                      <div><div style="display:flex;justify-content:space-between;gap:0.5rem;margin-bottom:0.18rem;"><strong style="font-size:0.84rem;">${sp.name}</strong><span class="mono muted" style="font-size:0.69rem;">${sp.role}</span></div><p class="utterance-prose">${u.text}</p></div>
+                    </button>`;
+                  }).join("")}
+                </div>
+              </div>
+              <div class="margin-note" aria-live="polite">
+                <div><div class="margin-prose">${marginText}</div><div class="margin-math">${marginMath}</div></div>
+                <button type="button" class="btn sienna" data-go-plate="tomograph">Inspect R${r.id} Sheet ↘</button>
+              </div>
+              <div class="plate-box" style="display:flex;flex-direction:column;gap:0.8rem;">
+                <div class="plate-header" style="margin-bottom:0;padding-bottom:0.4rem;">
+                  <span class="fig-id">FIG. 03 · Deliberation Flow Highway &amp; Voice Specimens</span>
+                  <span class="fig-note">Olah Highway × Lupi Glyphs</span>
+                </div>
+                <div class="highway">
+                  <button type="button" class="hw-node" data-go-plate="atlas"><span class="mono muted" style="font-size:0.65rem;">01 · Spread</span><strong class="mono" style="color:var(--f-indigo);">0.73 → ${r.spread.toFixed(2)}</strong><span class="soft" style="font-size:0.71rem;">Paths</span></button>
+                  <button type="button" class="hw-node" data-go-plate="atlas"><span class="mono muted" style="font-size:0.65rem;">02 · Channels</span><strong class="mono" style="color:var(--f-ochre);">K* ${r.kStar.toFixed(2)}</strong><span class="soft" style="font-size:0.71rem;">K-Channels</span></button>
+                  <button type="button" class="hw-node" data-go-plate="atlas"><span class="mono muted" style="font-size:0.65rem;">03 · Operator</span><strong class="mono" style="color:${r.l2 >= 1 ? "var(--f-sienna)" : "var(--f-sage)"};">|λ₂| ${r.l2.toFixed(3)}</strong><span class="soft" style="font-size:0.71rem;">Spectrum</span></button>
+                  <button type="button" class="hw-node" data-go-plate="atlas"><span class="mono muted" style="font-size:0.65rem;">04 · Bound</span><strong class="mono">${r.l2 >= 1 ? "Uncert." : "18r"}</strong><span class="soft" style="font-size:0.71rem;">Conformal</span></button>
+                  <button type="button" class="hw-node" data-go-plate="atlas"><span class="mono muted" style="font-size:0.65rem;">05 · Phase</span><strong class="mono">${r.phase}</strong><span class="soft" style="font-size:0.71rem;">Integrity</span></button>
+                </div>
+                <div class="glyph-trio">
+                  ${DATA.speakers.slice(0, 3).map((sp) => {
+                    const pos = r.pos.find((p) => p.sid === sp.id);
+                    const isF = state.focusSid === sp.id;
+                    return `<div class="specimen-cell${isF ? " is-selected" : ""}">
+                      <button type="button" data-pick-voice="${sp.id}" style="border:none;background:transparent;display:flex;align-items:center;gap:0.55rem;text-align:left;cursor:pointer;color:inherit;">
+                        ${voiceGlyph(sp, pos && pos.spoken, 48)}
+                        <div><strong style="font-size:0.84rem;">${sp.short}</strong><div class="mono muted" style="font-size:0.68rem;">${sp.role}</div><div class="mono soft" style="font-size:0.67rem;">${pos && pos.spoken ? "Spoken R" + r.id : "Silent carry"} · ΔK* +${sp.dK.toFixed(2)}</div></div>
+                      </button>
+                    </div>`;
+                  }).join("")}
+                </div>
+              </div>
+            </div>
+            <div class="col-right">
+              <div class="plate-header" style="margin-bottom:0;">
+                <span class="fig-id">FIG. 02 · Deliberation Astrolabe</span>
+                <div class="seg-group">
+                  <button type="button" class="seg-btn" data-orrery="rounds" aria-pressed="${state.orreryMode === "rounds" ? "true" : "false"}">Rounds</button>
+                  <button type="button" class="seg-btn" data-orrery="voices" aria-pressed="${state.orreryMode === "voices" ? "true" : "false"}">Voices</button>
+                </div>
+              </div>
+              <div class="plate-box">
+                ${buildAstrolabe()}
+                <div style="display:flex;justify-content:space-between;align-items:center;padding-top:0.55rem;border-top:1px solid var(--f-rule);flex-wrap:wrap;gap:0.5rem;">
+                  <span class="mono soft" style="font-size:0.71rem;">Click rim node to scrub or focus</span>
+                  <label class="ctrl-label"><span class="mono" style="font-size:0.7rem;">Prune</span><input id="pruneSlider" type="range" min="0" max="80" step="5" value="${state.prune}" style="width:88px;"/><span class="mono" style="color:var(--f-sienna);font-weight:600;">≥ ${state.prune}%</span></label>
+                </div>
+              </div>
+              <div class="key-grid">
+                <div><strong class="mono" style="color:var(--f-sienna);">— Divergence</strong><div class="muted">Opposition &amp; pull</div></div>
+                <div><strong class="mono" style="color:var(--f-sage);">-- Equilibrium</strong><div class="muted">Convergence &amp; allies</div></div>
+                <div><strong class="mono" style="color:var(--f-ochre);">● Landmarks</strong><div class="muted">Pivots ★ · K* · 90°</div></div>
+                <div><strong class="mono" style="color:var(--f-indigo);">○ Structure</strong><div class="muted">Baseline &amp; operator</div></div>
+              </div>
+            </div>
+          </div>
+          <div style="padding-top:1.45rem;">
+            <div class="plate-header"><span class="fig-id">FIG. 04 · Coalition Basin Mass Waterfall</span><span class="fig-note">Topic share across all 5 rounds</span></div>
+            <div class="plate-box" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;">
+              ${DATA.basins.map((b) => `<div><div style="display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:0.25rem;"><strong>${b.label}</strong><span class="mono muted">${Math.round(b.share * 100)}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.round(b.share * 100)}%;background:var(--f-indigo);"></div></div><div class="mono muted" style="font-size:0.68rem;margin-top:0.3rem;">${b.terms}</div></div>`).join("")}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderTomograph() {
+        const r = DATA.rounds[state.roundIdx];
+        const minPull = state.ww === "outlier" ? 0.65 : state.ww === "tension" ? 0.35 : 0.0;
+        const sx = (v) => 42 + ((v + 1.6) / 3.2) * 436;
+        const sy = (v) => 255 - ((v + 1.5) / 3.0) * 215;
+
+        const sliceSvg = `<svg width="100%" viewBox="0 0 520 290" role="img" aria-label="Round ${r.id} orthographic slice">` +
+          `<rect x="42" y="34" width="436" height="221" fill="var(--f-paper)" stroke="var(--f-rule)"/>` +
+          DATA.basins.map((b) => `<circle cx="${sx(b.x).toFixed(1)}" cy="${sy(b.z).toFixed(1)}" r="${(26 + b.share * 56).toFixed(1)}" fill="var(--f-indigo-soft)" stroke="var(--f-indigo)" stroke-dasharray="3,2.5"/><text x="${sx(b.x).toFixed(1)}" y="${(sy(b.z) - 34 - b.share * 56).toFixed(1)}" text-anchor="middle" font-family="var(--f-mono)" font-size="9" fill="var(--f-ink-muted)">${b.label}</text>`).join("") +
+          r.pos.map((p) => {
+            const sp = DATA.speakers[p.sid];
+            const op = (state.focusSid === sp.id || p.pull >= minPull) ? 1.0 : 0.22;
+            const ink = inkForRole(sp.roleKey);
+            return `<g data-pick-voice="${sp.id}" opacity="${op}" style="cursor:pointer;"><circle cx="${sx(p.x).toFixed(1)}" cy="${sy(p.z).toFixed(1)}" r="6" fill="${p.spoken ? ink : "var(--f-plate)"}" stroke="${ink}" stroke-width="1.8"${p.spoken ? "" : ' stroke-dasharray="2.2,1.8"'}/><text x="${(sx(p.x) + 9).toFixed(1)}" y="${(sy(p.z) + 3.5).toFixed(1)}" font-family="var(--f-sans)" font-size="11" fill="var(--f-ink)">${sp.short}</text></g>`;
+          }).join("") +
+          `<text x="50" y="49" font-family="var(--f-mono)" font-size="9" fill="var(--f-ink-muted)">0° Orthographic Slice · PC1 × PC2 · Window: ${state.ww}</text></svg>`;
+
+        document.getElementById("plate-tomograph").innerHTML = `
+          <div class="plate-header"><span class="fig-id">PLATE 02 · Round Tomograph &amp; 0° Pull-Out Specimen Sheet</span><span class="fig-note">Furnas DOI + McGuffin pull-out + WW/WL caliper</span></div>
+          <div class="tomo-rail">
+            <div class="strip-group"><span class="mono muted" style="font-size:0.7rem;">WW/WL Contrast</span><div class="seg-group">${["survey", "tension", "outlier"].map((w) => `<button type="button" class="seg-btn" data-ww="${w}" aria-pressed="${state.ww === w ? "true" : "false"}">${w[0].toUpperCase() + w.slice(1)}</button>`).join("")}</div></div>
+            <div class="strip-group"><span class="mono muted" style="font-size:0.7rem;">Slab Δr</span><div class="seg-group">${[0, 1, 2, 99].map((d) => `<button type="button" class="seg-btn" data-slab="${d}" aria-pressed="${state.slab === d ? "true" : "false"}">${d === 99 ? "All" : "±" + d}</button>`).join("")}</div></div>
+            <button type="button" id="scoutToggle" class="btn mono" aria-expanded="${state.scout ? "true" : "false"}">${state.scout ? "Hide MPR Scout ▲" : "MPR Scout Strip ▼"}</button>
+          </div>
+          <div class="tomo-grid">
+            <div class="plate-box" style="padding:0;">
+              <div style="padding:0.65rem 0.75rem;border-bottom:1px solid var(--f-rule);"><span class="serif" style="font-size:1.02rem;">Furnas DOI Round Spine</span></div>
+              ${DATA.rounds.map((row, i) => {
+                const ghost = state.slab < 99 && Math.abs(i - state.roundIdx) > state.slab && !row.pivot && i !== 0 && i !== 4;
+                return `<button type="button" class="spine-row${i === state.roundIdx ? " is-focus" : ""}${ghost ? " is-ghost" : ""}" data-pick-round="${i}" aria-pressed="${i === state.roundIdx ? "true" : "false"}">
+                  <span class="mono">R${row.id}${row.pivot ? "★" : ""}</span>
+                  <span class="mono muted" style="font-size:0.68rem;">${row.phase}</span>
+                  <span class="bar-track"><span class="bar-fill" style="display:block;width:${Math.round((row.spread / 0.9) * 100)}%;background:${row.pivot ? "var(--f-ochre)" : "var(--f-sienna)"};"></span></span>
+                  <span class="mono" style="font-size:0.7rem;text-align:right;">D ${row.spread.toFixed(2)}</span>
+                  <span class="mono muted" style="font-size:0.69rem;text-align:right;">K* ${row.kStar.toFixed(1)}</span>
+                </button>`;
+              }).join("")}
+            </div>
+            <div class="plate-box" style="border-top:2.5px solid var(--f-sienna);display:flex;flex-direction:column;gap:0.85rem;">
+              <div><div class="mono muted" style="font-size:0.69rem;">McGuffin 0° Pull-Out Sheet</div><h2 class="serif" style="font-size:1.3rem;font-weight:400;">Round ${r.id} · ${r.basin}</h2></div>
+              <div class="kpi-strip">
+                <div><div class="muted" style="font-size:0.7rem;">Spread D</div><strong class="mono">${r.spread.toFixed(3)}</strong></div>
+                <div><div class="muted" style="font-size:0.7rem;">Rate r</div><strong class="mono">${r.rate.toFixed(3)}</strong></div>
+                <div><div class="muted" style="font-size:0.7rem;">Koopman |λ₂|</div><strong class="mono" style="color:${r.l2 >= 1 ? "var(--f-sienna)" : "var(--f-sage)"};">${r.l2.toFixed(3)}</strong></div>
+                <div><div class="muted" style="font-size:0.7rem;">Channels K*</div><strong class="mono" style="color:var(--f-ochre);">${r.kStar.toFixed(2)}</strong></div>
+                <div><div class="muted" style="font-size:0.7rem;">Phase</div><strong class="mono">${r.phase}</strong></div>
+              </div>
+              ${sliceSvg}
+            </div>
+          </div>
+          <div class="scout-strip"${state.scout ? "" : " hidden"}>
+            <div>
+              <div class="plate-header" style="margin-bottom:0.5rem;"><span class="fig-id">Coronal Scout · Voice × Round Tension</span></div>
+              ${DATA.speakers.map((sp) => `<div style="display:grid;grid-template-columns:72px repeat(5,1fr);gap:3px;margin-bottom:3px;align-items:center;"><span class="mono soft" style="font-size:0.69rem;">${sp.short}</span>${DATA.rounds.map((row, t) => {
+                const p = row.pos.find((x) => x.sid === sp.id);
+                const bg = p && p.spoken ? `color-mix(in oklab, var(--f-sienna) ${Math.round(18 + p.pull * 68)}%, var(--f-paper))` : "var(--f-band)";
+                return `<button type="button" data-pick-round="${t}" style="min-block-size:20px;border:${t === state.roundIdx ? "1.5px solid var(--f-ink)" : "1px solid var(--f-rule)"};background:${bg};cursor:pointer;" aria-label="${sp.short} Round ${row.id}"></button>`;
+              }).join("")}</div>`).join("")}
+            </div>
+            <div>
+              <div class="plate-header" style="margin-bottom:0.5rem;"><span class="fig-id">Sagittal Scout · Phase Trajectory</span></div>
+              <p class="soft" style="font-size:0.8rem;">Click any cell in the Coronal or Sagittal scout to synchronize the 0° pull-out sheet and Furnas DOI spine across integer rounds.</p>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderAtlas() {
+        document.getElementById("plate-atlas").innerHTML = `
+          <div class="plate-header"><span class="fig-id">PLATE 03 · Analytical Atlas &amp; Epistemic Bedrock (25 Plates)</span><span class="fig-note">Catalogtree 5-family matrix</span></div>
+          <div class="taxonomy-grid">
+            ${DATA.atlas.map((col) => `<div class="tax-col"><div class="serif" style="font-size:1rem;padding-bottom:0.35rem;border-bottom:1px solid var(--f-rule-strong);">${col.group}</div>${col.items.map(([name, res]) => `<button type="button" class="tax-item" data-atlas="${name}" aria-pressed="${state.atlasSel === name ? "true" : "false"}"><strong style="font-size:0.8rem;">${name}</strong><span class="mono muted" style="font-size:0.68rem;">${res}</span></button>`).join("")}</div>`).join("")}
+          </div>
+          <div class="plate-box" style="margin-top:1.1rem;">
+            <span class="mono muted" style="font-size:0.7rem;">Selected Analytical Plate</span>
+            <h2 class="serif" style="font-size:1.3rem;font-weight:400;margin-bottom:0.4rem;">${state.atlasSel}</h2>
+            <p class="soft" style="font-size:0.84rem;max-width:68ch;">In the live KLens Folio bundle (<code>klens ui --surface folio</code> or <code>/api/v1/analyses/{id}/folio</code>), selecting any of these 25 plates renders the full interactive KLens SVG visualization directly in native Archival Cotton (Daylight) or Dusk Folio inks with Compact / Dossier density toggle and 1-click SVG export.</p>
+          </div>
+        `;
+      }
+
+      function renderSpecimen() {
+        document.getElementById("plate-specimen").innerHTML = `
+          <div class="plate-header"><span class="fig-id">PLATE 04 · Archival Cotton Four-Ink Key &amp; Voice Glyph Anatomy</span><span class="fig-note">WCAG AA dual-theme contract</span></div>
+          <div class="spec-grid">
+            <div class="plate-box" style="display:flex;flex-direction:column;gap:0.85rem;">
+              <h2 class="serif" style="font-size:1.22rem;font-weight:400;">Four-Ink Deliberation Palette</h2>
+              <div class="ink-row">
+                <div class="ink-swatch"><div class="ink-bar" style="background:var(--f-indigo);"></div><div style="padding:0.45rem 0.55rem;font-size:0.72rem;"><strong class="mono">Iron-Gall</strong><div class="muted">Baseline · Operator</div></div></div>
+                <div class="ink-swatch"><div class="ink-bar" style="background:var(--f-sienna);"></div><div style="padding:0.45rem 0.55rem;font-size:0.72rem;"><strong class="mono">Burnt Sienna</strong><div class="muted">Focus · Divergence</div></div></div>
+                <div class="ink-swatch"><div class="ink-bar" style="background:var(--f-sage);"></div><div style="padding:0.45rem 0.55rem;font-size:0.72rem;"><strong class="mono">Verdigris</strong><div class="muted">Consensus · Allies</div></div></div>
+                <div class="ink-swatch"><div class="ink-bar" style="background:var(--f-ochre);"></div><div style="padding:0.45rem 0.55rem;font-size:0.72rem;"><strong class="mono">Raw Ochre</strong><div class="muted">Pivots ★ · K* · 90°</div></div></div>
+              </div>
+              <div style="border-top:1px solid var(--f-rule);padding-top:0.7rem;display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;font-size:0.78rem;">
+                <div><div class="serif" style="font-size:1.2rem;">Newsreader Editorial</div><div class="muted">Titles, headlines, italic marginalia</div></div>
+                <div><div class="mono" style="font-size:0.92rem;">JetBrains Mono · |λ₂| 1.026</div><div class="muted">Tabular coordinates, K*, bounds</div></div>
+              </div>
+            </div>
+            <div class="plate-box" style="display:flex;flex-direction:column;gap:0.7rem;">
+              <h2 class="serif" style="font-size:1.22rem;font-weight:400;">Anatomy of a KLens Voice Glyph</h2>
+              <svg width="100%" viewBox="0 0 460 175" role="img" aria-label="KLens Voice Glyph anatomy">
+                <title>KLens Voice Glyph anatomy</title>
+                <circle cx="100" cy="88" r="44" fill="var(--f-sienna)" fill-opacity="0.14"/>
+                <circle cx="100" cy="88" r="32" fill="none" stroke="var(--f-rule-strong)" stroke-dasharray="2.5,2.5"/>
+                <path d="${arc(100, 88, 32, 0, 260)}" fill="none" stroke="var(--f-sienna)" stroke-width="2.4" stroke-linecap="round"/>
+                <polygon points="100,74 87,98 113,98" fill="var(--f-sienna)" stroke="var(--f-paper)" stroke-width="1.6"/>
+                <g font-family="var(--f-mono)" font-size="9.5" fill="var(--f-ink)" stroke="var(--f-rule-strong)" stroke-width="0.8">
+                  <line x1="130" y1="68" x2="190" y2="48"/><text x="196" y="51" stroke="none">1. Outer arc = prior anchoring a</text>
+                  <line x1="114" y1="88" x2="190" y2="88"/><text x="196" y="91" stroke="none">2. Core = ● consensus · ▲ 180° · ✦ 90°</text>
+                  <line x1="136" y1="114" x2="190" y2="128"/><text x="196" y="131" stroke="none">3. Halo = uptake u · Hollow = silent carry</text>
+                </g>
+              </svg>
+            </div>
+          </div>
+        `;
+      }
+
+      function render() {
+        renderControls();
+        ["broadsheet", "tomograph", "atlas", "specimen"].forEach((p) => {
+          document.getElementById("plate-" + p).classList.toggle("is-hidden", state.plate !== p);
+        });
+        document.querySelectorAll(".nav-tab").forEach((b) => b.setAttribute("aria-pressed", b.dataset.plate === state.plate ? "true" : "false"));
+        if (state.plate === "broadsheet") renderBroadsheet();
+        else if (state.plate === "tomograph") renderTomograph();
+        else if (state.plate === "atlas") renderAtlas();
+        else renderSpecimen();
+      }
+
+      document.querySelectorAll(".nav-tab").forEach((b) => b.addEventListener("click", () => { state.plate = b.dataset.plate; render(); }));
+      document.getElementById("prevBtn").addEventListener("click", () => { if (state.roundIdx > 0) { state.roundIdx--; render(); } });
+      document.getElementById("nextBtn").addEventListener("click", () => { if (state.roundIdx < DATA.rounds.length - 1) { state.roundIdx++; render(); } });
+      document.getElementById("roundSlider").addEventListener("input", (e) => { state.roundIdx = Number(e.target.value); render(); });
+      document.getElementById("voiceSelect").addEventListener("change", (e) => { state.focusSid = e.target.value === "" ? null : Number(e.target.value); render(); });
+
+      document.body.addEventListener("click", (e) => {
+        const el = e.target.closest("[data-pick-round],[data-pick-voice],[data-go-plate],[data-orrery],[data-ww],[data-slab],[data-atlas],#scoutToggle");
+        if (!el) return;
+        if (el.dataset.pickRound != null) state.roundIdx = Number(el.dataset.pickRound);
+        else if (el.dataset.pickVoice != null) {
+          const sid = Number(el.dataset.pickVoice);
+          state.focusSid = state.focusSid === sid ? null : sid;
+        }
+        else if (el.dataset.goPlate) state.plate = el.dataset.goPlate;
+        else if (el.dataset.orrery) state.orreryMode = el.dataset.orrery;
+        else if (el.dataset.ww) state.ww = el.dataset.ww;
+        else if (el.dataset.slab) state.slab = Number(el.dataset.slab);
+        else if (el.dataset.atlas) state.atlasSel = el.dataset.atlas;
+        else if (el.id === "scoutToggle") state.scout = !state.scout;
+        render();
+      });
+
+      document.body.addEventListener("input", (e) => {
+        if (e.target && e.target.id === "pruneSlider") {
+          state.prune = Number(e.target.value);
+          renderBroadsheet();
+        }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

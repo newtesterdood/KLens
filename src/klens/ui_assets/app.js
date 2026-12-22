@@ -167,6 +167,7 @@
       triad: "Triad",
       flow: "Flow",
       leverage: "Leverage",
+      channels: "K-Channels",
       shortcut: "Shortcut",
       conformal: "Conformal",
       rigor: "Rigor",
@@ -473,6 +474,8 @@
           </button>
           <button type="button" class="tb-pill tb-pill-btn tb-pill-mono" id="klens-pill-lambda" title="Subdominant Koopman eigenvalue |λ₂|">|λ₂| = —</button>
           <span class="tb-pill tb-pill-mono" id="klens-pill-wf">WF = —</span>
+          <button type="button" class="tb-pill tb-pill-btn" id="klens-btn-folio" title="Switch to the parallel KLens Folio Archival Cotton reading room"><span class="lbl-full">Folio ↗</span><span class="lbl-short">Folio</span></button>
+          <button type="button" class="tb-pill tb-pill-btn" id="klens-btn-journey" title="Switch to the 3D Topological Journey Map"><span class="lbl-full">Journey ↗</span><span class="lbl-short">Journey</span></button>
           <button type="button" class="tb-pill tb-pill-btn" id="klens-btn-provenance" aria-haspopup="dialog"><span class="lbl-full">Provenance</span><span class="lbl-short">Prov</span></button>
           <button type="button" class="tb-pill tb-pill-btn" id="klens-btn-copy-cli"><span class="lbl-full">Copy CLI</span><span class="lbl-short">CLI</span></button>
           <button
@@ -602,6 +605,8 @@
     const alertsCloseBtn = root.querySelector("#klens-alerts-close");
     const lambdaPill = root.querySelector("#klens-pill-lambda");
     const wfPill = root.querySelector("#klens-pill-wf");
+    const folioBtn = root.querySelector("#klens-btn-folio");
+    const journeyBtn = root.querySelector("#klens-btn-journey");
     const provBtn = root.querySelector("#klens-btn-provenance");
     const copyCliBtn = root.querySelector("#klens-btn-copy-cli");
     const fsBtn = root.querySelector("#klens-btn-fullscreen");
@@ -643,6 +648,76 @@
     const timeline = global.KLensTimeline.mount(timelineHost, bundle, store);
     const marginalia = global.KLensMarginalia.mount(railHost, bundle, store);
     const lensStrip = global.KLensLensStrip.mount(lensDockHost, bundle, store, { copyText });
+
+    function normalizeSurfaceName(name) {
+      const low = String(name || "observatory").trim().toLowerCase();
+      if (low === "folio") return "folio";
+      if (low === "journey") return "journey";
+      return "observatory";
+    }
+
+    let activeSurface = normalizeSurfaceName(global.__KLENS_DEFAULT_SURFACE__);
+    let folioSurface = null;
+    let journeySurface = null;
+
+    const folioHost = document.createElement("div");
+    folioHost.id = "klens-folio-root";
+    folioHost.hidden = true;
+    document.body.appendChild(folioHost);
+
+    const journeyHost = document.createElement("div");
+    journeyHost.id = "klens-journey-root";
+    journeyHost.hidden = true;
+    document.body.appendChild(journeyHost);
+
+    function setSurface(nextSurface) {
+      const target = normalizeSurfaceName(nextSurface);
+      if (target === "folio" && folioSurface) {
+        activeSurface = "folio";
+        root.hidden = true;
+        if (journeySurface) journeySurface.hide();
+        folioSurface.show();
+      } else if (target === "journey" && journeySurface) {
+        activeSurface = "journey";
+        root.hidden = true;
+        if (folioSurface) folioSurface.hide();
+        journeySurface.show();
+      } else {
+        activeSurface = "observatory";
+        if (folioSurface) folioSurface.hide();
+        if (journeySurface) journeySurface.hide();
+        root.hidden = false;
+        global.requestAnimationFrame(() => {
+          stage3d.resize();
+          renderActiveLensStage(false);
+          timeline.render();
+        });
+      }
+      return activeSurface;
+    }
+
+    if (global.KLensFolio && typeof global.KLensFolio.mount === "function") {
+      folioSurface = global.KLensFolio.mount(folioHost, bundle, store, {
+        onSwitchSurface: setSurface,
+        onSwitchObservatory: () => setSurface("observatory"),
+        onSwitchJourney: () => setSurface("journey"),
+        copyText,
+      });
+    }
+    if (global.KLensJourney && typeof global.KLensJourney.mount === "function") {
+      journeySurface = global.KLensJourney.mount(journeyHost, bundle, store, {
+        onSwitchSurface: setSurface,
+        copyText,
+      });
+    }
+    if (folioBtn) {
+      folioBtn.hidden = !folioSurface;
+      folioBtn.addEventListener("click", () => setSurface("folio"));
+    }
+    if (journeyBtn) {
+      journeyBtn.hidden = !journeySurface;
+      journeyBtn.addEventListener("click", () => setSurface("journey"));
+    }
 
     let currentSvgEl = null;
 
@@ -1036,6 +1111,7 @@
       basins: 1100,
       geometry: 1120,
       leverage: 1080,
+      channels: 1160,
       narrative: 1080,
       shortcut: 1000,
       fields: 1080,
@@ -1188,6 +1264,11 @@
     updateTopbarMetrics();
     updateFieldNotesUi(false);
     renderActiveLensStage(false);
+    if (activeSurface === "folio" && folioSurface) {
+      setSurface("folio");
+    } else if (activeSurface === "journey" && journeySurface) {
+      setSurface("journey");
+    }
 
     function pushLiveFrontier(idx) {
       const st = store.getState();
@@ -1207,6 +1288,13 @@
 
     const api = {
       ready: true,
+      setSurface,
+      getSurface: () => activeSurface,
+      setFolioPlate: (plate) => (folioSurface ? folioSurface.setPlate(plate) : null),
+      setFolioTheme: (t) => (folioSurface ? folioSurface.setTheme(t) : null),
+      setJourneyTheme: (t) => (journeySurface ? journeySurface.setTheme(t) : null),
+      setJourneyPotential: (cfg) => (journeySurface ? journeySurface.setPotentialConfig(cfg) : null),
+      getJourneyState: () => (journeySurface ? journeySurface.getState() : null),
       setRound: (rFloat) => store.setRound(Number(rFloat), true),
       setFocus: (ids) => store.setFocus(ids),
       clearFocus: () => store.clearFocus(),

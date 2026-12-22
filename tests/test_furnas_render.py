@@ -45,11 +45,11 @@ def sample_analysis():
 def test_js_runtime_and_ui_assets_present():
     assert has_js_runtime() is True
     assert has_ui_assets() is True
-    assert len(TIER_A_STYLES) == 20
+    assert len(TIER_A_STYLES) == 21
     assert len(BEDROCK_STYLES) == 5
     assert len(EVIDENCE_STYLES) == 1
     assert ALL_SVG_STYLES == TIER_A_STYLES + BEDROCK_STYLES + EVIDENCE_STYLES
-    assert len(DOSSIER_STYLES) == 25
+    assert len(DOSSIER_STYLES) == 26
     assert "dynamics" not in DOSSIER_STYLES
     assert set(DOSSIER_DEFAULT_HEIGHTS.keys()) == set(DOSSIER_STYLES)
 

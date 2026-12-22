@@ -29,6 +29,7 @@ const LENS_MODULES = {
   basins: require(path.join(__dirname, "lenses", "basins.js")),
   geometry: require(path.join(__dirname, "lenses", "geometry.js")),
   leverage: require(path.join(__dirname, "lenses", "leverage.js")),
+  channels: require(path.join(__dirname, "lenses", "channels.js")),
   narrative: require(path.join(__dirname, "lenses", "narrative.js")),
   shortcut: require(path.join(__dirname, "lenses", "shortcut.js")),
   fields: require(path.join(__dirname, "lenses", "fields.js")),

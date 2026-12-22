@@ -238,9 +238,9 @@ PRIMARY_PAPERS: Tuple[PaperReference, ...] = (
             "  url={https://arxiv.org/abs/2602.03794}\n"
             "}"
         ),
-        modules=("spectral.py", "vis_leverage.py"),
-        primary_lenses=("leverage", "spectrum", "paths", "flow"),
-        primary_panels=("leverage", "spectrum", "C3"),
+        modules=("channels.py", "spectral.py", "vis_leverage.py"),
+        primary_lenses=("channels", "leverage", "spectrum", "paths", "flow"),
+        primary_panels=("channels", "leverage", "spectrum", "C3"),
         default_dataset="samples/fomc_monetary_policy_aug2011.json",
         alternate_datasets=(
             "samples/delaware_merger_deliberation.json",
