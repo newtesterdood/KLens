@@ -1,6 +1,60 @@
-# KLens: Koopman Spectral Consensus Workbench & Trace Analysis Platform
+# KLens: Koopman Spectral Consensus Platform — 3D Journey, Folio & CLI
 
-**KLens** is an experimental research platform and trace analysis workbench developed to investigate whether **Koopman Operator Theory** can decode the latent dynamical geometry of multi-party discussion—enabling real-time tracking of text-based debate, issue emergence, faction crystallization, and consensus resolution.
+**KLens** decodes the latent dynamical geometry of multi-party discussion using **Koopman Operator Theory**—tracking issue emergence, attractor basin gravity, faction crystallization, and consensus vs. deadlock across both its **Archival Cotton / Four-Ink interactive UI** (**3D Journey** default + **2D Folio** + **Corpus Atlas**) and a **CLI-first automation interface** with strict 1:1 functional parity.
+
+---
+
+## Primary UI: 3D Topological Journey Map, Folio Broadsheet & Corpus Atlas
+
+KLens ships with a zero-CDN, dual-theme (**Archival Cotton Daylight** & **Dusk Folio**) primary web UI backed by a local HTTP/WebSocket server (`klens ui`) and single-file offline HTML exports (`--html`). **CLI is first**: every analysis parameter, export, comparison, diarization, calibration, and replication available on the CLI has a direct UI control—and every UI view shows and copies its exact reproducible `klens` CLI command.
+
+```bash
+# Launch the Act 0 Corpus Atlas & CLI-Parity Workbench (default port 8765)
+klens ui
+
+# Jump straight into the 3D Topological Journey Map (primary default surface)
+klens ui samples/debate_bush_clinton_perot_1992_full.json
+
+# Or open in 2D Folio Broadsheet / Dusk theme / custom Boltzmann potential scaling
+klens ui samples/scotus_trump_v_us_2024.json --surface folio --ui-theme dusk
+klens plot samples/debate_bush_clinton_perot_1992_full.json \
+  --html out/debate_1992_journey.html \
+  --potential-mode log --potential-alpha 4.0 --potential-depth 1.0
+```
+
+### 1. KLens Journey (Primary Default — 3D Slime-Mold Topological Map)
+Renders speakers as deformable amoeboid membranes traversing exact causal cumulative density potential wells \(V(x,z;t)\), laying surface-hugging Physarum plasmodial veins, basin-feeding hyphae, and live 6-level marching-squares bathymetric contours. Open **`Scale: Log`** in the masthead to switch live between **Log (Boltzmann free energy)**, **Linear**, and **Absolute** potential laws with **Relief Depth** (`0.4×–1.8×`) and **Log Compression (`α`)** sliders.
+
+![KLens Journey — 1992 Presidential Debate (Daylight Archival Cotton)](assets/vis/klens_journey_primary.png)
+
+![KLens Journey — SCOTUS Trump v. United States 2024 (Dusk Folio)](assets/vis/klens_journey_dusk.png)
+
+### 2. KLens Folio (Peer Surface — 2D Editorial Broadsheet & Round Tomograph)
+One click from Journey (`Journey | Folio | Observatory` masthead switcher), **Folio** pairs a **01 · Broadsheet** (deliberation orrery + voice glyphs), **02 · Round Tomograph** (orthographic round slices with WW/WL contrast windows), **03 · Analytical Atlas** (all 25+ archival SVG lenses including K-Channels), and **04 · Specimen Key**—with 1-click `Copy CLI` and `CSV` export.
+
+![KLens Folio — SCOTUS Trump v. United States 2024 Broadsheet](assets/vis/klens_folio_broadsheet.png)
+
+> **Ready-to-open showcase exports** (`6` real traces: `scotus_trump_2024`, `debate_1992_full`, `fomc_covid_2020`, `senate_ai_2023`, `gop_2015_primary`, `dem_2019_primary` — standalone HTMLs, plates, and Boltzmann 3D MP4 videos): browse [`out/showcase/`](out/showcase/).
+> Full design specs: [**docs/design-system/JOURNEY_SPEC.md**](docs/design-system/JOURNEY_SPEC.md) · [**docs/design-system/FOLIO_SPEC.md**](docs/design-system/FOLIO_SPEC.md).
+
+### CLI-First Functional Parity Matrix
+
+| Capability | Canonical CLI Command | Primary UI Counterpart (`klens ui`) | REST / Export Endpoint |
+| :--- | :--- | :--- | :--- |
+| **3D Journey Map (Default)** | `klens ui <file> [--potential-mode log\|linear\|absolute] [--potential-depth 1.0] [--potential-alpha 4.0] [--ui-theme daylight\|dusk]` | Corpus Card → **Open 3D Journey** + **Scale** & **CLI** popovers | `GET /api/v1/analyses/{id}/journey` |
+| **2D Folio Broadsheet** | `klens ui <file> --surface folio` / `klens plot <file> --html --surface folio` | Corpus Card → **Open Folio** / masthead switcher | `GET /api/v1/analyses/{id}/folio` |
+| **Legacy Observatory** | `klens ui <file> --surface observatory` | Corpus Card → **Open Workbench** / masthead switcher | `GET /api/v1/analyses/{id}/workbench` |
+| **Run Analysis & Flags** | `klens run <file> --encoder --backbone --precision --threshold-mode --solver --max-speakers --narrator-mode --hierarchical --proposition` | Atlas **CLI-First Run Configuration** bar + live **Copy CLI** | `POST /api/v1/analyses` |
+| **Reference 6-Agent Demo** | `klens demo` | Atlas masthead **▶ Run Demo** | `POST /api/v1/demo` |
+| **Static SVG/PNG/PDF Plates** | `klens plot <file> --style <lens> --theme auto\|paper\|dark\|folio\|folio_dusk` | Folio **03 · Analytical Atlas** + SVG download | `GET /api/v1/analyses/{id}/svg/{style}` |
+| **CSV & Bundle Exports** | `klens run <file> -o out.csv --conformal-csv --bundle out.klens.json` | Atlas **CSV** button · Journey **CLI → CSV / Bundle JSON** · Folio **CSV** | `GET /api/v1/analyses/{id}/csv` · `/bundle` · `/export` |
+| **K-Channels A/B Compare** | `klens compare <trace_a> <trace_b> [--exclude-speakers ...]` | Atlas **03 · K-Channels A/B Comparison** | `POST /api/v1/compare` |
+| **4-Track Book Diarizer** | `klens ingest <source> [--backend rules\|onnx] [--narrator-mode ...]` | Atlas **02 · Diarize (ingest)** console | `POST /api/v1/ingest` |
+| **Corpus Calibration** | `klens calibrate <dir> --backbones ...` | Atlas **03 · Multi-Backbone Calibration** | `POST /api/v1/calibrate` |
+| **14-Paper Replications** | `klens replicate <paper_id\|all>` | Atlas **04 · Replication Receipt** cards | `POST /api/v1/replicate/{paper_id}` |
+| **BibTeX / References** | `klens references --format bibtex\|markdown\|json` | Atlas **04 · Copy BibTeX / Markdown / JSON** | `GET /api/v1/references?format=...` |
+| **Archival Monograph** | `klens monograph <paper_id\|--input file> --html --video` | Corpus / Paper Card → **Monograph** | `GET /api/v1/analyses/{id}/monograph` |
+| **Live WebSocket Stream** | `klens serve` + `WS /api/v1/streams/{id}` | Atlas **02 · Live StreamDelta Console** + Journey **WS** popover | `POST /api/v1/streams` · `WS /api/v1/streams/{id}` |
 
 ---
 
@@ -567,15 +621,37 @@ pip install -e ".[semantic]"
 
 ## Quickstart
 
-### 1. Render Visual Diagnostic Dashboard (One-Liner)
-
-Pass any multi-agent transcript (JSON or JSONL) to `klens plot` or the standalone file loader script:
+### 1. Launch the Primary Interactive UI (CLI-First)
 
 ```bash
-# Render 4-panel diagnostic dashboard on a multi-candidate debate
-klens plot samples/debate_bush_clinton_perot_1992.json --style diagnostic --output out/bush_perot_telemetry.png
+# Open the Archival Cotton Corpus Atlas & CLI-parity workbench in your browser
+klens ui
 
-# Render trajectory paths, alluvial concept flow, narrative insights, spectral rigor, and interactive HTML explorer
+# Analyze any transcript and open directly in the 3D Journey Map (default)
+klens ui samples/scotus_trump_v_us_2024.json --encoder hybrid --potential-mode log --potential-alpha 4.0
+
+# Launch directly into the 2D Folio Broadsheet or Dusk theme
+klens ui samples/debate_bush_clinton_perot_1992_full.json --surface folio --ui-theme dusk
+
+# Export a standalone zero-CDN offline HTML (defaults to 3D Journey with 1-click Folio & Observatory switch)
+klens plot samples/debate_bush_clinton_perot_1992_full.json --html out/debate_1992_journey.html
+klens plot samples/debate_bush_clinton_perot_1992_full.json --html out/debate_1992_folio.html --surface folio
+
+# Compare K-Channels A/B across two deliberations (also in Atlas Section 03)
+klens compare samples/debate_gop_primary_2015_cleveland.json samples/debate_dem_primary_2019_miami.json
+```
+
+### 2. Render Static Archival SVG / PNG / PDF Plates (One-Liner)
+
+Pass any multi-agent transcript (JSON or JSONL) to `klens plot` (supports `--theme auto|paper|dark|folio|folio_dusk`, `--compact`, and `--legacy-mpl`):
+
+```bash
+# Render Folio-themed static analytical plates
+klens plot samples/scotus_trump_v_us_2024.json --style paths --theme folio --output out/scotus_paths_folio.png
+klens plot samples/scotus_trump_v_us_2024.json --style triad --theme folio_dusk --output out/scotus_triad_dusk.png
+
+# Render diagnostic, alluvial flow, narrative, rigor, fields, leverage, channels, basins, spectrum, conformal, integrity, geometry
+klens plot samples/debate_bush_clinton_perot_1992.json --style diagnostic --output out/bush_perot_telemetry.png
 klens plot samples/debate_bush_clinton_perot_1992.json --style paths --output out/bush_perot_paths.png --html out/bush_perot.html
 klens plot samples/real_llm_debate_bitcoin.json --style flow --output out/bitcoin_flow.png
 klens plot samples/real_llm_debate_bitcoin.json --style narrative --output out/bitcoin_narrative.png
@@ -586,24 +662,12 @@ klens plot samples/debate_bush_clinton_perot_1992.json --style footprints --outp
 klens plot samples/debate_bush_clinton_perot_1992.json --style ribbons --output out/bush_perot_ribbons.png
 klens plot samples/real_llm_werewolf_gpt5_vs_gemini.json --style triad --output out/werewolf_triad.png
 klens plot samples/debate_bush_clinton_perot_1992.json --style leverage --output out/bush_perot_leverage.png
+klens plot samples/debate_bush_clinton_perot_1992.json --style channels --output out/bush_perot_channels.png
 klens plot samples/debate_bush_clinton_perot_1992.json --style basins --output out/bush_perot_basins.png
 klens plot samples/scotus_trump_v_us_2024.json --style spectrum --output out/scotus_trump_spectrum.png
 klens plot samples/scotus_trump_v_us_2024.json --style conformal --output out/scotus_trump_conformal.png
 klens plot samples/scotus_trump_v_us_2024.json --style integrity --output out/scotus_trump_integrity.png
 klens plot samples/scotus_trump_v_us_2024.json --style geometry --output out/scotus_trump_geometry.png
-klens plot samples/scotus_trump_v_us_2024.json --style geometry --threshold-mode fixed --output out/scotus_trump_geometry_fixed.png
-
-# Interactive Furnas 3D+2D Observatory (WebGL Potential Wells + all 20 live lenses in Views (20)) + static SVG/PNG/PDF
-klens plot samples/fomc_emergency_covid_mar2020.json \
-  --encoder dense --backbone minilm \
-  --style dynamics \
-  --html out/fomc_covid_dynamics_3d.html \
-  --output out/fomc_covid_dynamics_static.png
-
-# Archival Observatory SVG/PNG/PDF theme & density controls (--theme auto|paper|dark, --compact, --legacy-mpl)
-klens plot samples/scotus_trump_v_us_2024.json --style geometry --theme paper --output out/scotus_geometry.svg
-klens plot samples/scotus_trump_v_us_2024.json --style spectrum --theme dark --compact --output out/scotus_spectrum_slide.png
-klens plot samples/scotus_trump_v_us_2024.json --style triad --legacy-mpl --output out/scotus_triad_legacy.png
 
 # Pure-CPU ONNX Hybrid encoder (MiniLM dense + DeBERTa NLI polarity) + Split CP calibration
 klens run samples/scotus_trump_v_us_2024.json \
@@ -614,12 +678,9 @@ klens run samples/scotus_trump_v_us_2024.json \
   --style integrity \
   --plot out/scotus_hybrid_integrity.png
 klens plot samples/debate_bush_clinton_perot_1992.json --video out/bush_perot_3d_fields.mp4
-
-# Or use the standalone Python file loader
-python examples/visualize_transcript.py samples/debate_bush_clinton_perot_1992.json --output out/bush_perot_telemetry.png
 ```
 
-### 2. Run Built-in 6-Agent Simulation
+### 3. Run Built-in 6-Agent Simulation
 
 ```bash
 klens demo --plot out/demo_telemetry.png --output spectral_debate_log.csv --t-cert-limit 50

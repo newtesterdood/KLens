@@ -207,30 +207,53 @@ def build_corpus_atlas(
 
 _ATLAS_CSS = """
 :root {
-  --paper: #FBF9F5;
-  --strata: #FFFFFF;
-  --strata-warm: #F5F1E8;
-  --ink-strong: #1C1B19;
-  --ink: #3B3833;
-  --ink-muted: #736D63;
-  --rule-heavy: #1C1B19;
-  --rule: #D9D2C5;
-  --rule-soft: #ECE6DA;
-  --viridian: #246B5A;
-  --viridian-soft: #E7F2EE;
-  --terracotta: #BE3F32;
-  --terracotta-soft: #FAECE9;
-  --ochre: #B5761A;
-  --ochre-soft: #FAF2E2;
-  --indigo: #2A5482;
-  --indigo-soft: #E9F0F6;
-  --aubergine: #6B427D;
-  --aubergine-soft: #F3ECF6;
-  --stone: #9E978B;
-  --stone-soft: #F1EDE5;
-  --font-serif: 'Noto Serif', 'Liberation Serif', Georgia, serif;
-  --font-sans: 'Adwaita Sans', 'Noto Sans', 'Inter', system-ui, sans-serif;
-  --font-mono: 'JetBrainsMono NF', 'iA Writer Mono S', 'Liberation Mono', ui-monospace, monospace;
+  color-scheme: only light;
+  --paper: #f5f1e8;
+  --plate: #fbf8f2;
+  --band: #ece6d8;
+  --hover: #e5decb;
+  --ink: #1e1b18;
+  --ink-soft: #4e473e;
+  --ink-muted: #675f54;
+  --rule: rgba(30, 27, 24, 0.14);
+  --rule-strong: rgba(30, 27, 24, 0.30);
+
+  --indigo: #2f4562;
+  --indigo-soft: rgba(47, 69, 98, 0.11);
+  --sienna: #973b1f;
+  --sienna-soft: rgba(151, 59, 31, 0.12);
+  --sage: #2e6d56;
+  --sage-soft: rgba(46, 109, 86, 0.12);
+  --ochre: #80540d;
+  --ochre-soft: rgba(128, 84, 13, 0.13);
+  --on-ink: #fbf8f2;
+
+  --font-serif: 'Newsreader', Georgia, serif;
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+[data-atlas-theme="dusk"] {
+  color-scheme: only dark;
+  --paper: #151412;
+  --plate: #1c1a17;
+  --band: #23201c;
+  --hover: #2d2924;
+  --ink: #ebe5d8;
+  --ink-soft: #bdb4a5;
+  --ink-muted: #938a7c;
+  --rule: rgba(235, 229, 216, 0.13);
+  --rule-strong: rgba(235, 229, 216, 0.28);
+
+  --indigo: #88a8cf;
+  --indigo-soft: rgba(136, 168, 207, 0.16);
+  --sienna: #eb8567;
+  --sienna-soft: rgba(235, 133, 103, 0.17);
+  --sage: #73ba9f;
+  --sage-soft: rgba(115, 186, 159, 0.16);
+  --ochre: #e3af54;
+  --ochre-soft: rgba(227, 175, 84, 0.16);
+  --on-ink: #151412;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -238,8 +261,8 @@ _ATLAS_CSS = """
 html {
   background: var(--paper);
   color: var(--ink);
-  font-family: var(--font-serif);
-  line-height: 1.6;
+  font-family: var(--font-sans);
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -248,6 +271,7 @@ body {
   min-block-size: 100dvh;
   background: var(--paper);
   color: var(--ink);
+  accent-color: var(--sienna);
 }
 
 .visually-hidden:where(:not(:focus-within, :active)) {
@@ -268,30 +292,29 @@ body {
   inset-inline-start: 0.75rem;
   z-index: 9999;
   padding: 0.5rem 0.9rem;
-  background: var(--ink-strong);
-  color: var(--paper);
-  font-family: var(--font-sans);
-  font-size: 0.85rem;
+  background: var(--ink);
+  color: var(--on-ink);
+  font: 500 0.84rem/1.2 var(--font-sans);
   text-decoration: none;
 }
 
-:where(a, button, input, textarea, select):focus-visible {
-  outline: 2px solid var(--indigo);
+:where(a, button, input, textarea, select, summary):focus-visible {
+  outline: 2px solid var(--sienna);
   outline-offset: 2px;
 }
 
 .atlas-shell {
-  max-inline-size: 1420px;
+  max-inline-size: 1440px;
   margin-inline: auto;
-  padding-inline: clamp(1rem, 2.4vw, 2.25rem);
-  padding-block: 1.1rem 3.5rem;
+  padding-inline: clamp(1rem, 2.5vw, 2.25rem);
+  padding-block: 1rem 3.5rem;
 }
 
 .atlas-mast {
-  border-block-start: 2px solid var(--rule-heavy);
-  border-block-end: 1px solid var(--rule);
+  border-block-start: 2px solid var(--ink);
+  border-block-end: 1px solid var(--rule-strong);
   padding-block: 0.95rem 1.1rem;
-  margin-block-end: 1.5rem;
+  margin-block-end: 1.25rem;
 }
 
 .mast-top {
@@ -299,83 +322,172 @@ body {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.65rem;
   margin-block-end: 0.5rem;
 }
 
+.brand-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.reg-mark {
+  display: grid;
+  grid-template-columns: 6px 6px;
+  gap: 2.5px;
+}
+
+.reg-dot {
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+}
+
 .kicker {
-  font-family: var(--font-sans);
+  font-family: var(--font-mono);
   font-size: 0.74rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--indigo);
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.mast-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
 }
 
 .live-badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.2rem 0.65rem;
-  background: var(--viridian-soft);
-  border: 1px solid color-mix(in srgb, var(--viridian) 35%, transparent);
-  color: var(--viridian);
+  gap: 0.38rem;
+  padding: 0.22rem 0.6rem;
+  background: var(--sage-soft);
+  border: 1px solid var(--sage);
+  color: var(--sage);
   font-family: var(--font-mono);
-  font-size: 0.74rem;
-  font-weight: 600;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .live-dot {
   inline-size: 7px;
   block-size: 7px;
   border-radius: 50%;
-  background: var(--viridian);
+  background: var(--sage);
 }
 
 .mast-title {
   margin: 0 0 0.25rem;
-  font-size: clamp(1.55rem, 2.4vw, 2.2rem);
-  font-weight: 700;
-  color: var(--ink-strong);
-  line-height: 1.2;
+  font-family: var(--font-serif);
+  font-size: clamp(1.6rem, 2.4vw, 2.25rem);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  line-height: 1.18;
+  text-wrap: balance;
 }
 
 .mast-subtitle {
   margin: 0 0 0.9rem;
-  font-family: var(--font-sans);
-  font-size: 0.95rem;
-  color: var(--ink-muted);
-  max-inline-size: 76ch;
+  font-size: 0.92rem;
+  color: var(--ink-soft);
+  max-inline-size: 80ch;
+  text-wrap: pretty;
 }
 
 .section-nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.45rem;
   align-items: center;
 }
 
 .nav-pill {
   display: inline-flex;
   align-items: center;
-  min-block-size: 36px;
-  padding: 0.35rem 0.8rem;
-  border: 1px solid var(--rule);
-  background: var(--strata);
-  color: var(--ink-strong);
-  font-family: var(--font-sans);
-  font-size: 0.8rem;
-  font-weight: 600;
+  min-block-size: 32px;
+  padding: 0.3rem 0.72rem;
+  border: 1px solid var(--rule-strong);
+  background: var(--plate);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
   text-decoration: none;
 }
 
 .nav-pill:hover {
-  border-color: var(--indigo);
-  color: var(--indigo);
+  background: var(--hover);
+  border-color: var(--sienna);
+}
+
+/* CLI-first config bar */
+.cli-config-plate {
+  background: var(--plate);
+  border: 1px solid var(--rule-strong);
+  padding: 0.85rem 1rem;
+  margin-block-end: 1.4rem;
+}
+
+.cli-config-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-block-end: 0.65rem;
+}
+
+.cli-config-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.04rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.cli-config-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.55rem 0.75rem;
+  margin-block-end: 0.7rem;
+}
+
+.cli-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.cli-field label {
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  color: var(--ink-muted);
+}
+
+.cli-cmd-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.48rem 0.7rem;
+  background: var(--band);
+  border: 1px solid var(--rule);
+}
+
+.cli-cmd-text {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--ink);
+  word-break: break-all;
+  user-select: all;
+  flex: 1 1 320px;
 }
 
 .atlas-section {
-  margin-block-end: 2.5rem;
+  margin-block-end: 2.3rem;
 }
 
 .section-head {
@@ -383,28 +495,31 @@ body {
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0.75rem 1.25rem;
-  border-block-end: 1px solid var(--rule);
-  padding-block-end: 0.55rem;
+  gap: 0.65rem 1.25rem;
+  border-block-end: 1px solid var(--rule-strong);
+  padding-block-end: 0.45rem;
   margin-block-end: 1rem;
 }
 
 .section-title {
   margin: 0;
-  font-size: 1.28rem;
-  color: var(--ink-strong);
+  font-family: var(--font-serif);
+  font-size: 1.32rem;
+  font-weight: 500;
+  color: var(--ink);
 }
 
 .section-meta {
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
   color: var(--ink-muted);
 }
 
 .filter-bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.45rem;
+  gap: 0.4rem;
   margin-block-end: 1rem;
 }
 
@@ -412,61 +527,81 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
-  min-block-size: 36px;
-  padding: 0.36rem 0.78rem;
-  border: 1px solid var(--rule);
-  border-radius: 2px;
-  background: var(--strata);
-  color: var(--ink-strong);
+  gap: 0.32rem;
+  min-block-size: 32px;
+  min-inline-size: 32px;
+  padding: 0.32rem 0.68rem;
+  border: 1px solid var(--rule-strong);
+  background: var(--plate);
+  color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: 0.79rem;
+  font-weight: 500;
   cursor: pointer;
 }
 
-.btn:hover { border-color: var(--ink-muted); }
-
-.btn-primary {
-  background: var(--indigo);
-  border-color: var(--indigo);
-  color: #FFFFFF;
+.btn.is-mono {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
 }
 
-.btn-viridian {
-  background: var(--viridian);
-  border-color: var(--viridian);
-  color: #FFFFFF;
+.btn:hover { background: var(--hover); }
+
+.btn-sienna {
+  background: var(--sienna);
+  border-color: var(--sienna);
+  color: var(--on-ink);
+}
+
+.btn-sienna:hover {
+  filter: brightness(1.06);
+  background: var(--sienna);
+}
+
+.btn-sage {
+  background: var(--sage-soft);
+  border-color: var(--sage);
+  color: var(--sage);
+}
+
+.btn-indigo {
+  background: var(--indigo-soft);
+  border-color: var(--indigo);
+  color: var(--indigo);
+}
+
+.btn-ochre {
+  background: var(--ochre-soft);
+  border-color: var(--ochre);
+  color: var(--ochre);
 }
 
 .filter-btn[aria-pressed="true"] {
-  background: var(--ink-strong);
-  border-color: var(--ink-strong);
-  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--on-ink);
 }
 
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
-  gap: 0.95rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 0.9rem;
 }
 
 .atlas-card {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 0.65rem;
-  padding: 0.95rem 1rem;
-  background: var(--strata);
+  gap: 0.62rem;
+  padding: 0.92rem 1rem;
+  background: var(--plate);
   border: 1px solid var(--rule);
-  border-block-start: 3px solid var(--indigo);
+  border-block-start: 2px solid var(--indigo);
 }
 
 .atlas-card[hidden] { display: none; }
-
-.atlas-card.is-paper {
-  border-block-start-color: var(--aubergine);
-}
+.atlas-card.is-paper { border-block-start-color: var(--ochre); }
 
 .card-top {
   display: flex;
@@ -478,184 +613,208 @@ body {
 .domain-badge, .venue-badge {
   display: inline-flex;
   align-items: center;
-  padding: 0.14rem 0.5rem;
+  padding: 0.14rem 0.48rem;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 600;
+  font-size: 0.7rem;
+  font-weight: 500;
 }
 
-.domain-badge {
-  background: var(--indigo-soft);
-  color: var(--indigo);
-}
-
-.venue-badge {
-  background: var(--aubergine-soft);
-  color: var(--aubergine);
-}
+.domain-badge { background: var(--indigo-soft); color: var(--indigo); }
+.venue-badge { background: var(--ochre-soft); color: var(--ochre); }
 
 .card-stats {
   font-family: var(--font-mono);
-  font-size: 0.73rem;
+  font-size: 0.72rem;
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
 }
 
 .card-title {
   margin: 0.15rem 0 0;
-  font-size: 1.02rem;
-  line-height: 1.32;
-  color: var(--ink-strong);
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--ink);
 }
 
 .card-quote {
   margin: 0;
   padding: 0.45rem 0.65rem;
-  background: var(--strata-warm);
-  border-inline-start: 2px solid var(--stone);
-  font-size: 0.84rem;
-  color: var(--ink);
+  background: var(--band);
+  border-inline-start: 2px solid var(--rule-strong);
+  font-size: 0.83rem;
+  color: var(--ink-soft);
 }
 
 .card-guard {
   margin: 0;
-  padding: 0.5rem 0.65rem;
+  padding: 0.48rem 0.65rem;
   background: var(--ochre-soft);
   border-inline-start: 2px solid var(--ochre);
-  font-family: var(--font-sans);
-  font-size: 0.81rem;
+  font-size: 0.8rem;
   color: var(--ink);
 }
 
 .card-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.45rem;
+  gap: 0.4rem;
   margin-block-start: auto;
 }
 
 .receipt-inline {
-  padding: 0.5rem 0.65rem;
-  background: var(--viridian-soft);
-  border: 1px solid color-mix(in srgb, var(--viridian) 30%, transparent);
+  padding: 0.48rem 0.65rem;
+  background: var(--sage-soft);
+  border: 1px solid var(--sage);
   font-family: var(--font-mono);
-  font-size: 0.74rem;
-  color: var(--ink-strong);
+  font-size: 0.73rem;
+  color: var(--ink);
 }
 
 .receipt-inline.is-fail {
-  background: var(--terracotta-soft);
-  border-color: color-mix(in srgb, var(--terracotta) 35%, transparent);
+  background: var(--sienna-soft);
+  border-color: var(--sienna);
 }
 
 .console-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-  gap: 1.15rem;
+  gap: 1.05rem;
 }
 
 .console-panel {
-  padding: 1rem 1.1rem;
-  background: var(--strata);
-  border: 1px solid var(--rule);
+  padding: 1rem 1.08rem;
+  background: var(--plate);
+  border: 1px solid var(--rule-strong);
 }
 
 .console-panel h3 {
-  margin: 0 0 0.65rem;
-  font-size: 1.05rem;
-  color: var(--ink-strong);
+  margin: 0 0 0.55rem;
+  font-family: var(--font-serif);
+  font-size: 1.08rem;
+  font-weight: 500;
+  color: var(--ink);
 }
 
 .field-label {
   display: block;
-  margin-block: 0.55rem 0.25rem;
-  font-family: var(--font-sans);
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--ink-strong);
+  margin-block: 0.5rem 0.22rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-soft);
 }
 
 .field-input, .field-textarea, .field-select {
   inline-size: 100%;
-  padding: 0.48rem 0.62rem;
-  border: 1px solid var(--rule);
-  border-radius: 2px;
+  min-block-size: 32px;
+  padding: 0.4rem 0.58rem;
+  border: 1px solid var(--rule-strong);
   background: var(--paper);
-  color: var(--ink-strong);
+  color: var(--ink);
   font-family: var(--font-mono);
-  font-size: 0.82rem;
+  font-size: 0.78rem;
 }
 
 .field-textarea {
-  min-block-size: 135px;
+  min-block-size: 120px;
   resize: vertical;
 }
 
 .form-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-block-start: 0.75rem;
+  gap: 0.45rem;
+  margin-block-start: 0.7rem;
 }
 
 .status-banner {
-  margin-block-start: 0.75rem;
-  padding: 0.5rem 0.7rem;
-  background: var(--stone-soft);
+  margin-block: 0.7rem;
+  padding: 0.48rem 0.7rem;
+  background: var(--band);
   border-inline-start: 3px solid var(--indigo);
-  font-family: var(--font-sans);
-  font-size: 0.82rem;
-  color: var(--ink-strong);
+  font-size: 0.81rem;
+  color: var(--ink);
 }
 
 .telemetry-strip {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.55rem;
-  margin-block-start: 0.75rem;
+  gap: 0.45rem;
+  margin-block-start: 0.7rem;
 }
 
 .telemetry-pill {
-  padding: 0.25rem 0.55rem;
-  background: var(--strata-warm);
+  padding: 0.22rem 0.52rem;
+  background: var(--band);
   border: 1px solid var(--rule);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.result-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  margin-block-start: 0.7rem;
   font-family: var(--font-mono);
   font-size: 0.74rem;
   font-variant-numeric: tabular-nums;
 }
 
+.result-table th, .result-table td {
+  padding: 0.35rem 0.45rem;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+}
+
+.result-table th { color: var(--ink-muted); font-weight: 500; }
+
 .intervention-list {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  margin-block-start: 0.75rem;
+  gap: 0.45rem;
+  margin-block-start: 0.7rem;
 }
 
 .intervention-card {
-  padding: 0.6rem 0.75rem;
-  background: var(--terracotta-soft);
-  border: 1px solid color-mix(in srgb, var(--terracotta) 35%, transparent);
-  border-inline-start: 4px solid var(--terracotta);
-  font-family: var(--font-sans);
-  font-size: 0.82rem;
+  padding: 0.55rem 0.7rem;
+  background: var(--sienna-soft);
+  border: 1px solid var(--sienna);
+  border-inline-start: 3px solid var(--sienna);
+  font-size: 0.8rem;
 }
 
-.intervention-card strong {
-  display: block;
-  color: var(--terracotta);
-  margin-block-end: 0.2rem;
-}
+.intervention-card strong { display: block; color: var(--sienna); margin-block-end: 0.18rem; }
 
 .atlas-footer {
-  border-block-start: 1px solid var(--rule);
-  padding-block-start: 0.9rem;
+  border-block-start: 1px solid var(--rule-strong);
+  padding-block-start: 0.85rem;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.5rem;
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   color: var(--ink-muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .nav-pill {
+    transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@media (pointer: coarse) {
+  .btn, .nav-pill { min-block-size: 38px; }
+}
+
+@media (forced-colors: active) {
+  .atlas-card, .console-panel, .cli-config-plate, .btn {
+    border: 1px solid CanvasText;
+  }
 }
 """
 
@@ -664,9 +823,103 @@ _ATLAS_JS = r"""
   const ATLAS = window.__KLENS_ATLAS__ || {};
   const API_BASE = window.__KLENS_SERVER_BASE__ || "";
   const statusEl = document.getElementById("atlas-action-status");
+  const rootEl = document.documentElement;
+  let lastTranscriptPath = (ATLAS.transcripts && ATLAS.transcripts[0] && ATLAS.transcripts[0].path) || "samples/debate_bush_clinton_perot_1992.json";
 
   function setStatus(msg) {
     if (statusEl) statusEl.textContent = msg;
+  }
+
+  // Theme toggle
+  const themeBtn = document.getElementById("atlas-theme-btn");
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => {
+      const dusk = rootEl.dataset.atlasTheme === "dusk";
+      rootEl.dataset.atlasTheme = dusk ? "daylight" : "dusk";
+      themeBtn.setAttribute("aria-pressed", dusk ? "false" : "true");
+      themeBtn.textContent = dusk ? "☾ Dusk" : "☀ Daylight";
+      const uiThemeSel = document.getElementById("cfg-ui-theme");
+      if (uiThemeSel) uiThemeSel.value = dusk ? "daylight" : "dusk";
+      syncCliPreview();
+    });
+  }
+
+  function readCliConfig() {
+    const val = (id, fb) => {
+      const el = document.getElementById(id);
+      return el ? el.value : fb;
+    };
+    const chk = (id) => {
+      const el = document.getElementById(id);
+      return Boolean(el && el.checked);
+    };
+    const maxSpkRaw = String(val("cfg-max-speakers", "")).trim();
+    return {
+      encoder_mode: val("cfg-encoder", "hybrid"),
+      backbone: val("cfg-backbone", "minilm"),
+      precision: val("cfg-precision", "int8"),
+      threshold_mode: val("cfg-threshold", "adaptive"),
+      solver: val("cfg-solver", "auto"),
+      narrator_mode: val("cfg-narrator", "context_only"),
+      max_speakers: maxSpkRaw ? Number(maxSpkRaw) : null,
+      hierarchical: chk("cfg-hierarchical"),
+      proposition: String(val("cfg-proposition", "")).trim() || null,
+      potential_mode: val("cfg-potential-mode", "log"),
+      ui_theme: val("cfg-ui-theme", "daylight"),
+    };
+  }
+
+  function buildSurfaceQuery(cfg) {
+    const qs = new URLSearchParams();
+    if (cfg.potential_mode && cfg.potential_mode !== "log") qs.set("potential_mode", cfg.potential_mode);
+    if (cfg.ui_theme && cfg.ui_theme !== "daylight") qs.set("theme", cfg.ui_theme);
+    const s = qs.toString();
+    return s ? `?${s}` : "";
+  }
+
+  function buildCliCommand(pathArg, surfaceArg) {
+    const cfg = readCliConfig();
+    const parts = ["klens", "ui", pathArg || lastTranscriptPath];
+    if (surfaceArg && surfaceArg !== "journey") parts.push("--surface", surfaceArg);
+    if (cfg.encoder_mode !== "hybrid") parts.push("--encoder", cfg.encoder_mode);
+    if ((cfg.encoder_mode === "dense" || cfg.encoder_mode === "hybrid") && cfg.backbone !== "minilm") parts.push("--backbone", cfg.backbone);
+    if (cfg.precision !== "int8") parts.push("--precision", cfg.precision);
+    if (cfg.threshold_mode !== "adaptive") parts.push("--threshold-mode", cfg.threshold_mode);
+    if (cfg.solver !== "auto") parts.push("--solver", cfg.solver);
+    if (cfg.max_speakers) parts.push("--max-speakers", String(cfg.max_speakers));
+    if (cfg.narrator_mode !== "context_only") parts.push("--narrator-mode", cfg.narrator_mode);
+    if (cfg.hierarchical) parts.push("--hierarchical");
+    if (cfg.proposition && cfg.encoder_mode === "hybrid") parts.push("--proposition", JSON.stringify(cfg.proposition));
+    if (cfg.potential_mode !== "log") parts.push("--potential-mode", cfg.potential_mode);
+    if (cfg.ui_theme !== "daylight") parts.push("--ui-theme", cfg.ui_theme);
+    return parts.join(" ");
+  }
+
+  function syncCliPreview() {
+    const el = document.getElementById("atlas-cli-preview");
+    if (el) el.textContent = buildCliCommand(lastTranscriptPath, "journey");
+  }
+
+  document.querySelectorAll("[data-cli-cfg]").forEach((el) => {
+    el.addEventListener("change", syncCliPreview);
+    el.addEventListener("input", syncCliPreview);
+  });
+
+  function copyText(text, btn, defaultLabel) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(() => {});
+    }
+    if (btn) {
+      btn.textContent = "Copied";
+      setTimeout(() => { btn.textContent = defaultLabel; }, 1300);
+    }
+  }
+
+  const copyCliBtn = document.getElementById("btn-copy-atlas-cli");
+  if (copyCliBtn) {
+    copyCliBtn.addEventListener("click", () => {
+      copyText(buildCliCommand(lastTranscriptPath, "journey"), copyCliBtn, "Copy CLI");
+    });
   }
 
   const filterBtns = Array.from(document.querySelectorAll(".filter-btn"));
@@ -692,27 +945,39 @@ _ATLAS_JS = r"""
       body: JSON.stringify(payload || {})
     });
     const data = await resp.json();
-    if (!resp.ok) {
-      throw new Error(data.error || `HTTP ${resp.status}`);
-    }
+    if (!resp.ok) throw new Error(data.error || data.detail || `HTTP ${resp.status}`);
     return data;
   }
 
+  function resolveSurfaceUrl(res, surfaceKey, cfg) {
+    const qs = buildSurfaceQuery(cfg);
+    if (surfaceKey === "journey") return res.journey_url + qs;
+    if (surfaceKey === "folio") return res.folio_url + qs;
+    if (surfaceKey === "workbench") return res.workbench_url;
+    if (surfaceKey === "csv") return res.csv_url;
+    return res.monograph_url;
+  }
+
   async function openSurface(transcriptPath, surfaceKey, title) {
-    setStatus(`Analyzing ${transcriptPath}...`);
+    lastTranscriptPath = transcriptPath || lastTranscriptPath;
+    syncCliPreview();
+    const cfg = readCliConfig();
+    setStatus(`Analyzing ${transcriptPath} (${cfg.encoder_mode})...`);
     try {
       const res = await postJson("/api/v1/analyses", {
         transcript_path: transcriptPath,
-        title: title || undefined
+        title: title || undefined,
+        encoder_mode: cfg.encoder_mode,
+        backbone: cfg.backbone,
+        precision: cfg.precision,
+        threshold_mode: cfg.threshold_mode,
+        solver: cfg.solver,
+        narrator_mode: cfg.narrator_mode,
+        max_speakers: cfg.max_speakers,
+        hierarchical: cfg.hierarchical,
+        proposition: cfg.proposition,
       });
-      const target =
-        surfaceKey === "folio"
-          ? res.folio_url
-          : surfaceKey === "journey"
-            ? res.journey_url
-            : surfaceKey === "workbench"
-              ? res.workbench_url
-              : res.monograph_url;
+      const target = resolveSurfaceUrl(res, surfaceKey, cfg);
       setStatus(`Opened ${surfaceKey} for ${res.analysis_id.slice(0, 16)}.`);
       window.open(API_BASE + target, "_blank", "noopener");
     } catch (err) {
@@ -730,16 +995,42 @@ _ATLAS_JS = r"""
     });
   });
 
+  const demoBtn = document.getElementById("btn-run-demo");
+  if (demoBtn) {
+    demoBtn.addEventListener("click", async () => {
+      const cfg = readCliConfig();
+      setStatus("Running 6-agent reference debate demo...");
+      try {
+        const res = await postJson("/api/v1/demo", {
+          encoder_mode: cfg.encoder_mode,
+          backbone: cfg.backbone,
+          solver: cfg.solver,
+          hierarchical: cfg.hierarchical,
+        });
+        setStatus(`Demo ready (${res.analysis_id.slice(0, 14)}). Opening 3D Journey...`);
+        window.open(API_BASE + resolveSurfaceUrl(res, "journey", cfg), "_blank", "noopener");
+      } catch (err) {
+        setStatus(`Demo error: ${err.message}`);
+      }
+    });
+  }
+
+  // Replications & References (klens replicate / klens references)
   document.querySelectorAll("[data-replicate-paper]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const paperId = btn.getAttribute("data-replicate-paper");
       const targetEl = document.getElementById(`receipt-${paperId}`);
+      const cfg = readCliConfig();
       if (targetEl) {
         targetEl.hidden = false;
         targetEl.textContent = "Running replication check...";
       }
       try {
-        const rec = await postJson(`/api/v1/replicate/${encodeURIComponent(paperId)}`, { mode: "fast" });
+        const rec = await postJson(`/api/v1/replicate/${encodeURIComponent(paperId)}`, {
+          mode: "fast",
+          encoder_mode: cfg.encoder_mode === "tfidf-300" ? "tfidf" : cfg.encoder_mode,
+          backbone: cfg.backbone,
+        });
         const passed = rec.checks ? rec.checks.filter((c) => c.passed).length : 0;
         const total = rec.checks ? rec.checks.length : 0;
         if (targetEl) {
@@ -755,6 +1046,22 @@ _ATLAS_JS = r"""
     });
   });
 
+  document.querySelectorAll("[data-copy-refs]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const fmt = btn.getAttribute("data-copy-refs") || "bibtex";
+      const orig = btn.textContent;
+      try {
+        const resp = await fetch(`${API_BASE}/api/v1/references?format=${encodeURIComponent(fmt)}`);
+        const text = await resp.text();
+        copyText(text, btn, orig);
+        setStatus(`Copied 14-paper references (${fmt}).`);
+      } catch (err) {
+        setStatus(`References error: ${err.message}`);
+      }
+    });
+  });
+
+  // Upload & Diarize (klens run / klens ingest)
   function parseUploadedTurns(rawText) {
     const trimmed = String(rawText || "").trim();
     if (!trimmed) throw new Error("Transcript input is empty.");
@@ -788,28 +1095,31 @@ _ATLAS_JS = r"""
       if (!file) return;
       uploadText.value = await file.text();
       if (uploadTitle && !uploadTitle.value) uploadTitle.value = file.name.replace(/\.[^.]+$/, "");
-      if (uploadStatus) uploadStatus.textContent = `Loaded ${file.name}. Ready to analyze.`;
+      if (uploadStatus) uploadStatus.textContent = `Loaded ${file.name}. Ready to analyze or diarize.`;
     });
   }
 
   async function submitUploaded(surfaceKey) {
+    const cfg = readCliConfig();
     try {
       const parsed = parseUploadedTurns(uploadText ? uploadText.value : "");
       const payload = {
         turns: parsed.turns,
         title: (uploadTitle && uploadTitle.value.trim()) || parsed.title || "Uploaded Deliberation",
-        domain: parsed.domain || "dialogue"
+        domain: parsed.domain || "dialogue",
+        encoder_mode: cfg.encoder_mode,
+        backbone: cfg.backbone,
+        precision: cfg.precision,
+        threshold_mode: cfg.threshold_mode,
+        solver: cfg.solver,
+        narrator_mode: cfg.narrator_mode,
+        max_speakers: cfg.max_speakers,
+        hierarchical: cfg.hierarchical,
+        proposition: cfg.proposition,
       };
-      if (uploadStatus) uploadStatus.textContent = "Running spectral analysis...";
+      if (uploadStatus) uploadStatus.textContent = `Running spectral analysis (${cfg.encoder_mode})...`;
       const res = await postJson("/api/v1/analyses", payload);
-      const url =
-        surfaceKey === "folio"
-          ? res.folio_url
-          : surfaceKey === "journey"
-            ? res.journey_url
-            : surfaceKey === "workbench"
-              ? res.workbench_url
-              : res.monograph_url;
+      const url = resolveSurfaceUrl(res, surfaceKey, cfg);
       if (uploadStatus) uploadStatus.textContent = `Analyzed (${res.analysis_id.slice(0, 14)}). Opening ${surfaceKey}...`;
       window.open(API_BASE + url, "_blank", "noopener");
     } catch (err) {
@@ -817,15 +1127,119 @@ _ATLAS_JS = r"""
     }
   }
 
-  const btnOpenWb = document.getElementById("btn-upload-workbench");
-  const btnOpenFolio = document.getElementById("btn-upload-folio");
   const btnOpenJourney = document.getElementById("btn-upload-journey");
+  const btnOpenFolio = document.getElementById("btn-upload-folio");
+  const btnOpenWb = document.getElementById("btn-upload-workbench");
   const btnOpenMono = document.getElementById("btn-upload-monograph");
-  if (btnOpenWb) btnOpenWb.addEventListener("click", () => submitUploaded("workbench"));
-  if (btnOpenFolio) btnOpenFolio.addEventListener("click", () => submitUploaded("folio"));
+  const btnDiarize = document.getElementById("btn-upload-diarize");
   if (btnOpenJourney) btnOpenJourney.addEventListener("click", () => submitUploaded("journey"));
+  if (btnOpenFolio) btnOpenFolio.addEventListener("click", () => submitUploaded("folio"));
+  if (btnOpenWb) btnOpenWb.addEventListener("click", () => submitUploaded("workbench"));
   if (btnOpenMono) btnOpenMono.addEventListener("click", () => submitUploaded("monograph"));
+  if (btnDiarize) {
+    btnDiarize.addEventListener("click", async () => {
+      const raw = uploadText ? uploadText.value : "";
+      if (!raw.trim()) {
+        if (uploadStatus) uploadStatus.textContent = "Paste raw prose or script text to diarize.";
+        return;
+      }
+      const cfg = readCliConfig();
+      if (uploadStatus) uploadStatus.textContent = "Running 4-track diarizer (klens ingest)...";
+      try {
+        const res = await postJson("/api/v1/ingest", {
+          text: raw,
+          title: (uploadTitle && uploadTitle.value.trim()) || "Diarized Narrative",
+          backend: "rules",
+          narrator_mode: cfg.narrator_mode,
+          max_speakers: cfg.max_speakers || 16,
+        });
+        if (uploadText) uploadText.value = JSON.stringify(res.klens_json, null, 2);
+        if (uploadStatus) {
+          uploadStatus.textContent = `Diarized ${res.turn_count} turns across ${res.speakers.length} voices · CLI: ${res.cli_command}`;
+        }
+      } catch (err) {
+        if (uploadStatus) uploadStatus.textContent = `Diarize error: ${err.message}`;
+      }
+    });
+  }
 
+  // K-Channels A/B Compare (klens compare)
+  const btnCompare = document.getElementById("btn-run-compare");
+  const cmpOut = document.getElementById("compare-result-box");
+  if (btnCompare && cmpOut) {
+    btnCompare.addEventListener("click", async () => {
+      const cfg = readCliConfig();
+      const traceA = document.getElementById("compare-trace-a").value;
+      const traceB = document.getElementById("compare-trace-b").value;
+      const excl = document.getElementById("compare-exclude").value;
+      cmpOut.innerHTML = '<div class="status-banner">Running K-Channels A/B comparison...</div>';
+      try {
+        const res = await postJson("/api/v1/compare", {
+          trace_a: traceA,
+          trace_b: traceB,
+          encoder_mode: cfg.encoder_mode,
+          backbone: cfg.backbone,
+          precision: cfg.precision,
+          exclude_speakers: excl,
+        });
+        const c = res.comparison || {};
+        const fmt = (v, d) => (v == null || !Number.isFinite(Number(v)) ? "n/a" : Number(v).toFixed(d == null ? 3 : d));
+        cmpOut.innerHTML = `
+          <table class="result-table">
+            <thead><tr><th>Metric</th><th>Run A (${c.label_a || "A"})</th><th>Run B (${c.label_b || "B"})</th><th>Delta</th></tr></thead>
+            <tbody>
+              <tr><td>K*_delta (invariant)</td><td>${fmt(c.k_delta_terminal_a)}</td><td>${fmt(c.k_delta_terminal_b)}</td><td>${fmt(c.delta_k_delta_terminal)}</td></tr>
+              <tr><td>K*_raw</td><td>${fmt(c.k_raw_terminal_a)}</td><td>${fmt(c.k_raw_terminal_b)}</td><td>${fmt(c.delta_k_raw_terminal)}</td></tr>
+              <tr><td>RMS Spread</td><td>${fmt(c.rms_delta_terminal_a)}</td><td>${fmt(c.rms_delta_terminal_b)}</td><td>${fmt(c.delta_rms_delta_terminal)}</td></tr>
+              <tr><td>Regime</td><td>${c.regime_a || "—"}</td><td>${c.regime_b || "—"}</td><td>${c.verdict || "—"}</td></tr>
+            </tbody>
+          </table>
+          <div class="status-banner" style="font-family:var(--font-mono);font-size:0.74rem;">CLI: ${res.cli_command}</div>
+        `;
+      } catch (err) {
+        cmpOut.innerHTML = `<div class="receipt-inline is-fail">Compare error: ${err.message}</div>`;
+      }
+    });
+  }
+
+  // Calibration Runner (klens calibrate)
+  const btnCal = document.getElementById("btn-run-calibrate");
+  const calOut = document.getElementById("calibrate-result-box");
+  if (btnCal && calOut) {
+    btnCal.addEventListener("click", async () => {
+      const corpusDir = document.getElementById("cal-corpus-dir").value.trim() || "samples";
+      const backbones = document.getElementById("cal-backbones").value.trim() || "tfidf";
+      const maxTraces = Number(document.getElementById("cal-max-traces").value || 4);
+      calOut.innerHTML = '<div class="status-banner">Running corpus calibration...</div>';
+      try {
+        const res = await postJson("/api/v1/calibrate", {
+          corpus_dir: corpusDir,
+          backbones,
+          max_traces: maxTraces,
+          no_hybrid: backbones === "tfidf",
+        });
+        const rep = res.report || {};
+        const inv = rep.inventory || {};
+        const bbRows = Object.entries(rep.backbones || {}).map(([bb, r]) => {
+          const dh = r.dense_vs_hybrid_auto;
+          const summary = dh ? `${dh.pass_count_13}/13 (ρ=${dh.mean_rho_13})` : "dense/lexical";
+          return `<tr><td>${bb}</td><td>${r.elapsed_s}s</td><td>${summary}</td></tr>`;
+        }).join("");
+        calOut.innerHTML = `
+          <div class="telemetry-strip">
+            <span class="telemetry-pill">Loaded: ${inv.loaded || 0}/${inv.attempted || 0}</span>
+            <span class="telemetry-pill">Elapsed: ${rep.elapsed_s || 0}s</span>
+          </div>
+          <table class="result-table"><thead><tr><th>Backbone</th><th>Time</th><th>Consistency</th></tr></thead><tbody>${bbRows}</tbody></table>
+          <div class="status-banner" style="font-family:var(--font-mono);font-size:0.74rem;">CLI: ${res.cli_command}</div>
+        `;
+      } catch (err) {
+        calOut.innerHTML = `<div class="receipt-inline is-fail">Calibration error: ${err.message}</div>`;
+      }
+    });
+  }
+
+  // Live WS Console
   let activeWs = null;
   let activeSessionId = null;
   const wsStatus = document.getElementById("ws-console-status");
@@ -872,7 +1286,7 @@ _ATLAS_JS = r"""
         if (activeWs) activeWs.close();
         activeWs = new WebSocket(wsUrl);
         activeWs.addEventListener("open", () => {
-          if (wsStatus) wsStatus.textContent = `Connected to ${session.ws_url}`;
+          if (wsStatus) wsStatus.textContent = `Connected to ${session.ws_url} (Session ID: ${activeSessionId})`;
         });
         activeWs.addEventListener("message", (ev) => {
           const delta = JSON.parse(ev.data);
@@ -901,17 +1315,14 @@ _ATLAS_JS = r"""
         const session = await postJson("/api/v1/streams", { title: "Atlas Live Stream" });
         activeSessionId = session.session_id;
       }
-      const delta = await postJson(`/api/v1/streams/${activeSessionId}/turns`, {
-        speaker: spk,
-        text,
-        track
-      });
+      const delta = await postJson(`/api/v1/streams/${activeSessionId}/turns`, { speaker: spk, text, track });
       renderDelta(delta);
     });
   }
 
+  syncCliPreview();
   if (ATLAS.counts) {
-    setStatus(`Indexed ${ATLAS.counts.transcripts} transcripts and ${ATLAS.counts.papers} primary papers.`);
+    setStatus(`Indexed ${ATLAS.counts.transcripts} transcripts and ${ATLAS.counts.papers} primary papers. Default surface: 3D Journey.`);
   }
 })();
 """
@@ -927,6 +1338,16 @@ def render_atlas_html(atlas: Dict[str, Any], *, server_base: str = "") -> str:
         f'<button type="button" class="btn filter-btn" data-domain="{esc(dom, quote=True)}" '
         f'aria-pressed="{"true" if dom == "All" else "false"}">{esc(dom)}</button>'
         for dom in domains
+    )
+
+    trace_options = "\n".join(
+        f'<option value="{esc(str(item.get("path") or ""), quote=True)}">{esc(str(item.get("title") or item.get("id") or ""))}</option>'
+        for item in transcripts
+    )
+    second_trace_options = "\n".join(
+        f'<option value="{esc(str(item.get("path") or ""), quote=True)}"{" selected" if idx == 1 else ""}>'
+        f'{esc(str(item.get("title") or item.get("id") or ""))}</option>'
+        for idx, item in enumerate(transcripts)
     )
 
     corpus_cards: List[str] = []
@@ -949,18 +1370,21 @@ def render_atlas_html(atlas: Dict[str, Any], *, server_base: str = "") -> str:
             "</div>"
             f'<blockquote class="card-quote">“{esc(q_text)}” — {esc(q_spk)}</blockquote>'
             '<div class="card-actions">'
-            f'<button type="button" class="btn btn-primary" data-open-surface="folio" '
-            f'data-transcript-path="{esc(t_path, quote=True)}" data-title="{esc(t_title, quote=True)}">'
-            "Open Folio</button>"
-            f'<button type="button" class="btn btn-viridian" data-open-surface="journey" '
+            f'<button type="button" class="btn btn-sienna" data-open-surface="journey" '
             f'data-transcript-path="{esc(t_path, quote=True)}" data-title="{esc(t_title, quote=True)}">'
             "Open 3D Journey</button>"
+            f'<button type="button" class="btn btn-sage" data-open-surface="folio" '
+            f'data-transcript-path="{esc(t_path, quote=True)}" data-title="{esc(t_title, quote=True)}">'
+            "Open Folio</button>"
             f'<button type="button" class="btn" data-open-surface="workbench" '
             f'data-transcript-path="{esc(t_path, quote=True)}" data-title="{esc(t_title, quote=True)}">'
             "Open Workbench</button>"
             f'<button type="button" class="btn" data-open-surface="monograph" '
             f'data-transcript-path="{esc(t_path, quote=True)}" data-title="{esc(t_title, quote=True)}">'
-            "Open Monograph</button>"
+            "Monograph</button>"
+            f'<button type="button" class="btn is-mono" data-open-surface="csv" '
+            f'data-transcript-path="{esc(t_path, quote=True)}" data-title="{esc(t_title, quote=True)}">'
+            "CSV</button>"
             "</div>"
             "</article>"
         )
@@ -985,11 +1409,14 @@ def render_atlas_html(atlas: Dict[str, Any], *, server_base: str = "") -> str:
             f'<p class="card-guard"><strong>Epistemic Guard:</strong> {esc(p_guard)}</p>'
             f'<div id="receipt-{esc(pid, quote=True)}" class="receipt-inline" hidden></div>'
             '<div class="card-actions">'
-            f'<button type="button" class="btn btn-primary" data-open-surface="monograph" '
+            f'<button type="button" class="btn btn-sienna" data-open-surface="journey" '
             f'data-transcript-path="{esc(p_dataset, quote=True)}" '
-            f'data-title="{esc(p_title, quote=True)}">Open Monograph</button>'
+            f'data-title="{esc(p_title, quote=True)}">Open 3D Journey</button>'
+            f'<button type="button" class="btn btn-indigo" data-open-surface="monograph" '
+            f'data-transcript-path="{esc(p_dataset, quote=True)}" '
+            f'data-title="{esc(p_title, quote=True)}">Monograph</button>'
             f'<button type="button" class="btn" data-replicate-paper="{esc(pid, quote=True)}">'
-            "Run Replication Receipt</button>"
+            "Replication Receipt</button>"
             "</div>"
             "</article>"
         )
@@ -998,12 +1425,12 @@ def render_atlas_html(atlas: Dict[str, Any], *, server_base: str = "") -> str:
     base_json = _escape_inline_json(server_base)
 
     return (
-        "<!DOCTYPE html>\n"
-        '<html lang="en">\n'
+        "<!doctype html>\n"
+        '<html lang="en" data-atlas-theme="daylight">\n'
         "<head>\n"
         '<meta charset="utf-8" />\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1" />\n'
-        "<title>KLens Archival Observatory · Act 0 Corpus Atlas</title>\n"
+        "<title>KLens · Act 0 Corpus Atlas &amp; CLI Workbench</title>\n"
         f"<style>\n{_ATLAS_CSS}\n</style>\n"
         "</head>\n"
         "<body>\n"
@@ -1011,63 +1438,125 @@ def render_atlas_html(atlas: Dict[str, Any], *, server_base: str = "") -> str:
         '<div class="atlas-shell">\n'
         '<header class="atlas-mast">\n'
         '<div class="mast-top">\n'
-        '<span class="kicker">KLENS ARCHIVAL OBSERVATORY · ACT 0 CORPUS ATLAS</span>\n'
-        '<span class="live-badge"><span class="live-dot" aria-hidden="true"></span>LIVE OBSERVATORY SERVER</span>\n'
+        '<div class="brand-row">\n'
+        '<span class="reg-mark" aria-hidden="true">'
+        '<span class="reg-dot" style="background:var(--indigo);"></span>'
+        '<span class="reg-dot" style="background:var(--sienna);"></span>'
+        '<span class="reg-dot" style="background:var(--sage);"></span>'
+        '<span class="reg-dot" style="background:var(--ochre);"></span>'
+        "</span>\n"
+        '<span class="kicker">KLens · Act 0 Corpus Atlas</span>\n'
+        "</div>\n"
+        '<div class="mast-actions">\n'
+        '<span class="live-badge"><span class="live-dot" aria-hidden="true"></span>Live Server · &lt;60ms StreamDelta</span>\n'
+        '<button type="button" id="btn-run-demo" class="btn btn-ochre is-mono">▶ Run Demo</button>\n'
+        '<button type="button" id="atlas-theme-btn" class="btn is-mono" aria-pressed="false">☾ Dusk</button>\n'
+        "</div>\n"
         "</div>\n"
         '<h1 class="mast-title">Deliberation Corpus &amp; Scientific Lineage Atlas</h1>\n'
-        '<p class="mast-subtitle">Inspect indexed transcripts in Surface A (Observatory Workbench) or Surface B '
-        "(Narrative Monograph), verify all 14 foundational papers, or stream live multi-agent turns under 60 ms.</p>\n"
+        '<p class="mast-subtitle">Primary UI for KLens with 1:1 CLI parity. Launch any transcript into the '
+        "3D Topological Journey Map (default) or 2D Folio Broadsheet, compare K-Channels A/B, diarize raw narratives, "
+        "calibrate backbones, verify all 14 foundational papers, or stream live multi-agent turns.</p>\n"
         '<nav class="section-nav" aria-label="Corpus sections">\n'
-        '<a class="nav-pill" href="#section-corpus">Deliberation Corpus</a>\n'
-        '<a class="nav-pill" href="#section-papers">14-Paper Replications</a>\n'
-        '<a class="nav-pill" href="#section-console">Live Stream &amp; Upload</a>\n'
+        '<a class="nav-pill" href="#section-corpus">01 · Corpus</a>\n'
+        '<a class="nav-pill" href="#section-console">02 · Upload, Diarize &amp; Live WS</a>\n'
+        '<a class="nav-pill" href="#section-compare">03 · Compare &amp; Calibrate</a>\n'
+        '<a class="nav-pill" href="#section-papers">04 · 14-Paper Replications &amp; BibTeX</a>\n'
         "</nav>\n"
         "</header>\n"
         '<main id="atlas-main" tabindex="-1">\n'
+        '<section class="cli-config-plate" aria-label="CLI-first analysis parameters">\n'
+        '<div class="cli-config-head">\n'
+        '<h2 class="cli-config-title">CLI-First Run Configuration</h2>\n'
+        '<span class="section-meta">Applies to Corpus Cards, Uploads &amp; A/B Compare</span>\n'
+        "</div>\n"
+        '<div class="cli-config-grid">\n'
+        '<div class="cli-field"><label for="cfg-encoder">--encoder</label>'
+        '<select id="cfg-encoder" class="field-select" data-cli-cfg>'
+        '<option value="hybrid" selected>hybrid (MiniLM+NLI)</option>'
+        '<option value="dense">dense (ONNX)</option>'
+        '<option value="tfidf">tfidf (fast lexical)</option>'
+        '<option value="tfidf-300">tfidf-300</option>'
+        "</select></div>\n"
+        '<div class="cli-field"><label for="cfg-backbone">--backbone</label>'
+        '<select id="cfg-backbone" class="field-select" data-cli-cfg>'
+        '<option value="minilm" selected>minilm</option>'
+        '<option value="bge-base">bge-base</option>'
+        '<option value="e5-base">e5-base</option>'
+        '<option value="gte-modernbert">gte-modernbert</option>'
+        '<option value="me5-base">me5-base</option>'
+        '<option value="pm-mpnet">pm-mpnet</option>'
+        '<option value="pm-minilm">pm-minilm</option>'
+        "</select></div>\n"
+        '<div class="cli-field"><label for="cfg-precision">--precision</label>'
+        '<select id="cfg-precision" class="field-select" data-cli-cfg>'
+        '<option value="int8" selected>int8</option><option value="fp32">fp32</option></select></div>\n'
+        '<div class="cli-field"><label for="cfg-threshold">--threshold-mode</label>'
+        '<select id="cfg-threshold" class="field-select" data-cli-cfg>'
+        '<option value="adaptive" selected>adaptive</option><option value="fixed">fixed</option></select></div>\n'
+        '<div class="cli-field"><label for="cfg-solver">--solver</label>'
+        '<select id="cfg-solver" class="field-select" data-cli-cfg>'
+        '<option value="auto" selected>auto</option><option value="primal">primal</option><option value="dual">dual</option></select></div>\n'
+        '<div class="cli-field"><label for="cfg-potential-mode">--potential-mode</label>'
+        '<select id="cfg-potential-mode" class="field-select" data-cli-cfg>'
+        '<option value="log" selected>log (Boltzmann)</option><option value="linear">linear</option><option value="absolute">absolute</option></select></div>\n'
+        '<div class="cli-field"><label for="cfg-ui-theme">--ui-theme</label>'
+        '<select id="cfg-ui-theme" class="field-select" data-cli-cfg>'
+        '<option value="daylight" selected>daylight</option><option value="dusk">dusk</option></select></div>\n'
+        '<div class="cli-field"><label for="cfg-narrator">--narrator-mode</label>'
+        '<select id="cfg-narrator" class="field-select" data-cli-cfg>'
+        '<option value="context_only" selected>context_only</option><option value="manifold">manifold</option></select></div>\n'
+        '<div class="cli-field"><label for="cfg-max-speakers">--max-speakers</label>'
+        '<input id="cfg-max-speakers" class="field-input" type="number" min="2" max="64" placeholder="all" data-cli-cfg /></div>\n'
+        '<div class="cli-field"><label for="cfg-proposition">--proposition (NLI)</label>'
+        '<input id="cfg-proposition" class="field-input" type="text" placeholder="auto round-1 anchors" data-cli-cfg /></div>\n'
+        '<div class="cli-field" style="justify-content:flex-end;">'
+        '<label for="cfg-hierarchical" style="display:flex;align-items:center;gap:0.4rem;cursor:pointer;min-block-size:32px;">'
+        '<input id="cfg-hierarchical" type="checkbox" data-cli-cfg /> --hierarchical</label></div>\n'
+        "</div>\n"
+        '<div class="cli-cmd-bar">\n'
+        '<code id="atlas-cli-preview" class="cli-cmd-text">klens ui samples/debate_bush_clinton_perot_1992.json</code>\n'
+        '<button type="button" id="btn-copy-atlas-cli" class="btn is-mono btn-indigo">Copy CLI</button>\n'
+        "</div>\n"
+        "</section>\n"
         '<div id="atlas-action-status" class="status-banner" role="status" aria-live="polite">'
-        "Ready to launch Workbench, Monograph, or live WebSocket stream."
+        "Ready to launch 3D Journey, Folio, Workbench, Monograph, or live WebSocket stream."
         "</div>\n"
         '<section id="section-corpus" class="atlas-section">\n'
         '<div class="section-head">\n'
-        '<h2 class="section-title">Section A — Deliberation Corpus Cards</h2>\n'
+        '<h2 class="section-title">01 · Deliberation Corpus</h2>\n'
         f'<span class="section-meta">{len(transcripts)} transcripts indexed</span>\n'
         "</div>\n"
         f'<div class="filter-bar" role="group" aria-label="Filter corpus by domain">\n{domain_buttons}\n</div>\n'
         f'<div class="card-grid">\n{"".join(corpus_cards)}\n</div>\n'
         "</section>\n"
-        '<section id="section-papers" class="atlas-section">\n'
-        '<div class="section-head">\n'
-        '<h2 class="section-title">Section B — 14-Paper Replication Showcase</h2>\n'
-        f'<span class="section-meta">{len(papers)} primary papers</span>\n'
-        "</div>\n"
-        f'<div class="card-grid">\n{"".join(paper_cards)}\n</div>\n'
-        "</section>\n"
         '<section id="section-console" class="atlas-section">\n'
         '<div class="section-head">\n'
-        '<h2 class="section-title">Section C — Live Stream &amp; Upload Console</h2>\n'
-        '<span class="section-meta">RFC 6455 WS /api/v1/streams/{session_id}</span>\n'
+        '<h2 class="section-title">02 · Upload, 4-Track Diarizer (klens ingest) &amp; Live Stream</h2>\n'
+        '<span class="section-meta">POST /api/v1/analyses · POST /api/v1/ingest · WS /api/v1/streams/{id}</span>\n'
         "</div>\n"
         '<div class="console-grid">\n'
         '<div class="console-panel">\n'
-        "<h3>Upload or Paste Transcript</h3>\n"
-        '<label class="field-label" for="atlas-upload-file">Choose .json / .jsonl / .txt file</label>\n'
-        '<input id="atlas-upload-file" class="field-input" type="file" accept=".json,.jsonl,.txt" />\n'
+        "<h3>Upload Transcript or Diarize Narrative</h3>\n"
+        '<label class="field-label" for="atlas-upload-file">Choose .json / .jsonl / .txt / .md file</label>\n'
+        '<input id="atlas-upload-file" class="field-input" type="file" accept=".json,.jsonl,.txt,.md" />\n'
         '<label class="field-label" for="atlas-upload-title">Deliberation Title</label>\n'
         '<input id="atlas-upload-title" class="field-input" type="text" placeholder="e.g., Policy Review Session" />\n'
-        '<label class="field-label" for="atlas-upload-text">Transcript Content (JSON, JSONL, or Speaker: text)</label>\n'
+        '<label class="field-label" for="atlas-upload-text">Transcript Content (JSON, JSONL, Speaker: text, or raw prose)</label>\n'
         '<textarea id="atlas-upload-text" class="field-textarea"></textarea>\n'
         '<div class="form-row">\n'
-        '<button type="button" id="btn-upload-folio" class="btn btn-primary">Analyze in Folio</button>\n'
-        '<button type="button" id="btn-upload-journey" class="btn btn-viridian">Open 3D Journey</button>\n'
-        '<button type="button" id="btn-upload-workbench" class="btn">Analyze in Workbench</button>\n'
-        '<button type="button" id="btn-upload-monograph" class="btn">Analyze as Monograph</button>\n'
+        '<button type="button" id="btn-upload-journey" class="btn btn-sienna">Open 3D Journey</button>\n'
+        '<button type="button" id="btn-upload-folio" class="btn btn-sage">Analyze in Folio</button>\n'
+        '<button type="button" id="btn-upload-diarize" class="btn btn-ochre is-mono">Diarize (ingest)</button>\n'
+        '<button type="button" id="btn-upload-workbench" class="btn">Workbench</button>\n'
+        '<button type="button" id="btn-upload-monograph" class="btn">Monograph</button>\n'
         "</div>\n"
-        '<div id="atlas-upload-status" class="status-banner" role="status" aria-live="polite">Awaiting transcript input.</div>\n'
+        '<div id="atlas-upload-status" class="status-banner" role="status" aria-live="polite">Awaiting transcript or narrative input.</div>\n'
         "</div>\n"
         '<div class="console-panel">\n'
         "<h3>Live StreamDelta WebSocket Console</h3>\n"
         '<div class="form-row">\n'
-        '<button type="button" id="btn-start-stream" class="btn btn-viridian">Start &amp; Connect WS Stream</button>\n'
+        '<button type="button" id="btn-start-stream" class="btn btn-sage">Start &amp; Connect WS Stream</button>\n'
         "</div>\n"
         '<label class="field-label" for="stream-speaker">Speaker</label>\n'
         '<input id="stream-speaker" class="field-input" type="text" value="Alice" />\n'
@@ -1081,7 +1570,7 @@ def render_atlas_html(atlas: Dict[str, Any], *, server_base: str = "") -> str:
         '<label class="field-label" for="stream-text">Turn Utterance</label>\n'
         '<textarea id="stream-text" class="field-textarea" placeholder="Enter live turn text..."></textarea>\n'
         '<div class="form-row">\n'
-        '<button type="button" id="btn-push-turn" class="btn btn-primary">Push Live Turn</button>\n'
+        '<button type="button" id="btn-push-turn" class="btn btn-sienna">Push Live Turn</button>\n'
         "</div>\n"
         '<div id="ws-console-status" class="status-banner" role="status" aria-live="polite">Stream idle.</div>\n'
         '<div id="ws-telemetry-strip" class="telemetry-strip"></div>\n'
@@ -1089,10 +1578,56 @@ def render_atlas_html(atlas: Dict[str, Any], *, server_base: str = "") -> str:
         "</div>\n"
         "</div>\n"
         "</section>\n"
+        '<section id="section-compare" class="atlas-section">\n'
+        '<div class="section-head">\n'
+        '<h2 class="section-title">03 · K-Channels A/B Compare &amp; Corpus Calibration</h2>\n'
+        '<span class="section-meta">klens compare · klens calibrate</span>\n'
+        "</div>\n"
+        '<div class="console-grid">\n'
+        '<div class="console-panel">\n'
+        "<h3>K-Channels A/B Comparison (klens compare)</h3>\n"
+        '<label class="field-label" for="compare-trace-a">Baseline Trace (Run A)</label>\n'
+        f'<select id="compare-trace-a" class="field-select">{trace_options}</select>\n'
+        '<label class="field-label" for="compare-trace-b">Comparison Trace (Run B)</label>\n'
+        f'<select id="compare-trace-b" class="field-select">{second_trace_options}</select>\n'
+        '<label class="field-label" for="compare-exclude">Exclude Speakers (comma-separated, optional)</label>\n'
+        '<input id="compare-exclude" class="field-input" type="text" placeholder="e.g., Jim Lehrer, Moderator" />\n'
+        '<div class="form-row">\n'
+        '<button type="button" id="btn-run-compare" class="btn btn-indigo">Run A/B Compare</button>\n'
+        "</div>\n"
+        '<div id="compare-result-box"></div>\n'
+        "</div>\n"
+        '<div class="console-panel">\n'
+        "<h3>Multi-Backbone Calibration (klens calibrate)</h3>\n"
+        '<label class="field-label" for="cal-corpus-dir">Corpus Directory</label>\n'
+        '<input id="cal-corpus-dir" class="field-input" type="text" value="samples" />\n'
+        '<label class="field-label" for="cal-backbones">Backbones (comma-separated)</label>\n'
+        '<input id="cal-backbones" class="field-input" type="text" value="tfidf" />\n'
+        '<label class="field-label" for="cal-max-traces">Max Traces Cap</label>\n'
+        '<input id="cal-max-traces" class="field-input" type="number" min="1" max="50" value="4" />\n'
+        '<div class="form-row">\n'
+        '<button type="button" id="btn-run-calibrate" class="btn btn-indigo">Run Calibration</button>\n'
+        "</div>\n"
+        '<div id="calibrate-result-box"></div>\n'
+        "</div>\n"
+        "</div>\n"
+        "</section>\n"
+        '<section id="section-papers" class="atlas-section">\n'
+        '<div class="section-head">\n'
+        '<h2 class="section-title">04 · 14-Paper Replications &amp; Reference Exports</h2>\n'
+        '<div style="display:flex;flex-wrap:wrap;gap:0.4rem;align-items:center;">\n'
+        f'<span class="section-meta">{len(papers)} primary papers</span>\n'
+        '<button type="button" class="btn is-mono" data-copy-refs="bibtex">Copy BibTeX</button>\n'
+        '<button type="button" class="btn is-mono" data-copy-refs="markdown">Copy Markdown</button>\n'
+        '<button type="button" class="btn is-mono" data-copy-refs="json">Copy JSON</button>\n'
+        "</div>\n"
+        "</div>\n"
+        f'<div class="card-grid">\n{"".join(paper_cards)}\n</div>\n'
+        "</section>\n"
         "</main>\n"
         '<footer class="atlas-footer">\n'
-        f'<span>KLENS ARCHIVAL OBSERVATORY · {esc(ATLAS_SCHEMA_VERSION)}</span>\n'
-        f'<span>{len(transcripts)} TRANSCRIPTS · {len(papers)} PAPERS · &lt;60ms STREAMDELTA</span>\n'
+        f'<span>KLens · {esc(ATLAS_SCHEMA_VERSION)} · Archival Cotton / Four-Ink</span>\n'
+        f'<span>{len(transcripts)} transcripts · {len(papers)} papers · 3D Journey primary · 1:1 CLI parity</span>\n'
         "</footer>\n"
         "</div>\n"
         f"<script>\nwindow.__KLENS_ATLAS__ = {atlas_json};\nwindow.__KLENS_SERVER_BASE__ = {base_json};\n</script>\n"

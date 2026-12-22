@@ -161,16 +161,23 @@ def test_cli_plot_html_journey_surface_flag(tmp_path):
             str(sample),
             "--encoder",
             "tfidf",
-            "--style",
-            "dynamics",
             "--html",
             str(out_html),
-            "--surface",
-            "journey",
+            "--potential-mode",
+            "linear",
+            "--potential-depth",
+            "1.35",
+            "--potential-alpha",
+            "6.0",
+            "--ui-theme",
+            "dusk",
         ]
     )
     assert rc == 0
     html_text = out_html.read_text(encoding="utf-8")
     assert 'window.__KLENS_DEFAULT_SURFACE__ = "journey"' in html_text
+    assert '"potentialMode":"linear"' in html_text
+    assert '"depthScale":1.35' in html_text
+    assert '"theme":"dusk"' in html_text
     assert "KLensJourney" in html_text
     assert len(html_text.encode("utf-8")) < 3_000_000

@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import base64
+import csv
 import hashlib
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import io
 import json
 import os
 from pathlib import Path
 import queue
+import shlex
 import socket
 import struct
 import threading
@@ -17,11 +20,19 @@ import urllib.parse
 import klens
 from klens.api.atlas import build_corpus_atlas, render_atlas_html
 from klens.api.stream_service import LiveAnalysisStore, StreamSessionManager
-from klens.engine import AnalysisRequest
+from klens.calibration import run_directory_calibration
+from klens.channels import analyze_k_channels, compare_channel_analyses
+from klens.cli import SAMPLE_DEBATE_TURNS
+from klens.engine import AnalysisRequest, CastFilter, run_analysis
+from klens.ingest import diarize_file, diarize_text
 from klens.monograph import build_story_from_bundle, compile_monograph_html
 from klens.references import (
     FOUNDATIONAL_LINEAGES,
     PRIMARY_PAPERS,
+    export_bibtex,
+    format_references_markdown,
+    format_references_table,
+    list_papers,
     run_paper_replication,
 )
 from klens.render_svg import ALL_SVG_STYLES, render_lens_svg
@@ -130,11 +141,263 @@ def _health_payload(transport: str) -> Dict[str, Any]:
     }
 
 
-def _references_payload() -> Dict[str, Any]:
+def _references_payload(
+    *,
+    module: Optional[str] = None,
+    lens: Optional[str] = None,
+) -> Dict[str, Any]:
+    papers = list_papers(module=module, lens=lens) if (module or lens) else PRIMARY_PAPERS
     return {
-        "papers": [p.to_dict() for p in PRIMARY_PAPERS],
+        "papers": [p.to_dict() for p in papers],
         "lineages": [lin.to_dict() for lin in FOUNDATIONAL_LINEAGES],
     }
+
+
+def _journey_options_from_params(
+    *,
+    potential_mode: Optional[str] = None,
+    potential_depth: Optional[str | float] = None,
+    potential_alpha: Optional[str | float] = None,
+    theme: Optional[str] = None,
+) -> Dict[str, Any]:
+    opts: Dict[str, Any] = {}
+    if potential_mode and str(potential_mode).strip().lower() in {"log", "linear", "absolute"}:
+        opts["potentialMode"] = str(potential_mode).strip().lower()
+    if potential_depth is not None and str(potential_depth).strip():
+        try:
+            opts["depthScale"] = max(0.4, min(1.8, float(potential_depth)))
+        except (TypeError, ValueError):
+            pass
+    if potential_alpha is not None and str(potential_alpha).strip():
+        try:
+            opts["alpha"] = max(1.0, min(12.0, float(potential_alpha)))
+        except (TypeError, ValueError):
+            pass
+    if theme and str(theme).strip().lower() in {"daylight", "dusk"}:
+        opts["theme"] = str(theme).strip().lower()
+    return opts
+
+
+def _bundle_to_csv_text(bundle: Dict[str, Any], *, include_conformal: bool = True) -> str:
+    buf = io.StringIO()
+    cols = [
+        "round_id",
+        "active_agents",
+        "lambda_2",
+        "k_star",
+        "spread_D",
+        "rate_r",
+        "regime",
+        "topological_state",
+        "is_pivot",
+        "pivot_angle_deg",
+        "walk_forward_conf",
+        "nearest_basin",
+    ]
+    if include_conformal:
+        cols.extend(["conformal_q", "conformal_t_ck", "conformal_kappa_w", "false_consensus_risk"])
+    writer = csv.writer(buf)
+    writer.writerow(cols)
+    lenses = bundle.get("lenses") if isinstance(bundle.get("lenses"), dict) else {}
+    conf = lenses.get("conformal") if isinstance(lenses.get("conformal"), dict) else {}
+    integ = lenses.get("integrity") if isinstance(lenses.get("integrity"), dict) else {}
+    for r in bundle.get("rounds") or []:
+        if not isinstance(r, dict):
+            continue
+        row = [
+            r.get("round_id", ""),
+            r.get("active_count", ""),
+            r.get("lambda_2", ""),
+            r.get("k_star", ""),
+            r.get("spread_D", ""),
+            r.get("rate_r", ""),
+            r.get("regime", ""),
+            r.get("topological_state", ""),
+            bool(r.get("is_pivot", False)),
+            r.get("pivot_angle_deg", ""),
+            r.get("walk_forward_conf", ""),
+            r.get("nearest_basin_label", ""),
+        ]
+        if include_conformal:
+            row.extend([
+                conf.get("q_hat", conf.get("prefactor_q", "")),
+                conf.get("t_ck", conf.get("conformal_deadline_rounds", "")),
+                conf.get("kappa_w", ""),
+                integ.get("false_consensus_risk", ""),
+            ])
+        writer.writerow(row)
+    return buf.getvalue()
+
+
+def _run_compare_payload(body: Dict[str, Any]) -> Dict[str, Any]:
+    raw_a = str(body.get("trace_a") or "").strip()
+    raw_b = str(body.get("trace_b") or "").strip()
+    if not raw_a or not raw_b:
+        raise ValueError("Provide both 'trace_a' and 'trace_b'.")
+    path_a = _resolve_transcript_path(raw_a)
+    path_b = _resolve_transcript_path(raw_b)
+    encoder_mode = str(body.get("encoder_mode") or "hybrid")
+    backbone = str(body.get("backbone") or "minilm")
+    precision = str(body.get("precision") or "int8")
+    label_a = str(body.get("label_a") or Path(path_a).stem)
+    label_b = str(body.get("label_b") or Path(path_b).stem)
+    raw_excl = body.get("exclude_speakers")
+    if isinstance(raw_excl, str):
+        excl = tuple(s.strip() for s in raw_excl.split(",") if s.strip())
+    elif isinstance(raw_excl, list):
+        excl = tuple(str(s).strip() for s in raw_excl if str(s).strip())
+    else:
+        excl = ()
+
+    res_a = run_analysis(AnalysisRequest(transcript_path=path_a, encoder_mode=encoder_mode, backbone=backbone, precision=precision))
+    res_b = run_analysis(AnalysisRequest(transcript_path=path_b, encoder_mode=encoder_mode, backbone=backbone, precision=precision))
+
+    def _extract_proc(res) -> Tuple[Dict[str, float], List[str]]:
+        geom = (res.bundle.get("lenses") or {}).get("geometry") or {}
+        scores = {
+            str(p["speaker"]): float(p.get("procedural_score", 0.0))
+            for p in (geom.get("speaker_profiles") or [])
+            if isinstance(p, dict) and "speaker" in p
+        }
+        return scores, list(geom.get("procedural_facilitators") or [])
+
+    ps_a, pf_a = _extract_proc(res_a)
+    ps_b, pf_b = _extract_proc(res_b)
+    ch_a = analyze_k_channels(
+        res_a.processor.latest_state,
+        records=res_a.processor.transcript_buffer,
+        vectorizer=getattr(getattr(res_a.processor, "encoder", None), "vectorizer", None),
+        procedural_scores=ps_a,
+        procedural_facilitators=pf_a,
+        exclude_speakers=excl,
+    )
+    ch_b = analyze_k_channels(
+        res_b.processor.latest_state,
+        records=res_b.processor.transcript_buffer,
+        vectorizer=getattr(getattr(res_b.processor, "encoder", None), "vectorizer", None),
+        procedural_scores=ps_b,
+        procedural_facilitators=pf_b,
+        exclude_speakers=excl,
+    )
+    comp = compare_channel_analyses(ch_a, ch_b, label_a=label_a, label_b=label_b)
+
+    argv = ["klens", "compare", raw_a, raw_b]
+    if encoder_mode != "hybrid":
+        argv.extend(["--encoder", encoder_mode])
+    if encoder_mode in {"dense", "hybrid"} and backbone != "minilm":
+        argv.extend(["--backbone", backbone])
+    if precision != "int8":
+        argv.extend(["--precision", precision])
+    if excl:
+        argv.extend(["--exclude-speakers", ",".join(excl)])
+    return {
+        "comparison": comp.to_dict(),
+        "run_a": ch_a.to_dict(),
+        "run_b": ch_b.to_dict(),
+        "cli_command": " ".join(shlex.quote(tok) for tok in argv),
+    }
+
+
+def _run_ingest_payload(body: Dict[str, Any]) -> Dict[str, Any]:
+    raw_text = body.get("text")
+    raw_path = body.get("source_path")
+    title = str(body.get("title") or "Diarized Narrative").strip() or "Diarized Narrative"
+    backend = str(body.get("backend") or "rules")
+    narrator_mode = str(body.get("narrator_mode") or "context_only")
+    max_speakers = int(body.get("max_speakers", 16))
+    turns_per_round = int(body.get("turns_per_round", 12))
+
+    if raw_path and str(raw_path).strip():
+        resolved = _resolve_transcript_path(str(raw_path).strip())
+        res = diarize_file(
+            resolved,
+            title=title,
+            backend=backend,
+            narrator_mode=narrator_mode,
+            max_speakers=max_speakers,
+            turns_per_round=turns_per_round,
+        )
+        src_arg = str(raw_path).strip()
+    elif raw_text is not None and str(raw_text).strip():
+        res = diarize_text(
+            str(raw_text),
+            title=title,
+            backend=backend,
+            narrator_mode=narrator_mode,
+            max_speakers=max_speakers,
+            turns_per_round=turns_per_round,
+        )
+        src_arg = "<narrative.txt>"
+    else:
+        raise ValueError("Provide either 'text' or 'source_path' to diarize.")
+
+    payload = res.to_klens_json()
+    argv = [
+        "klens", "ingest", src_arg,
+        "--backend", backend,
+        "--narrator-mode", narrator_mode,
+        "--max-speakers", str(max_speakers),
+        "--turns-per-round", str(turns_per_round),
+    ]
+    return {
+        "title": res.title,
+        "backend": res.backend,
+        "speakers": list(res.speakers),
+        "turn_count": len(res.turns),
+        "track_counts": dict(res.track_counts),
+        "klens_json": payload,
+        "cli_command": " ".join(shlex.quote(tok) for tok in argv),
+    }
+
+
+def _run_calibrate_payload(body: Dict[str, Any], *, default_corpus_dir: str = "samples") -> Dict[str, Any]:
+    corpus_dir = str(body.get("corpus_dir") or default_corpus_dir).strip() or default_corpus_dir
+    resolved = Path(corpus_dir)
+    if not resolved.is_dir():
+        repo_rel = _REPO_ROOT / corpus_dir
+        if repo_rel.is_dir():
+            resolved = repo_rel.resolve()
+        else:
+            raise FileNotFoundError(f"Calibration directory not found: {corpus_dir}")
+
+    raw_bb = body.get("backbones") or ["tfidf"]
+    if isinstance(raw_bb, str):
+        backbones = [s.strip() for s in raw_bb.split(",") if s.strip()]
+    else:
+        backbones = [str(s).strip() for s in raw_bb if str(s).strip()]
+    if not backbones:
+        backbones = ["tfidf"]
+    precision = str(body.get("precision") or "int8")
+    include_hybrid = not bool(body.get("no_hybrid", False))
+    include_placebos = not bool(body.get("no_placebos", False))
+    max_traces_raw = body.get("max_traces")
+    max_traces = int(max_traces_raw) if max_traces_raw not in (None, "") else 4
+
+    report = run_directory_calibration(
+        corpus_dir=str(resolved),
+        backbones=backbones,
+        include_hybrid=include_hybrid,
+        precision=precision,
+        include_placebos=include_placebos,
+        max_traces=max_traces,
+    )
+    argv = ["klens", "calibrate", corpus_dir, "--backbones", *backbones]
+    if precision != "int8":
+        argv.extend(["--precision", precision])
+    if not include_hybrid:
+        argv.append("--no-hybrid")
+    if not include_placebos:
+        argv.append("--no-placebos")
+    if max_traces is not None:
+        argv.extend(["--max-traces", str(max_traces)])
+    return {
+        "report": report,
+        "cli_command": " ".join(shlex.quote(tok) for tok in argv),
+    }
+
+
+def _build_demo_turns() -> List[Dict[str, Any]]:
+    return [{"round": r, "speaker": spk, "text": txt} for (r, spk, txt) in SAMPLE_DEBATE_TURNS]
 
 
 def _build_analysis_request(body: Dict[str, Any]) -> AnalysisRequest:
@@ -146,18 +409,26 @@ def _build_analysis_request(body: Dict[str, Any]) -> AnalysisRequest:
     elif turns is None:
         raise ValueError("Provide either 'transcript_path' or 'turns'.")
 
+    max_spk_raw = body.get("max_speakers")
+    max_spk = int(max_spk_raw) if max_spk_raw not in (None, "") else None
+    cal_dir_raw = body.get("calibration_dir")
+    cal_dir = str(cal_dir_raw).strip() if cal_dir_raw and str(cal_dir_raw).strip() else None
+
     return AnalysisRequest(
         transcript_path=resolved_path,
         turns=turns,
-        encoder_mode=str(body.get("encoder_mode") or "tfidf"),
+        encoder_mode=str(body.get("encoder_mode") or "hybrid"),
         backbone=str(body.get("backbone") or "minilm"),
         precision=str(body.get("precision") or "int8"),
-        proposition=body.get("proposition"),
+        proposition=body.get("proposition") or None,
         threshold_mode=str(body.get("threshold_mode") or "adaptive"),
         hierarchical=bool(body.get("hierarchical", False)),
         max_factions=int(body.get("max_factions", 8)),
         solver=str(body.get("solver") or "auto"),
         t_cert_limit=int(body.get("t_cert_limit", 50)),
+        calibration_dir=cal_dir,
+        cast_filter=CastFilter(max_manifold_speakers=max_spk),
+        narrator_mode=str(body.get("narrator_mode") or "context_only"),
         title=str(body["title"]) if body.get("title") else None,
         domain=str(body.get("domain") or "dialogue"),
         style=str(body.get("style") or "dynamics"),
@@ -172,10 +443,14 @@ def _analysis_summary_response(bundle: Dict[str, Any]) -> Dict[str, Any]:
         "analysis_id": aid,
         "source_id": bundle.get("source_id"),
         "summary": meta.get("summary") or {},
+        "cli_command": meta.get("cli_command") or "",
+        "primary_url": f"/api/v1/analyses/{qid}/journey",
         "bundle_url": f"/api/v1/analyses/{qid}/bundle",
-        "workbench_url": f"/api/v1/analyses/{qid}/workbench",
-        "folio_url": f"/api/v1/analyses/{qid}/folio",
+        "csv_url": f"/api/v1/analyses/{qid}/csv",
+        "export_html_url": f"/api/v1/analyses/{qid}/export?surface=journey",
         "journey_url": f"/api/v1/analyses/{qid}/journey",
+        "folio_url": f"/api/v1/analyses/{qid}/folio",
+        "workbench_url": f"/api/v1/analyses/{qid}/workbench",
         "monograph_url": f"/api/v1/analyses/{qid}/monograph",
         "shortcut_url": f"/api/v1/analyses/{qid}/shortcut",
     }
@@ -264,7 +539,23 @@ class _ObservatoryRequestHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/v1/references":
-                self._send_json(HTTPStatus.OK, _references_payload())
+                fmt = (qs.get("format", ["json"])[0] or "json").strip().lower()
+                mod = qs.get("module", [None])[0]
+                lens = qs.get("lens", [None])[0]
+                if fmt == "bibtex":
+                    papers = list_papers(module=mod, lens=lens) if (mod or lens) else PRIMARY_PAPERS
+                    bib = export_bibtex([p.id for p in papers])
+                    self._send_bytes(HTTPStatus.OK, "text/plain; charset=utf-8", bib.encode("utf-8"))
+                    return
+                if fmt == "markdown":
+                    md = format_references_markdown()
+                    self._send_bytes(HTTPStatus.OK, "text/markdown; charset=utf-8", md.encode("utf-8"))
+                    return
+                if fmt == "table":
+                    tbl = format_references_table()
+                    self._send_bytes(HTTPStatus.OK, "text/plain; charset=utf-8", tbl.encode("utf-8"))
+                    return
+                self._send_json(HTTPStatus.OK, _references_payload(module=mod, lens=lens))
                 return
 
             if path.startswith("/api/v1/analyses/"):
@@ -296,6 +587,30 @@ class _ObservatoryRequestHandler(BaseHTTPRequestHandler):
                 req = _build_analysis_request(body)
                 bundle = self._owner.analysis_store.analyze(req)
                 self._send_json(HTTPStatus.OK, _analysis_summary_response(bundle))
+                return
+
+            if path == "/api/v1/demo":
+                demo_body = dict(body)
+                demo_body["turns"] = _build_demo_turns()
+                demo_body.setdefault("title", "KLens Reference 6-Agent Debate Demo")
+                demo_body.setdefault("domain", "debate")
+                req = _build_analysis_request(demo_body)
+                bundle = self._owner.analysis_store.analyze(req)
+                resp = _analysis_summary_response(bundle)
+                resp["cli_command"] = "klens demo --plot out/demo_telemetry.png"
+                self._send_json(HTTPStatus.OK, resp)
+                return
+
+            if path == "/api/v1/compare":
+                self._send_json(HTTPStatus.OK, _run_compare_payload(body))
+                return
+
+            if path == "/api/v1/ingest":
+                self._send_json(HTTPStatus.OK, _run_ingest_payload(body))
+                return
+
+            if path == "/api/v1/calibrate":
+                self._send_json(HTTPStatus.OK, _run_calibrate_payload(body, default_corpus_dir=self._owner.corpus_dir))
                 return
 
             if path.startswith("/api/v1/analyses/"):
@@ -397,18 +712,37 @@ class _ObservatoryRequestHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, bundle)
             return
 
+        if len(parts) == 5 and action == "csv":
+            include_conf = (qs.get("conformal", ["1"])[0] or "1").strip().lower() not in {"0", "false", "no"}
+            csv_text = _bundle_to_csv_text(bundle, include_conformal=include_conf)
+            self._send_bytes(HTTPStatus.OK, "text/csv; charset=utf-8", csv_text.encode("utf-8"))
+            return
+
+        j_opts = _journey_options_from_params(
+            potential_mode=qs.get("potential_mode", [None])[0],
+            potential_depth=qs.get("potential_depth", [None])[0],
+            potential_alpha=qs.get("potential_alpha", [None])[0],
+            theme=qs.get("theme", [None])[0],
+        )
+
+        if len(parts) == 5 and action == "export":
+            surf = (qs.get("surface", ["journey"])[0] or "journey").strip().lower()
+            html_doc = assemble_furnas_html(bundle, default_surface=surf, journey_options=j_opts)
+            self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", html_doc.encode("utf-8"))
+            return
+
         if len(parts) == 5 and action == "workbench":
-            html_doc = assemble_furnas_html(bundle)
+            html_doc = assemble_furnas_html(bundle, default_surface="observatory", journey_options=j_opts)
             self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", html_doc.encode("utf-8"))
             return
 
         if len(parts) == 5 and action == "folio":
-            html_doc = assemble_folio_html(bundle)
+            html_doc = assemble_folio_html(bundle, journey_options=j_opts)
             self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", html_doc.encode("utf-8"))
             return
 
         if len(parts) == 5 and action == "journey":
-            html_doc = assemble_journey_html(bundle)
+            html_doc = assemble_journey_html(bundle, journey_options=j_opts)
             self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", html_doc.encode("utf-8"))
             return
 
@@ -697,8 +1031,20 @@ def create_fastapi_app(
         return build_corpus_atlas(corpus_dir)
 
     @app.get("/api/v1/references")
-    def references_json() -> Dict[str, Any]:
-        return _references_payload()
+    def references_json(
+        format: str = "json",
+        module: Optional[str] = None,
+        lens: Optional[str] = None,
+    ) -> Any:
+        fmt = (format or "json").strip().lower()
+        if fmt == "bibtex":
+            papers = list_papers(module=module, lens=lens) if (module or lens) else PRIMARY_PAPERS
+            return Response(content=export_bibtex([p.id for p in papers]), media_type="text/plain")
+        if fmt == "markdown":
+            return Response(content=format_references_markdown(), media_type="text/markdown")
+        if fmt == "table":
+            return Response(content=format_references_table(), media_type="text/plain")
+        return _references_payload(module=module, lens=lens)
 
     @app.post("/api/v1/analyses")
     def create_analysis(body: Dict[str, Any]) -> Dict[str, Any]:
@@ -711,6 +1057,45 @@ def create_fastapi_app(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    @app.post("/api/v1/demo")
+    def create_demo(body: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        demo_body = dict(body or {})
+        demo_body["turns"] = _build_demo_turns()
+        demo_body.setdefault("title", "KLens Reference 6-Agent Debate Demo")
+        demo_body.setdefault("domain", "debate")
+        req = _build_analysis_request(demo_body)
+        bundle = analysis_store.analyze(req)
+        resp = _analysis_summary_response(bundle)
+        resp["cli_command"] = "klens demo --plot out/demo_telemetry.png"
+        return resp
+
+    @app.post("/api/v1/compare")
+    def run_compare(body: Dict[str, Any]) -> Dict[str, Any]:
+        try:
+            return _run_compare_payload(body)
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/v1/ingest")
+    def run_ingest(body: Dict[str, Any]) -> Dict[str, Any]:
+        try:
+            return _run_ingest_payload(body)
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/v1/calibrate")
+    def run_calibrate(body: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        try:
+            return _run_calibrate_payload(body or {}, default_corpus_dir=corpus_dir)
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     @app.get("/api/v1/analyses/{analysis_id}/bundle")
     def get_bundle(analysis_id: str) -> Dict[str, Any]:
         try:
@@ -718,29 +1103,74 @@ def create_fastapi_app(
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
+    @app.get("/api/v1/analyses/{analysis_id}/csv")
+    def get_csv(analysis_id: str, conformal: bool = True) -> Response:
+        try:
+            bundle = analysis_store.get_bundle(analysis_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return Response(content=_bundle_to_csv_text(bundle, include_conformal=conformal), media_type="text/csv")
+
+    @app.get("/api/v1/analyses/{analysis_id}/export", response_class=HTMLResponse)
+    def get_export_html(
+        analysis_id: str,
+        surface: str = "journey",
+        potential_mode: Optional[str] = None,
+        potential_depth: Optional[float] = None,
+        potential_alpha: Optional[float] = None,
+        theme: Optional[str] = None,
+    ) -> HTMLResponse:
+        try:
+            bundle = analysis_store.get_bundle(analysis_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        j_opts = _journey_options_from_params(
+            potential_mode=potential_mode,
+            potential_depth=potential_depth,
+            potential_alpha=potential_alpha,
+            theme=theme,
+        )
+        return HTMLResponse(assemble_furnas_html(bundle, default_surface=surface, journey_options=j_opts))
+
     @app.get("/api/v1/analyses/{analysis_id}/workbench", response_class=HTMLResponse)
     def get_workbench(analysis_id: str) -> HTMLResponse:
         try:
             bundle = analysis_store.get_bundle(analysis_id)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
-        return HTMLResponse(assemble_furnas_html(bundle))
+        return HTMLResponse(assemble_furnas_html(bundle, default_surface="observatory"))
 
     @app.get("/api/v1/analyses/{analysis_id}/folio", response_class=HTMLResponse)
-    def get_folio(analysis_id: str) -> HTMLResponse:
+    def get_folio(
+        analysis_id: str,
+        theme: Optional[str] = None,
+    ) -> HTMLResponse:
         try:
             bundle = analysis_store.get_bundle(analysis_id)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
-        return HTMLResponse(assemble_folio_html(bundle))
+        j_opts = _journey_options_from_params(theme=theme)
+        return HTMLResponse(assemble_folio_html(bundle, journey_options=j_opts))
 
     @app.get("/api/v1/analyses/{analysis_id}/journey", response_class=HTMLResponse)
-    def get_journey(analysis_id: str) -> HTMLResponse:
+    def get_journey(
+        analysis_id: str,
+        potential_mode: Optional[str] = None,
+        potential_depth: Optional[float] = None,
+        potential_alpha: Optional[float] = None,
+        theme: Optional[str] = None,
+    ) -> HTMLResponse:
         try:
             bundle = analysis_store.get_bundle(analysis_id)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
-        return HTMLResponse(assemble_journey_html(bundle))
+        j_opts = _journey_options_from_params(
+            potential_mode=potential_mode,
+            potential_depth=potential_depth,
+            potential_alpha=potential_alpha,
+            theme=theme,
+        )
+        return HTMLResponse(assemble_journey_html(bundle, journey_options=j_opts))
 
     @app.get("/api/v1/analyses/{analysis_id}/monograph", response_class=HTMLResponse)
     def get_monograph(analysis_id: str) -> HTMLResponse:

@@ -386,7 +386,11 @@ def run_file(
     plot_theme: str = "auto",
     max_speakers: Optional[int] = None,
     narrator_mode: str = "context_only",
-    default_surface: str = "observatory",
+    default_surface: str = "journey",
+    potential_mode: str = "log",
+    potential_depth: float = 1.0,
+    potential_alpha: float = 4.0,
+    ui_theme: str = "daylight",
 ) -> int:
     if not os.path.exists(transcript_file):
         print(f"Error: file not found: {transcript_file}", file=sys.stderr)
@@ -516,7 +520,7 @@ def run_file(
         and os.path.splitext(resolved_plot)[1].lower() in {".svg", ".png", ".pdf"}
         and has_js_runtime()
     )
-    want_furnas_html = bool(html_path is not None and plot_style == "dynamics" and not legacy_mpl and has_ui_assets())
+    want_furnas_html = bool(html_path is not None and not legacy_mpl and has_ui_assets())
     need_bundle = bool(bundle_path or can_svg_plot or want_furnas_html)
 
     bundle: Optional[dict] = None
@@ -528,10 +532,16 @@ def run_file(
         )
         resolved_domain = str(file_meta.get("domain") or "dialogue")
         cli_cmd_tokens = effective_req.to_cli_argv()
-        if max_speakers is not None:
-            cli_cmd_tokens.extend(["--max-speakers", str(max_speakers)])
-        if narrator_mode != "context_only":
-            cli_cmd_tokens.extend(["--narrator-mode", narrator_mode])
+        if default_surface and default_surface != "journey":
+            cli_cmd_tokens.extend(["--surface", default_surface])
+        if potential_mode != "log":
+            cli_cmd_tokens.extend(["--potential-mode", potential_mode])
+        if abs(float(potential_depth) - 1.0) > 1e-6:
+            cli_cmd_tokens.extend(["--potential-depth", f"{float(potential_depth):.2f}"])
+        if abs(float(potential_alpha) - 4.0) > 1e-6:
+            cli_cmd_tokens.extend(["--potential-alpha", f"{float(potential_alpha):.1f}"])
+        if ui_theme != "daylight":
+            cli_cmd_tokens.extend(["--ui-theme", ui_theme])
         cli_cmd_str = " ".join(shlex.quote(tok) for tok in cli_cmd_tokens)
         bundle = build_klens_bundle(
             processor,
@@ -595,26 +605,36 @@ def run_file(
             print(f"Spectral telemetry dashboard saved to: {os.path.abspath(resolved_plot)}")
 
     if html_path is not None:
-        if plot_style == "dynamics":
+        journey_opts = {
+            "potentialMode": potential_mode,
+            "depthScale": float(potential_depth),
+            "alpha": float(potential_alpha),
+            "theme": ui_theme,
+        }
+        if want_furnas_html and bundle is not None:
+            stem = os.path.splitext(os.path.basename(transcript_file))[0]
+            default_suffix = f"_{default_surface}.html" if default_surface in {"journey", "folio"} else "_dynamics_3d.html"
+            resolved_html = html_path if len(html_path) > 0 else os.path.join("out", f"{stem}{default_suffix}")
+            out_html = export_furnas_html(
+                bundle,
+                output_path=resolved_html,
+                title=f"KLens {default_surface.title()}: {os.path.basename(transcript_file)}",
+                default_lens=plot_style if plot_style != "telemetry" else "dynamics",
+                default_surface=default_surface,
+                journey_options=journey_opts,
+            )
+            print(f"Interactive KLens {default_surface.title()} HTML exported to: {out_html}")
+        elif plot_style == "dynamics":
+            from klens.vis_dynamics import export_dynamics_threejs_html
+
             resolved_html = html_path if len(html_path) > 0 else os.path.join(
                 "out", f"{os.path.splitext(os.path.basename(transcript_file))[0]}_dynamics_3d.html"
             )
-            if want_furnas_html and bundle is not None:
-                out_html = export_furnas_html(
-                    bundle,
-                    output_path=resolved_html,
-                    title=f"KLens 3D Dynamics: {os.path.basename(transcript_file)}",
-                    default_lens="dynamics",
-                    default_surface=default_surface,
-                )
-            else:
-                from klens.vis_dynamics import export_dynamics_threejs_html
-
-                out_html = export_dynamics_threejs_html(
-                    processor,
-                    output_path=resolved_html,
-                    title=f"KLens 3D Dynamics: {os.path.basename(transcript_file)}",
-                )
+            out_html = export_dynamics_threejs_html(
+                processor,
+                output_path=resolved_html,
+                title=f"KLens 3D Dynamics: {os.path.basename(transcript_file)}",
+            )
             print(f"Interactive 3D Dynamics HTML exported to: {out_html}")
         else:
             from klens.vis import export_interactive_timeline_html
@@ -766,9 +786,33 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run_parser.add_argument(
         "--surface",
-        choices=["observatory", "folio", "journey"],
-        default="observatory",
-        help="Default interactive HTML surface when exporting --html with --style dynamics (observatory, folio, or journey)",
+        choices=["journey", "folio", "observatory"],
+        default="journey",
+        help="Default interactive HTML surface when exporting --html: journey (default 3D), folio (2D broadsheet), or observatory (legacy workbench)",
+    )
+    run_parser.add_argument(
+        "--potential-mode",
+        choices=["log", "linear", "absolute"],
+        default="log",
+        help="3D Journey potential well scaling law: log (Boltzmann free energy, default), linear, or absolute",
+    )
+    run_parser.add_argument(
+        "--potential-depth",
+        type=float,
+        default=1.0,
+        help="3D Journey relief depth multiplier in [0.4, 1.8] (default: 1.0)",
+    )
+    run_parser.add_argument(
+        "--potential-alpha",
+        type=float,
+        default=4.0,
+        help="3D Journey Boltzmann log compression alpha in [1.0, 12.0] (default: 4.0)",
+    )
+    run_parser.add_argument(
+        "--ui-theme",
+        choices=["daylight", "dusk"],
+        default="daylight",
+        help="Initial theme for interactive Journey/Folio HTML exports: daylight (Archival Cotton, default) or dusk (Dusk Folio)",
     )
     run_parser.add_argument(
         "--video",
@@ -853,9 +897,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run_parser.add_argument(
         "--theme",
-        choices=["auto", "paper", "dark"],
+        choices=["auto", "paper", "dark", "folio", "folio_dusk"],
         default="auto",
-        help="Color theme for static Tier-A SVG/PNG/PDF exports: auto (paper for 2D, dark for 3D dynamics), paper, or dark (default: auto)",
+        help="Color theme for static Tier-A SVG/PNG/PDF exports: auto, paper, dark, folio, or folio_dusk (default: auto)",
     )
     run_parser.add_argument(
         "--show",
@@ -887,9 +931,33 @@ def build_parser() -> argparse.ArgumentParser:
     )
     plot_parser.add_argument(
         "--surface",
-        choices=["observatory", "folio", "journey"],
-        default="observatory",
-        help="Default interactive HTML surface when exporting --html with --style dynamics (observatory, folio, or journey)",
+        choices=["journey", "folio", "observatory"],
+        default="journey",
+        help="Default interactive HTML surface when exporting --html: journey (default 3D), folio (2D broadsheet), or observatory (legacy workbench)",
+    )
+    plot_parser.add_argument(
+        "--potential-mode",
+        choices=["log", "linear", "absolute"],
+        default="log",
+        help="3D Journey potential well scaling law: log (Boltzmann free energy, default), linear, or absolute",
+    )
+    plot_parser.add_argument(
+        "--potential-depth",
+        type=float,
+        default=1.0,
+        help="3D Journey relief depth multiplier in [0.4, 1.8] (default: 1.0)",
+    )
+    plot_parser.add_argument(
+        "--potential-alpha",
+        type=float,
+        default=4.0,
+        help="3D Journey Boltzmann log compression alpha in [1.0, 12.0] (default: 4.0)",
+    )
+    plot_parser.add_argument(
+        "--ui-theme",
+        choices=["daylight", "dusk"],
+        default="daylight",
+        help="Initial theme for interactive Journey/Folio HTML exports: daylight (Archival Cotton, default) or dusk (Dusk Folio)",
     )
     plot_parser.add_argument(
         "--video",
@@ -1003,9 +1071,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     plot_parser.add_argument(
         "--theme",
-        choices=["auto", "paper", "dark"],
+        choices=["auto", "paper", "dark", "folio", "folio_dusk"],
         default="auto",
-        help="Color theme for static Tier-A SVG/PNG/PDF exports: auto (paper for 2D, dark for 3D dynamics), paper, or dark (default: auto)",
+        help="Color theme for static Tier-A SVG/PNG/PDF exports: auto, paper, dark, folio, or folio_dusk (default: auto)",
     )
     plot_parser.add_argument(
         "--solver",
@@ -1193,7 +1261,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     ui_parser = subparsers.add_parser(
         "ui",
-        help="Launch the interactive KLens Observatory UI (Act 0 Corpus Atlas or a specific transcript)",
+        help="Launch the primary KLens interactive UI (Corpus Atlas or a specific transcript in 3D Journey / Folio)",
     )
     ui_parser.add_argument("transcript", nargs="?", default=None, help="Optional transcript to analyze and open immediately")
     ui_parser.add_argument("--host", default="127.0.0.1")
@@ -1201,10 +1269,26 @@ def build_parser() -> argparse.ArgumentParser:
     ui_parser.add_argument("--corpus-dir", default="samples")
     ui_parser.add_argument(
         "--surface",
-        choices=["observatory", "folio", "journey"],
-        default="observatory",
-        help="Initial UI surface when launching a transcript directly (observatory, folio, or journey)",
+        choices=["journey", "folio", "observatory"],
+        default="journey",
+        help="Initial UI surface when launching a transcript directly: journey (default 3D), folio (2D), or observatory (legacy)",
     )
+    ui_parser.add_argument("--encoder", choices=["tfidf", "tfidf-300", "dense", "hybrid"], default="hybrid", help=_ENCODER_HELP)
+    ui_parser.add_argument("--backbone", choices=list(list_backbone_presets()), default="minilm", help=_BACKBONE_HELP)
+    ui_parser.add_argument("--precision", choices=["int8", "fp32"], default="int8")
+    ui_parser.add_argument("--proposition", default=None)
+    ui_parser.add_argument("--threshold-mode", choices=["adaptive", "fixed"], default="adaptive")
+    ui_parser.add_argument("--solver", choices=["auto", "primal", "dual"], default="auto")
+    ui_parser.add_argument("--hierarchical", action="store_true", default=False)
+    ui_parser.add_argument("--max-factions", type=int, default=8)
+    ui_parser.add_argument("--t-cert-limit", type=int, default=50)
+    ui_parser.add_argument("--max-speakers", type=int, default=None)
+    ui_parser.add_argument("--narrator-mode", choices=["context_only", "manifold"], default="context_only")
+    ui_parser.add_argument("--calibration-dir", default=None)
+    ui_parser.add_argument("--potential-mode", choices=["log", "linear", "absolute"], default="log")
+    ui_parser.add_argument("--potential-depth", type=float, default=1.0)
+    ui_parser.add_argument("--potential-alpha", type=float, default=4.0)
+    ui_parser.add_argument("--ui-theme", choices=["daylight", "dusk"], default="daylight")
     ui_parser.add_argument("--no-browser", action="store_true", default=False)
 
     return parser
@@ -1252,6 +1336,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             max_speakers=args.max_speakers,
             narrator_mode=args.narrator_mode,
             default_surface=args.surface,
+            potential_mode=args.potential_mode,
+            potential_depth=args.potential_depth,
+            potential_alpha=args.potential_alpha,
+            ui_theme=args.ui_theme,
         )
     elif args.command == "plot":
         temp_csv = args.csv or os.path.join("out", f"_tmp_{os.path.basename(args.transcript)}.csv")
@@ -1324,6 +1412,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             max_speakers=args.max_speakers,
             narrator_mode=args.narrator_mode,
             default_surface=args.surface,
+            potential_mode=args.potential_mode,
+            potential_depth=args.potential_depth,
+            potential_alpha=args.potential_alpha,
+            ui_theme=args.ui_theme,
         )
         if args.csv is None and os.path.exists(temp_csv):
             try:
@@ -1660,11 +1752,37 @@ def main(argv: Optional[List[str]] = None) -> int:
         )
         url = srv.base_url
         if args.command == "ui" and args.transcript:
-            rec = srv.analysis_store.analyze(AnalysisRequest(transcript_path=args.transcript))
-            surf = getattr(args, "surface", "observatory")
-            endpoint = "folio" if surf == "folio" else ("journey" if surf == "journey" else "workbench")
-            url = f"{srv.base_url}/api/v1/analyses/{rec['analysis_id']}/{endpoint}"
-        print(f"KLens Archival Observatory listening at {url}")
+            import urllib.parse
+
+            rec = srv.analysis_store.analyze(
+                AnalysisRequest(
+                    transcript_path=args.transcript,
+                    encoder_mode=args.encoder,
+                    backbone=args.backbone,
+                    precision=args.precision,
+                    proposition=args.proposition,
+                    threshold_mode=args.threshold_mode,
+                    hierarchical=args.hierarchical,
+                    max_factions=args.max_factions,
+                    solver=args.solver,
+                    t_cert_limit=args.t_cert_limit,
+                    calibration_dir=args.calibration_dir,
+                    cast_filter=CastFilter(max_manifold_speakers=args.max_speakers),
+                    narrator_mode=args.narrator_mode,
+                )
+            )
+            surf = getattr(args, "surface", "journey")
+            endpoint = "journey" if surf == "journey" else ("folio" if surf == "folio" else "workbench")
+            qs = urllib.parse.urlencode(
+                {
+                    "potential_mode": args.potential_mode,
+                    "potential_depth": f"{float(args.potential_depth):.2f}",
+                    "potential_alpha": f"{float(args.potential_alpha):.1f}",
+                    "theme": args.ui_theme,
+                }
+            )
+            url = f"{srv.base_url}/api/v1/analyses/{rec['analysis_id']}/{endpoint}?{qs}"
+        print(f"KLens UI listening at {url}")
         if args.command == "ui" and not args.no_browser:
             try:
                 webbrowser.open(url)

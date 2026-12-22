@@ -388,10 +388,7 @@ class DiarizationResult:
             )
         return ledger
 
-    def save_json(self, path: str) -> str:
-        parent = os.path.dirname(os.path.abspath(path))
-        if parent:
-            os.makedirs(parent, exist_ok=True)
+    def to_klens_json(self) -> Dict[str, Any]:
         klens_turns = self.to_klens_turns()
         valid_rounds = sorted({int(t["round_id"]) for t in klens_turns})
         fallback_round = valid_rounds[0] if valid_rounds else 1
@@ -418,7 +415,7 @@ class DiarizationResult:
                 }
             )
 
-        payload: Dict[str, Any] = {
+        return {
             "title": self.title,
             "domain": "narrative",
             "backend": self.backend,
@@ -436,6 +433,12 @@ class DiarizationResult:
                 "chapters": list(self.chapters),
             },
         }
+
+    def save_json(self, path: str) -> str:
+        parent = os.path.dirname(os.path.abspath(path))
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        payload = self.to_klens_json()
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(payload, fh, indent=2, ensure_ascii=False)
         return str(path)

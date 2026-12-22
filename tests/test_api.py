@@ -129,8 +129,9 @@ def test_health_atlas_and_act0_html(live_server: KLensApiServer) -> None:
     assert status == 200
     assert "text/html" in headers["content-type"]
     html_text = html_bytes.decode("utf-8")
-    assert "#FBF9F5" in html_text
-    assert "ACT 0 CORPUS ATLAS" in html_text
+    assert "#f5f1e8" in html_text
+    assert "Act 0 Corpus Atlas" in html_text
+    assert "CLI-First Run Configuration" in html_text
     assert "2610.28285" in html_text
     assert "debate_bush_clinton_perot_1992" in html_text
 
@@ -138,11 +139,13 @@ def test_health_atlas_and_act0_html(live_server: KLensApiServer) -> None:
 def test_analysis_bundle_live_shortcut_svg_and_surfaces(live_server: KLensApiServer) -> None:
     status, created = _http_post_json(
         f"{live_server.base_url}/api/v1/analyses",
-        {"transcript_path": "samples/debate_bush_clinton_perot_1992.json"},
+        {"transcript_path": "samples/debate_bush_clinton_perot_1992.json", "encoder_mode": "tfidf"},
     )
     assert status == 200
     aid = created["analysis_id"]
+    assert created["primary_url"].endswith("/journey")
     assert created["bundle_url"].endswith("/bundle")
+    assert created["csv_url"].endswith("/csv")
     assert created["workbench_url"].endswith("/workbench")
     assert created["monograph_url"].endswith("/monograph")
 
@@ -183,6 +186,59 @@ def test_analysis_bundle_live_shortcut_svg_and_surfaces(live_server: KLensApiSer
     status, _, mono_bytes = _http_get(f"{live_server.base_url}{created['monograph_url']}")
     assert status == 200
     assert "window.__KLENS_MONOGRAPH__" in mono_bytes.decode("utf-8")
+
+    status, csv_headers, csv_bytes = _http_get(f"{live_server.base_url}{created['csv_url']}")
+    assert status == 200
+    assert "text/csv" in csv_headers["content-type"]
+    assert "round_id,active_agents,lambda_2" in csv_bytes.decode("utf-8")
+
+    status, _, exp_bytes = _http_get(f"{live_server.base_url}/api/v1/analyses/{aid}/export?surface=journey&potential_mode=linear")
+    assert status == 200
+    exp_text = exp_bytes.decode("utf-8")
+    assert 'window.__KLENS_DEFAULT_SURFACE__ = "journey"' in exp_text
+    assert '"potentialMode":"linear"' in exp_text
+
+
+def test_cli_parity_api_endpoints(live_server: KLensApiServer) -> None:
+    status, demo = _http_post_json(f"{live_server.base_url}/api/v1/demo", {"encoder_mode": "tfidf"})
+    assert status == 200
+    assert demo["primary_url"].endswith("/journey")
+    assert "klens demo" in demo["cli_command"]
+
+    status, cmp_res = _http_post_json(
+        f"{live_server.base_url}/api/v1/compare",
+        {
+            "trace_a": "samples/debate_bush_clinton_perot_1992.json",
+            "trace_b": "samples/debate_kennedy_nixon_1960.json",
+            "encoder_mode": "tfidf",
+        },
+    )
+    assert status == 200
+    assert "comparison" in cmp_res and "cli_command" in cmp_res
+    assert "klens compare" in cmp_res["cli_command"]
+
+    status, ing_res = _http_post_json(
+        f"{live_server.base_url}/api/v1/ingest",
+        {
+            "text": "ALICE: We must prioritize safety reviews.\nBOB: Speed matters more for launch.\nALICE: Let us adopt a hybrid gate.",
+            "title": "Inline Test Script",
+        },
+    )
+    assert status == 200
+    assert ing_res["turn_count"] >= 2
+    assert "klens ingest" in ing_res["cli_command"]
+
+    status, cal_res = _http_post_json(
+        f"{live_server.base_url}/api/v1/calibrate",
+        {"corpus_dir": "samples", "backbones": ["tfidf"], "no_hybrid": True, "no_placebos": True, "max_traces": 2},
+    )
+    assert status == 200
+    assert cal_res["report"]["inventory"]["loaded"] >= 1
+    assert "klens calibrate" in cal_res["cli_command"]
+
+    status, _, bib_bytes = _http_get(f"{live_server.base_url}/api/v1/references?format=bibtex")
+    assert status == 200
+    assert "@" in bib_bytes.decode("utf-8")
 
 
 def test_references_and_replication_endpoint(live_server: KLensApiServer) -> None:

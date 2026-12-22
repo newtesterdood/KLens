@@ -278,6 +278,9 @@
 
         <div class="folio-masthead-actions">
           <button type="button" id="folio-theme-btn" class="folio-btn is-mono" aria-pressed="false" title="Switch between Daylight Broadsheet and Dusk Folio">☾ Dusk</button>
+          <button type="button" id="folio-copy-cli" class="folio-btn is-mono" title="Copy exact reproducible KLens CLI command">Copy CLI</button>
+          <button type="button" id="folio-export-csv" class="folio-btn is-mono" title="Download round telemetry CSV">CSV</button>
+          <a id="folio-back-atlas" class="folio-btn is-mono" href="/" style="text-decoration:none;" hidden>← Atlas</a>
           ${onSwitchJourney ? '<button type="button" id="folio-switch-journey" class="folio-btn is-sage" title="Open the 3D Topological Journey Map">Journey ↗</button>' : ""}
           ${onSwitchObservatory ? '<button type="button" id="folio-switch-obs" class="folio-btn is-indigo" title="Return to the 3D Observatory Workbench">Observatory ↗</button>' : ""}
         </div>
@@ -1748,6 +1751,55 @@
       if (changeMeta && changeMeta.hoverOnly) return;
       renderCurrentPlate();
     });
+
+    const folioCopyCliBtn = hostEl.querySelector("#folio-copy-cli");
+    const folioExportCsvBtn = hostEl.querySelector("#folio-export-csv");
+    const folioBackAtlas = hostEl.querySelector("#folio-back-atlas");
+    if (folioBackAtlas && global.location && /^https?:$/i.test(global.location.protocol)) {
+      folioBackAtlas.hidden = false;
+    }
+    if (folioCopyCliBtn) {
+      folioCopyCliBtn.addEventListener("click", () => {
+        const base =
+          (typeof store.buildCliCommand === "function" ? store.buildCliCommand() : "") ||
+          meta.cli_command ||
+          "klens ui <transcript.json>";
+        const cmd = /--surface\b/.test(base) ? base : `${base} --surface folio`;
+        if (global.navigator && global.navigator.clipboard && global.navigator.clipboard.writeText) {
+          global.navigator.clipboard.writeText(cmd).catch(() => {});
+        }
+        folioCopyCliBtn.textContent = "Copied";
+        setTimeout(() => { folioCopyCliBtn.textContent = "Copy CLI"; }, 1400);
+      });
+    }
+    if (folioExportCsvBtn) {
+      folioExportCsvBtn.addEventListener("click", () => {
+        const cols = ["round_id", "active_count", "lambda_2", "k_star", "spread_D", "rate_r", "regime", "topological_state", "is_pivot", "nearest_basin_label"];
+        const rows = [cols.join(",")];
+        for (let i = 0; i < ROUNDS.length; i++) {
+          const r = ROUNDS[i] || {};
+          rows.push(cols.map((k) => JSON.stringify(r[k] == null ? "" : r[k])).join(","));
+        }
+        const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${(meta.title || "klens").toLowerCase().replace(/[^a-z0-9]+/g, "_")}_telemetry.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+    }
+
+    (function applyFolioBootTheme() {
+      let bootTheme = global.__KLENS_JOURNEY_OPTS__ && global.__KLENS_JOURNEY_OPTS__.theme;
+      try {
+        const sp = new URLSearchParams((global.location && global.location.search) || "");
+        if (sp.get("theme")) bootTheme = sp.get("theme");
+      } catch (_e) {}
+      if (bootTheme === "dusk") setTheme("dusk");
+    })();
 
     return {
       show: () => {

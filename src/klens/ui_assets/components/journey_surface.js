@@ -509,8 +509,8 @@
         </div>
 
         <nav class="journey-surface-switch" aria-label="KLens peer surfaces">
-          <button type="button" class="journey-seg-btn" data-peer-surface="folio" aria-pressed="false">Folio</button>
           <button type="button" class="journey-seg-btn" data-peer-surface="journey" aria-pressed="true">Journey</button>
+          <button type="button" class="journey-seg-btn" data-peer-surface="folio" aria-pressed="false">Folio</button>
           <button type="button" class="journey-seg-btn" data-peer-surface="observatory" aria-pressed="false">Observatory</button>
         </nav>
 
@@ -532,6 +532,7 @@
           <button type="button" class="journey-btn is-mono" id="journey-opt-hyphae" aria-pressed="true">Hyphae</button>
           <button type="button" class="journey-btn is-mono" id="journey-opt-contours" aria-pressed="true">Contours</button>
           <button type="button" class="journey-btn is-mono" id="journey-theme-btn" aria-pressed="false">☾ Dusk</button>
+          <button type="button" class="journey-btn is-mono" id="journey-cli-btn" aria-expanded="false" aria-controls="journey-cli-panel" title="CLI command & data exports">CLI</button>
           <button type="button" class="journey-btn is-indigo" id="journey-dossier-btn" aria-expanded="false" aria-controls="journey-dossier">Dossier</button>
         </div>
       </header>
@@ -595,6 +596,20 @@
             <input id="journey-alpha-slider" class="journey-slider" type="range" min="1.0" max="12.0" step="0.5" value="4.0" />
           </div>
           <div class="journey-scale-eq" id="journey-scale-eq">V(x,z;t) = -ln(1 + 4.0·ρ/ρ_max) / ln(5.0)</div>
+        </section>
+
+        <section class="journey-scale-panel" id="journey-cli-panel" aria-label="CLI command and export parity" hidden>
+          <div class="journey-scale-head">
+            <strong class="journey-serif" style="font-size:0.98rem;font-weight:500;color:var(--j-ink);">CLI &amp; Exports</strong>
+            <button type="button" class="journey-btn is-mono" id="journey-cli-close" aria-label="Close CLI panel" style="min-block-size:24px;padding:0.15rem 0.45rem;">✕</button>
+          </div>
+          <div class="journey-scale-eq" id="journey-cli-cmd" style="word-break:break-all;user-select:all;"></div>
+          <div style="display:flex;flex-wrap:wrap;gap:0.35rem;">
+            <button type="button" class="journey-btn is-mono is-sienna" id="journey-copy-cli">Copy CLI</button>
+            <button type="button" class="journey-btn is-mono" id="journey-dl-csv">CSV</button>
+            <button type="button" class="journey-btn is-mono" id="journey-dl-bundle">Bundle JSON</button>
+            <a class="journey-btn is-mono is-indigo" id="journey-back-atlas" href="/" style="text-decoration:none;" hidden>← Atlas</a>
+          </div>
         </section>
 
         <aside class="journey-dossier" id="journey-dossier" aria-label="Voice and Attractor Dossier" hidden>
@@ -2856,15 +2871,130 @@
     if (depthSlider) {
       depthSlider.addEventListener("input", () => {
         setPotentialConfig({ depthScale: Number(depthSlider.value) });
+        syncCliPanel();
       });
     }
     if (alphaSlider) {
       alphaSlider.addEventListener("input", () => {
         setPotentialConfig({ alpha: Number(alphaSlider.value) });
+        syncCliPanel();
       });
     }
 
+    const cliBtn = hostEl.querySelector("#journey-cli-btn");
+    const cliPanel = hostEl.querySelector("#journey-cli-panel");
+    const cliClose = hostEl.querySelector("#journey-cli-close");
+    const cliCmdEl = hostEl.querySelector("#journey-cli-cmd");
+    const copyCliBtn = hostEl.querySelector("#journey-copy-cli");
+    const dlCsvBtn = hostEl.querySelector("#journey-dl-csv");
+    const dlBundleBtn = hostEl.querySelector("#journey-dl-bundle");
+    const backAtlasLink = hostEl.querySelector("#journey-back-atlas");
+
+    if (backAtlasLink && global.location && /^https?:$/i.test(global.location.protocol)) {
+      backAtlasLink.hidden = false;
+    }
+
+    function buildJourneyCliCommand() {
+      let base =
+        (typeof store.buildCliCommand === "function" ? store.buildCliCommand() : "") ||
+        meta.cli_command ||
+        "klens ui <transcript.json>";
+      const parts = [base];
+      if (!/--surface\b/.test(base)) parts.push("--surface journey");
+      if (potentialMode !== "log" && !/--potential-mode\b/.test(base)) parts.push(`--potential-mode ${potentialMode}`);
+      if (Math.abs(depthScaleMult - 1.0) > 0.01 && !/--potential-depth\b/.test(base)) parts.push(`--potential-depth ${depthScaleMult.toFixed(2)}`);
+      if (potentialMode === "log" && Math.abs(boltzmannAlpha - 4.0) > 0.05 && !/--potential-alpha\b/.test(base)) parts.push(`--potential-alpha ${boltzmannAlpha.toFixed(1)}`);
+      if (theme === "dusk" && !/--ui-theme\b/.test(base)) parts.push("--ui-theme dusk");
+      return parts.join(" ");
+    }
+
+    function syncCliPanel() {
+      if (cliCmdEl) cliCmdEl.textContent = buildJourneyCliCommand();
+    }
+
+    function triggerDownload(filename, mime, text) {
+      const blob = new Blob([text], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    if (cliBtn && cliPanel) {
+      cliBtn.addEventListener("click", () => {
+        const nextOpen = cliPanel.hidden;
+        cliPanel.hidden = !nextOpen;
+        cliBtn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+        if (nextOpen && scalePanel && !scalePanel.hidden) {
+          scalePanel.hidden = true;
+          if (scaleBtn) scaleBtn.setAttribute("aria-expanded", "false");
+        }
+        if (nextOpen) syncCliPanel();
+      });
+    }
+    if (cliClose && cliPanel && cliBtn) {
+      cliClose.addEventListener("click", () => {
+        cliPanel.hidden = true;
+        cliBtn.setAttribute("aria-expanded", "false");
+      });
+    }
+    if (copyCliBtn) {
+      copyCliBtn.addEventListener("click", () => {
+        const cmd = buildJourneyCliCommand();
+        if (global.navigator && global.navigator.clipboard && global.navigator.clipboard.writeText) {
+          global.navigator.clipboard.writeText(cmd).catch(() => {});
+        }
+        copyCliBtn.textContent = "Copied";
+        setTimeout(() => { copyCliBtn.textContent = "Copy CLI"; }, 1400);
+      });
+    }
+    if (dlCsvBtn) {
+      dlCsvBtn.addEventListener("click", () => {
+        const cols = ["round_id", "active_count", "lambda_2", "k_star", "spread_D", "rate_r", "regime", "topological_state", "is_pivot", "nearest_basin_label"];
+        const rows = [cols.join(",")];
+        for (let i = 0; i < ROUNDS.length; i++) {
+          const r = ROUNDS[i] || {};
+          rows.push(cols.map((k) => JSON.stringify(r[k] == null ? "" : r[k])).join(","));
+        }
+        triggerDownload(`${(meta.title || "klens").toLowerCase().replace(/[^a-z0-9]+/g, "_")}_telemetry.csv`, "text/csv;charset=utf-8", rows.join("\n"));
+      });
+    }
+    if (dlBundleBtn) {
+      dlBundleBtn.addEventListener("click", () => {
+        triggerDownload(`${(meta.title || "klens").toLowerCase().replace(/[^a-z0-9]+/g, "_")}.klens.json`, "application/json;charset=utf-8", JSON.stringify(bundle, null, 2));
+      });
+    }
+
+    // Apply CLI / server initial options (window.__KLENS_JOURNEY_OPTS__ + URL query params)
+    (function applyBootOptions() {
+      const boot = (global.__KLENS_JOURNEY_OPTS__ && typeof global.__KLENS_JOURNEY_OPTS__ === "object")
+        ? Object.assign({}, global.__KLENS_JOURNEY_OPTS__)
+        : {};
+      try {
+        const sp = new URLSearchParams((global.location && global.location.search) || "");
+        if (sp.get("potential_mode")) boot.potentialMode = sp.get("potential_mode");
+        if (sp.get("potential_depth")) boot.depthScale = Number(sp.get("potential_depth"));
+        if (sp.get("potential_alpha")) boot.alpha = Number(sp.get("potential_alpha"));
+        if (sp.get("theme")) boot.theme = sp.get("theme");
+      } catch (_e) {}
+      if (boot.potentialMode || boot.depthScale != null || boot.alpha != null) {
+        setPotentialConfig({
+          mode: boot.potentialMode,
+          depthScale: boot.depthScale,
+          alpha: boot.alpha,
+        });
+      }
+      if (boot.theme === "dusk" || boot.theme === "daylight") {
+        applyTheme(boot.theme);
+      }
+    })();
+
     syncScaleUi();
+    syncCliPanel();
     renderHudAndRail();
 
     return {

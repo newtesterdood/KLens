@@ -144,7 +144,8 @@ def assemble_furnas_html(
     *,
     title: Optional[str] = None,
     default_lens: str = "dynamics",
-    default_surface: str = "observatory",
+    default_surface: str = "journey",
+    journey_options: Optional[Dict[str, object]] = None,
 ) -> str:
     meta = bundle.get("meta") if isinstance(bundle.get("meta"), dict) else {}
     resolved_title = str(title or meta.get("title") or "KLens Deliberation Explorer")
@@ -156,13 +157,15 @@ def assemble_furnas_html(
     bundle_json = _escape_inline_json(bundle)
     default_lens_json = _escape_inline_json(str(default_lens or "dynamics"))
     surface_raw = str(default_surface or "").strip().lower()
-    resolved_surface = surface_raw if surface_raw in {"folio", "journey"} else "observatory"
+    resolved_surface = surface_raw if surface_raw in {"journey", "folio", "observatory"} else "journey"
     default_surface_json = _escape_inline_json(resolved_surface)
+    journey_opts_json = _escape_inline_json(journey_options or {})
     data_script = (
         "<script>\n"
         f"window.__KLENS_BUNDLE__ = {bundle_json};\n"
         f"window.__KLENS_DEFAULT_LENS__ = {default_lens_json};\n"
         f"window.__KLENS_DEFAULT_SURFACE__ = {default_surface_json};\n"
+        f"window.__KLENS_JOURNEY_OPTS__ = {journey_opts_json};\n"
         "</script>"
     )
 
@@ -204,12 +207,14 @@ def assemble_folio_html(
     *,
     title: Optional[str] = None,
     default_lens: str = "dynamics",
+    journey_options: Optional[Dict[str, object]] = None,
 ) -> str:
     return assemble_furnas_html(
         bundle,
         title=title,
         default_lens=default_lens,
         default_surface="folio",
+        journey_options=journey_options,
     )
 
 
@@ -218,12 +223,14 @@ def assemble_journey_html(
     *,
     title: Optional[str] = None,
     default_lens: str = "dynamics",
+    journey_options: Optional[Dict[str, object]] = None,
 ) -> str:
     return assemble_furnas_html(
         bundle,
         title=title,
         default_lens=default_lens,
         default_surface="journey",
+        journey_options=journey_options,
     )
 
 
@@ -233,7 +240,8 @@ def export_furnas_html(
     *,
     title: Optional[str] = None,
     default_lens: str = "dynamics",
-    default_surface: str = "observatory",
+    default_surface: str = "journey",
+    journey_options: Optional[Dict[str, object]] = None,
 ) -> str:
     bundle = _resolve_bundle(source, title=title)
     html_doc = assemble_furnas_html(
@@ -241,6 +249,7 @@ def export_furnas_html(
         title=title,
         default_lens=default_lens,
         default_surface=default_surface,
+        journey_options=journey_options,
     )
     abs_path = os.path.abspath(output_path)
     parent = os.path.dirname(abs_path)
@@ -257,6 +266,7 @@ def export_folio_html(
     *,
     title: Optional[str] = None,
     default_lens: str = "dynamics",
+    journey_options: Optional[Dict[str, object]] = None,
 ) -> str:
     return export_furnas_html(
         source,
@@ -264,6 +274,7 @@ def export_folio_html(
         title=title,
         default_lens=default_lens,
         default_surface="folio",
+        journey_options=journey_options,
     )
 
 
@@ -273,6 +284,7 @@ def export_journey_html(
     *,
     title: Optional[str] = None,
     default_lens: str = "dynamics",
+    journey_options: Optional[Dict[str, object]] = None,
 ) -> str:
     return export_furnas_html(
         source,
@@ -280,4 +292,5 @@ def export_journey_html(
         title=title,
         default_lens=default_lens,
         default_surface="journey",
+        journey_options=journey_options,
     )

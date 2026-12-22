@@ -77,6 +77,10 @@ class AnalysisRequest:
             argv.extend(["--t-cert-limit", str(self.t_cert_limit)])
         if self.calibration_dir:
             argv.extend(["--calibration-dir", self.calibration_dir])
+        if self.cast_filter and self.cast_filter.max_manifold_speakers is not None:
+            argv.extend(["--max-speakers", str(self.cast_filter.max_manifold_speakers)])
+        if self.narrator_mode and self.narrator_mode != "context_only":
+            argv.extend(["--narrator-mode", self.narrator_mode])
         if self.style and self.style != "telemetry":
             argv.extend(["--style", self.style])
         return argv
