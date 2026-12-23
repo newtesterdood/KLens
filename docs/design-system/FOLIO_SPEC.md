@@ -59,12 +59,13 @@ Every state pairs chromatic ink with shape, dash pattern, or explicit label (WCA
 
 ---
 
-## 4. Parallel Entry Points & Shared State
+## 4. Parallel Entry Points & Unified Workbench Integration
 
-KLens Folio shares the exact same `KLensState` store (`time.now`, `focus`, `basinFocus`, `activeLens`, `isPlaying`) with the existing 3D Observatory Workbench:
+KLens Folio shares the exact same `KLensState` store (`time.now`, `focus`, `basinFocus`, `activeLens`, `isPlaying`) with **KLens Journey** and the legacy **Observatory**, and mounts inline inside the **Unified Research Workbench** ([WORKBENCH_SPEC.md](WORKBENCH_SPEC.md)):
 
-- **In-Page Surface Switch:** Click **`Folio ↗`** in the Observatory topbar or **`Observatory ↗`** in the Folio masthead to switch instantaneously without losing round, speaker focus, or playback state.
-- **HTTP API Route:** `GET /api/v1/analyses/{analysis_id}/folio` (returned as `folio_url` by `POST /api/v1/analyses` and linked via **Open Folio** on Act 0 Corpus Atlas).
+- **Unified Workbench (`klens ui`):** Click **Open Folio** on any `01 · Corpus & Ingest` card to load Folio inline inside **`02 · Inspect & Playback`** (with live **Re-Run w/ Config**, **Counterfactual Steering**, and **Exports ▾** for SVG/PNG/PDF/HTML/CSV/`.Z.npz`), or toggle **Dual 2D Folio** inside **`03 · Compare`** for side-by-side A/B inspection.
+- **In-Page Surface Switch:** Switch instantaneously between `Journey`, `Folio`, and `Observatory` inside standalone exports without losing round, speaker focus, or playback state.
+- **HTTP API Route:** `GET /api/v1/analyses/{analysis_id}/folio` (returned as `folio_url` by `POST /api/v1/analyses` and linked via **Open Folio** on the Act 0 Corpus Atlas).
 - **Python & CLI Export:**
   - `export_folio_html(source, output_path)` / `assemble_folio_html(bundle)` in `klens.ui_bundle`
   - `klens ui samples/debate_bush_clinton_perot_1992.json --surface folio`

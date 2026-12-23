@@ -13,6 +13,7 @@ import queue
 import shlex
 import socket
 import struct
+import tempfile
 import threading
 from typing import Any, Dict, List, Optional, Tuple
 import urllib.parse
@@ -20,12 +21,19 @@ import urllib.parse
 import klens
 from klens.api.atlas import build_corpus_atlas, render_atlas_html
 from klens.api.stream_service import LiveAnalysisStore, StreamSessionManager
+from klens.representation_catalog import build_representation_catalog
 from klens.calibration import run_directory_calibration
 from klens.channels import analyze_k_channels, compare_channel_analyses
 from klens.cli import SAMPLE_DEBATE_TURNS
-from klens.engine import AnalysisRequest, CastFilter, run_analysis
+from klens.engine import AnalysisRequest, AnalysisResult, CastFilter, run_analysis
 from klens.ingest import diarize_file, diarize_text
-from klens.monograph import build_story_from_bundle, compile_monograph_html
+from klens.monograph import (
+    build_origin_evolution_story,
+    build_paper_story,
+    build_story_from_bundle,
+    compile_monograph_html,
+    compile_monograph_video,
+)
 from klens.references import (
     FOUNDATIONAL_LINEAGES,
     PRIMARY_PAPERS,
@@ -33,9 +41,16 @@ from klens.references import (
     format_references_markdown,
     format_references_table,
     list_papers,
+    run_all_replications,
     run_paper_replication,
 )
-from klens.render_svg import ALL_SVG_STYLES, render_lens_svg
+from klens.render_svg import (
+    ALL_SVG_STYLES,
+    has_js_runtime,
+    rasterize_svg,
+    render_lens_svg,
+    resolve_render_layout,
+)
 from klens.ui_bundle import assemble_folio_html, assemble_furnas_html, assemble_journey_html
 
 _WS_MAGIC = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
@@ -229,18 +244,179 @@ def _bundle_to_csv_text(bundle: Dict[str, Any], *, include_conformal: bool = Tru
     return buf.getvalue()
 
 
-def _run_compare_payload(body: Dict[str, Any]) -> Dict[str, Any]:
-    raw_a = str(body.get("trace_a") or "").strip()
-    raw_b = str(body.get("trace_b") or "").strip()
-    if not raw_a or not raw_b:
-        raise ValueError("Provide both 'trace_a' and 'trace_b'.")
-    path_a = _resolve_transcript_path(raw_a)
-    path_b = _resolve_transcript_path(raw_b)
-    encoder_mode = str(body.get("encoder_mode") or "hybrid")
-    backbone = str(body.get("backbone") or "minilm")
-    precision = str(body.get("precision") or "int8")
-    label_a = str(body.get("label_a") or Path(path_a).stem)
-    label_b = str(body.get("label_b") or Path(path_b).stem)
+def _extract_bundle_kpis(bundle: Dict[str, Any]) -> Dict[str, Any]:
+    meta = bundle.get("meta") if isinstance(bundle.get("meta"), dict) else {}
+    summary = meta.get("summary") if isinstance(meta.get("summary"), dict) else {}
+    rounds = bundle.get("rounds") if isinstance(bundle.get("rounds"), list) else []
+    speakers = bundle.get("speakers") if isinstance(bundle.get("speakers"), list) else []
+    lenses = bundle.get("lenses") if isinstance(bundle.get("lenses"), dict) else {}
+    conformal = lenses.get("conformal") if isinstance(lenses.get("conformal"), dict) else {}
+    integrity = lenses.get("integrity") if isinstance(lenses.get("integrity"), dict) else {}
+    last_r = rounds[-1] if rounds and isinstance(rounds[-1], dict) else {}
+
+    def _pick(*vals: Any) -> Any:
+        for v in vals:
+            if v is not None:
+                return v
+        return None
+
+    return {
+        "lambda_2": _pick(summary.get("final_lambda_2"), last_r.get("lambda_2")),
+        "t_cert": _pick(summary.get("final_t_cert"), last_r.get("t_cert")),
+        "t_ck": _pick(
+            summary.get("final_t_cert_conformal"),
+            conformal.get("t_ck"),
+            conformal.get("conformal_deadline_rounds"),
+        ),
+        "k_star": _pick(summary.get("final_k_star"), last_r.get("k_star")),
+        "spread_final": _pick(summary.get("final_spread"), last_r.get("spread_D")),
+        "false_consensus_risk": _pick(
+            summary.get("false_consensus_risk"),
+            integrity.get("false_consensus_risk"),
+        ),
+        "ecp_round": integrity.get("ecp_round"),
+        "regime": _pick(summary.get("final_regime"), last_r.get("regime")),
+        "topological_state": _pick(
+            summary.get("final_topological_state"),
+            last_r.get("topological_state"),
+        ),
+        "wf_conf": _pick(summary.get("walk_forward_conf"), last_r.get("walk_forward_conf")),
+        "rounds_count": len(rounds),
+        "speakers_count": len(speakers),
+        "encoder_mode": meta.get("encoder_mode"),
+        "backbone": meta.get("backbone"),
+        "threshold_mode": meta.get("threshold_mode"),
+    }
+
+
+def _extract_round_series(bundle: Dict[str, Any]) -> List[Dict[str, Any]]:
+    series: List[Dict[str, Any]] = []
+    for idx, r in enumerate(bundle.get("rounds") or []):
+        if not isinstance(r, dict):
+            continue
+        series.append(
+            {
+                "idx": idx,
+                "round_id": r.get("round_id", idx + 1),
+                "lambda_2": r.get("lambda_2"),
+                "k_star": r.get("k_star"),
+                "spread_D": r.get("spread_D"),
+                "rate_r": r.get("rate_r"),
+                "regime": r.get("regime"),
+                "topological_state": r.get("topological_state"),
+                "is_pivot": bool(r.get("is_pivot", False)),
+            }
+        )
+    return series
+
+
+def _compute_metric_deltas(kpi_a: Dict[str, Any], kpi_b: Dict[str, Any]) -> Dict[str, Any]:
+    def _diff(key: str) -> Optional[float]:
+        va, vb = kpi_a.get(key), kpi_b.get(key)
+        if va is None or vb is None:
+            return None
+        try:
+            return round(float(vb) - float(va), 4)
+        except (TypeError, ValueError):
+            return None
+
+    return {
+        "a": kpi_a,
+        "b": kpi_b,
+        "delta": {
+            "lambda_2": _diff("lambda_2"),
+            "t_cert": _diff("t_cert"),
+            "t_ck": _diff("t_ck"),
+            "k_star": _diff("k_star"),
+            "spread_final": _diff("spread_final"),
+            "false_consensus_risk": _diff("false_consensus_risk"),
+            "wf_conf": _diff("wf_conf"),
+        },
+    }
+
+
+def _resolve_compare_side(
+    *,
+    analysis_id: Optional[str],
+    trace_path: Optional[str],
+    turns: Optional[Any],
+    side_cfg: Dict[str, Any],
+    base_cfg: Dict[str, Any],
+    default_label: str,
+    analysis_store: Optional[LiveAnalysisStore],
+) -> Tuple[AnalysisResult, Dict[str, Any], str, str]:
+    merged = dict(base_cfg)
+    merged.update({k: v for k, v in (side_cfg or {}).items() if v is not None})
+
+    if analysis_id and str(analysis_id).strip() and analysis_store is not None:
+        rec = analysis_store.get_record(str(analysis_id).strip())
+        if rec.result is not None:
+            res = rec.result
+            bundle = rec.bundle
+            src_label = str(
+                merged.get("label")
+                or (bundle.get("meta") or {}).get("title")
+                or rec.request_meta.get("transcript_path")
+                or default_label
+            )
+            cli_src = str(rec.request_meta.get("transcript_path") or f"<{src_label}>")
+            return res, bundle, src_label, cli_src
+        tpath = rec.request_meta.get("transcript_path")
+        if tpath:
+            merged["transcript_path"] = tpath
+            merged.setdefault("title", rec.request_meta.get("title"))
+        else:
+            reconstructed: List[Dict[str, Any]] = []
+            for r in rec.bundle.get("rounds") or []:
+                rid = int(r.get("round_id", 1))
+                for utt in r.get("utterances") or []:
+                    if isinstance(utt, dict) and utt.get("speaker") and utt.get("text"):
+                        reconstructed.append(
+                            {"round": rid, "speaker": str(utt["speaker"]), "text": str(utt["text"])}
+                        )
+            if not reconstructed:
+                raise ValueError(f"Stored analysis {analysis_id!r} cannot be re-hydrated for K-Channels comparison.")
+            merged["turns"] = reconstructed
+            merged.setdefault("title", rec.request_meta.get("title") or default_label)
+    elif trace_path and str(trace_path).strip():
+        merged["transcript_path"] = str(trace_path).strip()
+    elif turns is not None:
+        merged["turns"] = turns
+    else:
+        raise ValueError(f"Provide analysis_id, trace path, or turns for {default_label}.")
+
+    req = _build_analysis_request(merged)
+    res = run_analysis(req, build_bundle=True)
+    bundle = analysis_store.store_result(res) if analysis_store is not None else res.bundle
+    raw_src = str(trace_path or merged.get("transcript_path") or "").strip()
+    src_label = str(
+        merged.get("label")
+        or merged.get("title")
+        or (Path(raw_src).stem if raw_src else default_label)
+    )
+    cli_src = raw_src or f"<{src_label}>"
+    return res, bundle, src_label, cli_src
+
+
+def _run_compare_payload(
+    body: Dict[str, Any],
+    *,
+    analysis_store: Optional[LiveAnalysisStore] = None,
+) -> Dict[str, Any]:
+    base_cfg = {
+        "encoder_mode": str(body.get("encoder_mode") or "hybrid"),
+        "backbone": str(body.get("backbone") or "minilm"),
+        "precision": str(body.get("precision") or "int8"),
+        "threshold_mode": str(body.get("threshold_mode") or "adaptive"),
+        "solver": str(body.get("solver") or "auto"),
+        "hierarchical": bool(body.get("hierarchical", False)),
+        "max_factions": int(body.get("max_factions", 8)),
+        "t_cert_limit": int(body.get("t_cert_limit", 50)),
+        "calibration_dir": body.get("calibration_dir") or None,
+        "max_speakers": body.get("max_speakers"),
+        "narrator_mode": str(body.get("narrator_mode") or "context_only"),
+        "proposition": body.get("proposition") or None,
+    }
     raw_excl = body.get("exclude_speakers")
     if isinstance(raw_excl, str):
         excl = tuple(s.strip() for s in raw_excl.split(",") if s.strip())
@@ -249,10 +425,33 @@ def _run_compare_payload(body: Dict[str, Any]) -> Dict[str, Any]:
     else:
         excl = ()
 
-    res_a = run_analysis(AnalysisRequest(transcript_path=path_a, encoder_mode=encoder_mode, backbone=backbone, precision=precision))
-    res_b = run_analysis(AnalysisRequest(transcript_path=path_b, encoder_mode=encoder_mode, backbone=backbone, precision=precision))
+    cfg_a = dict(body.get("config_a") or {})
+    cfg_b = dict(body.get("config_b") or {})
+    if body.get("label_a"):
+        cfg_a["label"] = str(body["label_a"])
+    if body.get("label_b"):
+        cfg_b["label"] = str(body["label_b"])
 
-    def _extract_proc(res) -> Tuple[Dict[str, float], List[str]]:
+    res_a, bundle_a, label_a, cli_a = _resolve_compare_side(
+        analysis_id=body.get("analysis_id_a"),
+        trace_path=body.get("trace_a"),
+        turns=body.get("turns_a"),
+        side_cfg=cfg_a,
+        base_cfg=base_cfg,
+        default_label="Run A",
+        analysis_store=analysis_store,
+    )
+    res_b, bundle_b, label_b, cli_b = _resolve_compare_side(
+        analysis_id=body.get("analysis_id_b"),
+        trace_path=body.get("trace_b"),
+        turns=body.get("turns_b"),
+        side_cfg=cfg_b,
+        base_cfg=base_cfg,
+        default_label="Run B",
+        analysis_store=analysis_store,
+    )
+
+    def _extract_proc(res: AnalysisResult) -> Tuple[Dict[str, float], List[str]]:
         geom = (res.bundle.get("lenses") or {}).get("geometry") or {}
         scores = {
             str(p["speaker"]): float(p.get("procedural_score", 0.0))
@@ -281,7 +480,14 @@ def _run_compare_payload(body: Dict[str, Any]) -> Dict[str, Any]:
     )
     comp = compare_channel_analyses(ch_a, ch_b, label_a=label_a, label_b=label_b)
 
-    argv = ["klens", "compare", raw_a, raw_b]
+    encoder_mode = base_cfg["encoder_mode"]
+    backbone = base_cfg["backbone"]
+    precision = base_cfg["precision"]
+    argv = ["klens", "compare", cli_a, cli_b]
+    if body.get("label_a"):
+        argv.extend(["--label-a", str(body["label_a"])])
+    if body.get("label_b"):
+        argv.extend(["--label-b", str(body["label_b"])])
     if encoder_mode != "hybrid":
         argv.extend(["--encoder", encoder_mode])
     if encoder_mode in {"dense", "hybrid"} and backbone != "minilm":
@@ -290,10 +496,18 @@ def _run_compare_payload(body: Dict[str, Any]) -> Dict[str, Any]:
         argv.extend(["--precision", precision])
     if excl:
         argv.extend(["--exclude-speakers", ",".join(excl)])
+
+    kpi_a = _extract_bundle_kpis(bundle_a)
+    kpi_b = _extract_bundle_kpis(bundle_b)
     return {
         "comparison": comp.to_dict(),
         "run_a": ch_a.to_dict(),
         "run_b": ch_b.to_dict(),
+        "analysis_a": _analysis_summary_response(bundle_a),
+        "analysis_b": _analysis_summary_response(bundle_b),
+        "metric_deltas": _compute_metric_deltas(kpi_a, kpi_b),
+        "round_series_a": _extract_round_series(bundle_a),
+        "round_series_b": _extract_round_series(bundle_b),
         "cli_command": " ".join(shlex.quote(tok) for tok in argv),
     }
 
@@ -390,10 +604,194 @@ def _run_calibrate_payload(body: Dict[str, Any], *, default_corpus_dir: str = "s
         argv.append("--no-placebos")
     if max_traces is not None:
         argv.extend(["--max-traces", str(max_traces)])
+    include_plate = bool(body.get("include_plate", True))
+    plate_theme = str(body.get("plate_theme") or "folio").strip().lower()
+    if plate_theme not in {"paper", "dark", "folio", "folio_dusk", "auto"}:
+        plate_theme = "folio"
+    c4_svg: Optional[str] = None
+    if include_plate and has_js_runtime():
+        cal_bundle = {
+            "schema_version": "klens.bundle.v1",
+            "meta": {
+                "title": f"KLens Calibration · {resolved.name}",
+                "domain": "calibration",
+                "encoder_mode": "dense" if any(b != "tfidf" for b in backbones) else "tfidf",
+                "backbone": backbones[0],
+                "threshold_mode": "adaptive",
+            },
+            "calibration_report": report,
+            "lenses": {},
+            "rounds": [],
+            "speakers": [],
+            "provenance": {},
+        }
+        try:
+            c4_svg = render_lens_svg(cal_bundle, "encoder", theme=plate_theme, density="dossier", width=1160)
+        except Exception:
+            c4_svg = None
+
     return {
         "report": report,
+        "c4_svg": c4_svg,
         "cli_command": " ".join(shlex.quote(tok) for tok in argv),
     }
+
+
+def _run_replicate_payload(paper_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
+    mode = str(body.get("mode") or "fast").strip().lower()
+    encoder_mode = str(body.get("encoder_mode") or "tfidf").strip().lower()
+    if encoder_mode == "tfidf-300":
+        encoder_mode = "tfidf"
+    backbone = str(body.get("backbone") or "minilm").strip()
+    transcript_path = body.get("transcript_path")
+    turns = body.get("turns")
+
+    tmp_file: Optional[Path] = None
+    resolved_path: Optional[str] = None
+    try:
+        if transcript_path and str(transcript_path).strip():
+            resolved_path = _resolve_transcript_path(str(transcript_path).strip())
+        elif turns is not None:
+            fd, tmp_name = tempfile.mkstemp(prefix="klens_rep_", suffix=".json")
+            os.close(fd)
+            tmp_file = Path(tmp_name)
+            tmp_file.write_text(json.dumps({"turns": turns}, ensure_ascii=False), encoding="utf-8")
+            resolved_path = str(tmp_file)
+
+        if paper_id.strip().lower() == "all":
+            manifest = run_all_replications(
+                mode=mode if mode in {"fast", "full"} else "fast",
+                encoder_mode=encoder_mode,
+                backbone=backbone,
+            )
+            argv = ["klens", "replicate", "all", "--mode", mode, "--encoder", encoder_mode]
+            if encoder_mode in {"dense", "hybrid"} and backbone != "minilm":
+                argv.extend(["--backbone", backbone])
+            manifest["cli_command"] = " ".join(shlex.quote(tok) for tok in argv)
+            return manifest
+
+        receipt = run_paper_replication(
+            paper_id,
+            mode=mode,
+            transcript_path=resolved_path,
+            encoder_mode=encoder_mode,
+            backbone=backbone,
+        )
+        argv = ["klens", "replicate", paper_id, "--mode", mode, "--encoder", encoder_mode]
+        if resolved_path and mode == "active_source":
+            argv.extend(["--input", str(transcript_path or "<uploaded.json>")])
+        if encoder_mode in {"dense", "hybrid"} and backbone != "minilm":
+            argv.extend(["--backbone", backbone])
+        receipt["cli_command"] = " ".join(shlex.quote(tok) for tok in argv)
+        return receipt
+    finally:
+        if tmp_file is not None:
+            try:
+                tmp_file.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
+def _render_plate_bytes(
+    bundle: Dict[str, Any],
+    style: str,
+    *,
+    fmt: str = "svg",
+    panel: Optional[str] = None,
+    theme: str = "auto",
+    density: str = "auto",
+    terrain_mode: str = "wells",
+    round_idx: Optional[int] = None,
+    width: int = 1200,
+    height: Optional[int] = None,
+) -> Tuple[str, bytes, str]:
+    norm_style = style.strip().lower()
+    if norm_style not in ALL_SVG_STYLES:
+        raise ValueError(f"Unsupported plate style {style!r}.")
+    norm_fmt = fmt.strip().lower()
+    if norm_fmt not in {"svg", "png", "pdf"}:
+        raise ValueError(f"Unsupported format {fmt!r}. Expected svg, png, or pdf.")
+    resolved_density, resolved_w, resolved_h = resolve_render_layout(
+        norm_style,
+        density=density,
+        width=width,
+        height=height,
+    )
+    svg_xml = render_lens_svg(
+        bundle,
+        norm_style,
+        panel=panel,
+        round_idx=round_idx,
+        terrain_mode=terrain_mode,
+        width=resolved_w,
+        height=resolved_h,
+        density=resolved_density,
+        theme=theme,
+    )
+    if norm_fmt == "svg":
+        return "image/svg+xml; charset=utf-8", svg_xml.encode("utf-8"), f"klens_{norm_style}.svg"
+
+    with tempfile.TemporaryDirectory(prefix="klens_plate_") as td:
+        out_path = Path(td) / f"klens_{norm_style}.{norm_fmt}"
+        rasterize_svg(svg_xml, str(out_path), fmt=norm_fmt, width=resolved_w, height=resolved_h)
+        data = out_path.read_bytes()
+    ctype = "image/png" if norm_fmt == "png" else "application/pdf"
+    return ctype, data, f"klens_{norm_style}.{norm_fmt}"
+
+
+def _render_monograph_html_for_bundle(
+    bundle: Dict[str, Any],
+    *,
+    paper_id: Optional[str] = None,
+    with_receipt: bool = False,
+) -> str:
+    pid = (paper_id or "").strip()
+    if pid.lower() == "origin":
+        story = build_origin_evolution_story(bundle)
+        return compile_monograph_html(story, bundle)
+    if pid:
+        receipt = None
+        if with_receipt:
+            meta = bundle.get("meta") if isinstance(bundle.get("meta"), dict) else {}
+            enc = str(meta.get("encoder_mode") or "tfidf")
+            if enc == "tfidf-300":
+                enc = "tfidf"
+            bb = str(meta.get("backbone") or "minilm")
+            receipt = run_paper_replication(pid, mode="fast", encoder_mode=enc, backbone=bb)
+        story = build_paper_story(pid, bundle, receipt=receipt)
+        return compile_monograph_html(story, bundle, receipt=receipt)
+    story = build_story_from_bundle(bundle)
+    return compile_monograph_html(story, bundle)
+
+
+def _render_monograph_video_bytes(bundle: Dict[str, Any], *, paper_id: Optional[str] = None) -> bytes:
+    pid = (paper_id or "").strip()
+    if pid.lower() == "origin":
+        story = build_origin_evolution_story(bundle)
+    elif pid:
+        story = build_paper_story(pid, bundle)
+    else:
+        story = build_story_from_bundle(bundle)
+    with tempfile.TemporaryDirectory(prefix="klens_vid_") as td:
+        out_path = Path(td) / "monograph.mp4"
+        compile_monograph_video(story, bundle, str(out_path))
+        return out_path.read_bytes()
+
+
+def _render_legacy_mpl_bytes(rec: Any, style: str = "telemetry") -> bytes:
+    if rec.result is None:
+        raise ValueError("Legacy Matplotlib export requires an in-memory analysis run (re-run the trace first).")
+    from klens.vis import render_spectral_dashboard
+
+    with tempfile.TemporaryDirectory(prefix="klens_mpl_") as td:
+        out_path = Path(td) / f"legacy_{style}.png"
+        render_spectral_dashboard(
+            rec.result.processor,
+            output_path=str(out_path),
+            show=False,
+            title=str((rec.bundle.get("meta") or {}).get("title") or "KLens Telemetry"),
+        )
+        return out_path.read_bytes()
 
 
 def _build_demo_turns() -> List[Dict[str, Any]]:
@@ -442,18 +840,75 @@ def _analysis_summary_response(bundle: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "analysis_id": aid,
         "source_id": bundle.get("source_id"),
+        "title": str(meta.get("title") or aid[:16]),
+        "domain": str(meta.get("domain") or "dialogue"),
         "summary": meta.get("summary") or {},
+        "metrics": _extract_bundle_kpis(bundle),
         "cli_command": meta.get("cli_command") or "",
         "primary_url": f"/api/v1/analyses/{qid}/journey",
         "bundle_url": f"/api/v1/analyses/{qid}/bundle",
         "csv_url": f"/api/v1/analyses/{qid}/csv",
+        "z_sidecar_url": f"/api/v1/analyses/{qid}/z-sidecar",
         "export_html_url": f"/api/v1/analyses/{qid}/export?surface=journey",
         "journey_url": f"/api/v1/analyses/{qid}/journey",
         "folio_url": f"/api/v1/analyses/{qid}/folio",
         "workbench_url": f"/api/v1/analyses/{qid}/workbench",
         "monograph_url": f"/api/v1/analyses/{qid}/monograph",
         "shortcut_url": f"/api/v1/analyses/{qid}/shortcut",
+        "rerun_url": f"/api/v1/analyses/{qid}/rerun",
     }
+
+
+def _rerun_analysis_payload(
+    analysis_store: LiveAnalysisStore,
+    analysis_id: str,
+    body: Dict[str, Any],
+) -> Dict[str, Any]:
+    rec = analysis_store.get_record(analysis_id)
+    merged: Dict[str, Any] = dict(rec.request_meta)
+    for key, val in (body or {}).items():
+        merged[key] = val
+
+    if not merged.get("transcript_path") and merged.get("turns") is None:
+        if rec.result is not None and rec.result.all_turns:
+            merged["turns"] = [
+                {"round": int(t.round_id), "speaker": str(t.speaker), "text": str(t.text)}
+                for t in rec.result.all_turns
+            ]
+        else:
+            reconstructed: List[Dict[str, Any]] = []
+            for r in rec.bundle.get("rounds") or []:
+                rid = int(r.get("round_id", 1))
+                for utt in r.get("utterances") or []:
+                    if isinstance(utt, dict) and utt.get("speaker") and utt.get("text"):
+                        reconstructed.append(
+                            {"round": rid, "speaker": str(utt["speaker"]), "text": str(utt["text"])}
+                        )
+            if not reconstructed:
+                raise ValueError(f"Cannot re-run analysis {analysis_id!r}: no source path or turns found.")
+            merged["turns"] = reconstructed
+
+    req = _build_analysis_request(merged)
+    bundle = analysis_store.analyze(req)
+    return _analysis_summary_response(bundle)
+
+
+def _render_origin_monograph_html(
+    *,
+    encoder_mode: str = "tfidf",
+    backbone: str = "minilm",
+) -> str:
+    src_path = _resolve_transcript_path("samples/scotus_trump_v_us_2024.json")
+    res = run_analysis(
+        AnalysisRequest(
+            transcript_path=src_path,
+            encoder_mode=encoder_mode,
+            backbone=backbone,
+            title="SCOTUS Trump v. United States (2024)",
+        )
+    )
+    story = build_origin_evolution_story(res.bundle)
+    return compile_monograph_html(story, res.bundle)
 
 
 class _ObservatoryThreadingHTTPServer(ThreadingHTTPServer):
@@ -486,11 +941,16 @@ class _ObservatoryRequestHandler(BaseHTTPRequestHandler):
         status: int,
         content_type: str,
         payload: bytes,
+        *,
+        filename: Optional[str] = None,
     ) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("Cache-Control", "no-store")
+        if filename:
+            safe_name = filename.replace('"', "")
+            self.send_header("Content-Disposition", f'attachment; filename="{safe_name}"')
         self.send_header("Connection", "close")
         self.end_headers()
         self.wfile.write(payload)
@@ -538,6 +998,10 @@ class _ObservatoryRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, self._owner.get_atlas())
                 return
 
+            if path == "/api/v1/catalog":
+                self._send_json(HTTPStatus.OK, build_representation_catalog())
+                return
+
             if path == "/api/v1/references":
                 fmt = (qs.get("format", ["json"])[0] or "json").strip().lower()
                 mod = qs.get("module", [None])[0]
@@ -556,6 +1020,17 @@ class _ObservatoryRequestHandler(BaseHTTPRequestHandler):
                     self._send_bytes(HTTPStatus.OK, "text/plain; charset=utf-8", tbl.encode("utf-8"))
                     return
                 self._send_json(HTTPStatus.OK, _references_payload(module=mod, lens=lens))
+                return
+
+            if path == "/api/v1/analyses":
+                self._send_json(HTTPStatus.OK, {"analyses": self._owner.analysis_store.list_records()})
+                return
+
+            if path == "/api/v1/monograph/origin":
+                enc = (qs.get("encoder", ["tfidf"])[0] or "tfidf").strip().lower()
+                bb = (qs.get("backbone", ["minilm"])[0] or "minilm").strip()
+                html_doc = _render_origin_monograph_html(encoder_mode=enc, backbone=bb)
+                self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", html_doc.encode("utf-8"))
                 return
 
             if path.startswith("/api/v1/analyses/"):
@@ -602,7 +1077,10 @@ class _ObservatoryRequestHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/v1/compare":
-                self._send_json(HTTPStatus.OK, _run_compare_payload(body))
+                self._send_json(
+                    HTTPStatus.OK,
+                    _run_compare_payload(body, analysis_store=self._owner.analysis_store),
+                )
                 return
 
             if path == "/api/v1/ingest":
@@ -627,23 +1105,19 @@ class _ObservatoryRequestHandler(BaseHTTPRequestHandler):
                     )
                     self._send_json(HTTPStatus.OK, res)
                     return
+                if len(parts) == 5 and parts[4] == "rerun":
+                    aid = parts[3]
+                    self._send_json(
+                        HTTPStatus.OK,
+                        _rerun_analysis_payload(self._owner.analysis_store, aid, body),
+                    )
+                    return
 
             if path.startswith("/api/v1/replicate/"):
                 parts = [urllib.parse.unquote(p) for p in path.split("/") if p]
                 if len(parts) == 4:
                     paper_id = parts[3]
-                    mode = str(body.get("mode") or "fast")
-                    transcript_path = body.get("transcript_path")
-                    encoder_mode = str(body.get("encoder_mode") or "tfidf")
-                    backbone = str(body.get("backbone") or "minilm")
-                    receipt = run_paper_replication(
-                        paper_id,
-                        mode=mode,
-                        transcript_path=transcript_path,
-                        encoder_mode=encoder_mode,
-                        backbone=backbone,
-                    )
-                    self._send_json(HTTPStatus.OK, receipt)
+                    self._send_json(HTTPStatus.OK, _run_replicate_payload(paper_id, body))
                     return
 
             if path == "/api/v1/streams":
@@ -715,7 +1189,23 @@ class _ObservatoryRequestHandler(BaseHTTPRequestHandler):
         if len(parts) == 5 and action == "csv":
             include_conf = (qs.get("conformal", ["1"])[0] or "1").strip().lower() not in {"0", "false", "no"}
             csv_text = _bundle_to_csv_text(bundle, include_conformal=include_conf)
-            self._send_bytes(HTTPStatus.OK, "text/csv; charset=utf-8", csv_text.encode("utf-8"))
+            dl = (qs.get("download", ["0"])[0] or "0").strip().lower() in {"1", "true", "yes"}
+            self._send_bytes(
+                HTTPStatus.OK,
+                "text/csv; charset=utf-8",
+                csv_text.encode("utf-8"),
+                filename=f"klens_{aid[:16]}.csv" if dl else None,
+            )
+            return
+
+        if len(parts) == 5 and action == "z-sidecar":
+            z_path = self._owner.analysis_store.get_z_sidecar_path(aid)
+            self._send_bytes(
+                HTTPStatus.OK,
+                "application/octet-stream",
+                z_path.read_bytes(),
+                filename=f"klens_{aid[:16]}.Z.npz",
+            )
             return
 
         j_opts = _journey_options_from_params(
@@ -727,8 +1217,14 @@ class _ObservatoryRequestHandler(BaseHTTPRequestHandler):
 
         if len(parts) == 5 and action == "export":
             surf = (qs.get("surface", ["journey"])[0] or "journey").strip().lower()
+            dl = (qs.get("download", ["0"])[0] or "0").strip().lower() in {"1", "true", "yes"}
             html_doc = assemble_furnas_html(bundle, default_surface=surf, journey_options=j_opts)
-            self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", html_doc.encode("utf-8"))
+            self._send_bytes(
+                HTTPStatus.OK,
+                "text/html; charset=utf-8",
+                html_doc.encode("utf-8"),
+                filename=f"klens_{aid[:16]}_{surf}.html" if dl else None,
+            )
             return
 
         if len(parts) == 5 and action == "workbench":
@@ -747,9 +1243,61 @@ class _ObservatoryRequestHandler(BaseHTTPRequestHandler):
             return
 
         if len(parts) == 5 and action == "monograph":
-            story = build_story_from_bundle(bundle)
-            html_doc = compile_monograph_html(story, bundle)
+            paper_id = qs.get("paper_id", [None])[0]
+            with_receipt = (qs.get("with_receipt", ["0"])[0] or "0").strip().lower() in {"1", "true", "yes"}
+            html_doc = _render_monograph_html_for_bundle(bundle, paper_id=paper_id, with_receipt=with_receipt)
             self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", html_doc.encode("utf-8"))
+            return
+
+        if len(parts) == 5 and action == "video":
+            paper_id = qs.get("paper_id", [None])[0]
+            mp4_bytes = _render_monograph_video_bytes(bundle, paper_id=paper_id)
+            self._send_bytes(
+                HTTPStatus.OK,
+                "video/mp4",
+                mp4_bytes,
+                filename=f"klens_{aid[:16]}_monograph.mp4",
+            )
+            return
+
+        if len(parts) == 5 and action == "legacy-mpl":
+            style = (qs.get("style", ["telemetry"])[0] or "telemetry").strip().lower()
+            rec = self._owner.analysis_store.get_record(aid)
+            png_bytes = _render_legacy_mpl_bytes(rec, style=style)
+            self._send_bytes(
+                HTTPStatus.OK,
+                "image/png",
+                png_bytes,
+                filename=f"klens_{aid[:16]}_legacy_{style}.png",
+            )
+            return
+
+        if len(parts) == 6 and action == "plate":
+            style = parts[5].strip().lower()
+            fmt = (qs.get("format", ["svg"])[0] or "svg").strip().lower()
+            panel = qs.get("panel", [None])[0]
+            theme = qs.get("theme", ["auto"])[0]
+            density = qs.get("density", ["auto"])[0]
+            terrain_mode = qs.get("terrain_mode", ["wells"])[0]
+            round_raw = qs.get("round_idx", [None])[0]
+            round_idx = int(round_raw) if round_raw is not None else None
+            width = int(qs.get("width", ["1200"])[0])
+            height_raw = qs.get("height", [None])[0]
+            height = int(height_raw) if height_raw is not None else None
+            dl = (qs.get("download", ["0"])[0] or "0").strip().lower() in {"1", "true", "yes"}
+            ctype, data, fname = _render_plate_bytes(
+                bundle,
+                style,
+                fmt=fmt,
+                panel=panel,
+                theme=theme,
+                density=density,
+                terrain_mode=terrain_mode,
+                round_idx=round_idx,
+                width=width,
+                height=height,
+            )
+            self._send_bytes(HTTPStatus.OK, ctype, data, filename=fname if dl else None)
             return
 
         if len(parts) == 6 and action == "svg":
@@ -1030,6 +1578,10 @@ def create_fastapi_app(
     def atlas_json() -> Dict[str, Any]:
         return build_corpus_atlas(corpus_dir)
 
+    @app.get("/api/v1/catalog")
+    def catalog_json() -> Dict[str, Any]:
+        return build_representation_catalog()
+
     @app.get("/api/v1/references")
     def references_json(
         format: str = "json",
@@ -1046,6 +1598,14 @@ def create_fastapi_app(
             return Response(content=format_references_table(), media_type="text/plain")
         return _references_payload(module=module, lens=lens)
 
+    @app.get("/api/v1/analyses")
+    def list_analyses() -> Dict[str, Any]:
+        return {"analyses": analysis_store.list_records()}
+
+    @app.get("/api/v1/monograph/origin", response_class=HTMLResponse)
+    def origin_monograph(encoder: str = "tfidf", backbone: str = "minilm") -> HTMLResponse:
+        return HTMLResponse(_render_origin_monograph_html(encoder_mode=encoder, backbone=backbone))
+
     @app.post("/api/v1/analyses")
     def create_analysis(body: Dict[str, Any]) -> Dict[str, Any]:
         try:
@@ -1055,6 +1615,15 @@ def create_fastapi_app(
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/v1/analyses/{analysis_id}/rerun")
+    def rerun_analysis(analysis_id: str, body: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        try:
+            return _rerun_analysis_payload(analysis_store, analysis_id, body or {})
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except (ValueError, FileNotFoundError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.post("/api/v1/demo")
@@ -1072,7 +1641,7 @@ def create_fastapi_app(
     @app.post("/api/v1/compare")
     def run_compare(body: Dict[str, Any]) -> Dict[str, Any]:
         try:
-            return _run_compare_payload(body)
+            return _run_compare_payload(body, analysis_store=analysis_store)
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
@@ -1172,14 +1741,82 @@ def create_fastapi_app(
         )
         return HTMLResponse(assemble_journey_html(bundle, journey_options=j_opts))
 
+    @app.get("/api/v1/analyses/{analysis_id}/z-sidecar")
+    def get_z_sidecar(analysis_id: str) -> Response:
+        try:
+            z_path = analysis_store.get_z_sidecar_path(analysis_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return Response(
+            content=z_path.read_bytes(),
+            media_type="application/octet-stream",
+            headers={"Content-Disposition": f'attachment; filename="klens_{analysis_id[:16]}.Z.npz"'},
+        )
+
     @app.get("/api/v1/analyses/{analysis_id}/monograph", response_class=HTMLResponse)
-    def get_monograph(analysis_id: str) -> HTMLResponse:
+    def get_monograph(
+        analysis_id: str,
+        paper_id: Optional[str] = None,
+        with_receipt: bool = False,
+    ) -> HTMLResponse:
         try:
             bundle = analysis_store.get_bundle(analysis_id)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
-        story = build_story_from_bundle(bundle)
-        return HTMLResponse(compile_monograph_html(story, bundle))
+        return HTMLResponse(_render_monograph_html_for_bundle(bundle, paper_id=paper_id, with_receipt=with_receipt))
+
+    @app.get("/api/v1/analyses/{analysis_id}/plate/{style}")
+    def get_plate(
+        analysis_id: str,
+        style: str,
+        format: str = "svg",
+        panel: Optional[str] = None,
+        theme: str = "auto",
+        density: str = "auto",
+        terrain_mode: str = "wells",
+        round_idx: Optional[int] = None,
+        width: int = 1200,
+        height: Optional[int] = None,
+    ) -> Response:
+        try:
+            bundle = analysis_store.get_bundle(analysis_id)
+            ctype, data, fname = _render_plate_bytes(
+                bundle,
+                style,
+                fmt=format,
+                panel=panel,
+                theme=theme,
+                density=density,
+                terrain_mode=terrain_mode,
+                round_idx=round_idx,
+                width=width,
+                height=height,
+            )
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return Response(content=data, media_type=ctype, headers={"Content-Disposition": f'inline; filename="{fname}"'})
+
+    @app.get("/api/v1/analyses/{analysis_id}/video")
+    def get_video(analysis_id: str, paper_id: Optional[str] = None) -> Response:
+        try:
+            bundle = analysis_store.get_bundle(analysis_id)
+            data = _render_monograph_video_bytes(bundle, paper_id=paper_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return Response(content=data, media_type="video/mp4")
+
+    @app.get("/api/v1/analyses/{analysis_id}/legacy-mpl")
+    def get_legacy_mpl(analysis_id: str, style: str = "telemetry") -> Response:
+        try:
+            rec = analysis_store.get_record(analysis_id)
+            data = _render_legacy_mpl_bytes(rec, style=style)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return Response(content=data, media_type="image/png")
 
     @app.get("/api/v1/analyses/{analysis_id}/svg/{style}")
     def get_svg(
@@ -1231,13 +1868,7 @@ def create_fastapi_app(
     def replicate_paper(paper_id: str, body: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         payload = body or {}
         try:
-            return run_paper_replication(
-                paper_id,
-                mode=str(payload.get("mode") or "fast"),
-                transcript_path=payload.get("transcript_path"),
-                encoder_mode=str(payload.get("encoder_mode") or "tfidf"),
-                backbone=str(payload.get("backbone") or "minilm"),
-            )
+            return _run_replicate_payload(paper_id, payload)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except (ValueError, FileNotFoundError) as exc:

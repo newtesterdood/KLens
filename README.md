@@ -1,26 +1,41 @@
-# KLens: Koopman Spectral Consensus Platform — 3D Journey, Folio & CLI
+# KLens: Koopman Spectral Consensus Platform — Unified Research Workbench, 3D Journey, Folio & CLI
 
-**KLens** decodes the latent dynamical geometry of multi-party discussion using **Koopman Operator Theory**—tracking issue emergence, attractor basin gravity, faction crystallization, and consensus vs. deadlock across both its **Archival Cotton / Four-Ink interactive UI** (**3D Journey** default + **2D Folio** + **Corpus Atlas**) and a **CLI-first automation interface** with strict 1:1 functional parity.
+**KLens** decodes the latent dynamical geometry of multi-party discussion using **Koopman Operator Theory**—tracking issue emergence, attractor basin gravity, faction crystallization, and consensus vs. deadlock through its **Archival Cotton / Four-Ink Unified Research Workbench** (folding in **Corpus & Ingest**, **3D Journey**, **2D Folio**, **Observatory**, **Comparative A/B & Multi-Run Matrix**, **Calibration**, **14-Paper Replications**, and **Live Streaming**), with copyable **CLI equivalents** for headless automation.
 
 ---
 
-## Primary UI: 3D Topological Journey Map, Folio Broadsheet & Corpus Atlas
+## Primary UI: Unified Research Workbench (3D Journey, Folio, Comparative Analysis & Corpus Atlas)
 
-KLens ships with a zero-CDN, dual-theme (**Archival Cotton Daylight** & **Dusk Folio**) primary web UI backed by a local HTTP/WebSocket server (`klens ui`) and single-file offline HTML exports (`--html`). **CLI is first**: every analysis parameter, export, comparison, diarization, calibration, and replication available on the CLI has a direct UI control—and every UI view shows and copies its exact reproducible `klens` CLI command.
+KLens leads with a zero-CDN, dual-theme (**Archival Cotton Daylight** & **Dusk Folio**) **Unified Research Workbench** served locally via `klens ui` (plus standalone offline HTML exports). Built with **progressive exposure**, everyday inspection and comparative analysis stay calm and uncluttered while advanced certification parameters, counterfactual simulation, and publication exports unfold on demand. Every interactive view also displays and copies its exact reproducible `klens` CLI equivalent for scripting and CI.
 
 ```bash
-# Launch the Act 0 Corpus Atlas & CLI-Parity Workbench (default port 8765)
+# Launch the Unified Research Workbench in your browser (http://127.0.0.1:8765)
 klens ui
+```
 
-# Jump straight into the 3D Topological Journey Map (primary default surface)
+<details>
+<summary>Direct-launch & offline HTML CLI equivalents</summary>
+
+```bash
+# Jump straight into the 3D Topological Journey Map or 2D Folio Broadsheet
 klens ui samples/debate_bush_clinton_perot_1992_full.json
-
-# Or open in 2D Folio Broadsheet / Dusk theme / custom Boltzmann potential scaling
 klens ui samples/scotus_trump_v_us_2024.json --surface folio --ui-theme dusk
+
+# Export a standalone zero-CDN offline HTML with custom Boltzmann scaling
 klens plot samples/debate_bush_clinton_perot_1992_full.json \
   --html out/debate_1992_journey.html \
   --potential-mode log --potential-alpha 4.0 --potential-depth 1.0
 ```
+
+</details>
+
+### Workbench Workflow (6 Progressive-Exposure Tabs + Persistent Run Tray)
+1. **`01 · Corpus & Ingest`** — Full corpus browser with search & domain filters, 1-click **Open 3D Journey** / **Open Folio** / **Pin A** / **Pin B**, and a collapsible Upload & **4-Track Diarizer** (`klens ingest --backend rules|onnx|local-llm --turns-per-round`).
+2. **`02 · Inspect & Playback`** — Embedded stage switching seamlessly across **3D Journey** (default), **2D Folio**, **Observatory**, and **Monograph**, plus **Re-Run w/ Config**, collapsible **Counterfactual Steering Simulator** (live `blend_alpha` & onset-round sliders on read-only `Z.npz`), and an **Exports ▾** popover (HTML, 26-style **SVG / PNG / PDF** plates, CSV, `.klens.json`, `.Z.npz`, legacy Matplotlib PNG, and MP4 walkthrough video).
+3. **`03 · Compare`** — Full comparative analysis across **Two Corpus Traces**, **Same Trace · Two Configs** (encoder/backbone/threshold/proposition sweeps), or **Pinned Session Runs**: Delta KPI broadsheet, **Aligned Trajectory Overlay SVG** (`Spread D(t)`, `|λ₂(t)|`, `K*(t)`), **Synced Visual Diff** (all 26 Archival SVG lenses with shared step-through round scrubber or **Dual 3D Journey** / **Dual 2D Folio**), and a sortable **Multi-Run Session Matrix**.
+4. **`04 · Calibrate`** — Multi-backbone picker (`minilm`..`pm-minilm`, `tfidf`), advanced `--precision` / `--no-hybrid` / `--no-placebos` controls, inline **C4 Encoder & Calibration Archival Plate SVG**, and JSON/SVG downloads.
+5. **`05 · Replicate & Lineage`** — 4 Foundational Lineages + 14 Primary Papers with `--module` / `--lens` filters, **Origin Monograph**, **Replicate All (14)**, `--mode fast|active_source|full`, custom `--input`, `--with-receipt` paper monographs, downloadable `.replication.json` receipts, and BibTeX/Markdown/JSON/Table copy.
+6. **`06 · Live Stream`** — Real-time `<60ms` causal `StreamDelta` WebSocket/HTTP console across all 4 tracks with live telemetry pills and proactive DISSENT intervention cards.
 
 ### 1. KLens Journey (Primary Default — 3D Slime-Mold Topological Map)
 Renders speakers as deformable amoeboid membranes traversing exact causal cumulative density potential wells \(V(x,z;t)\), laying surface-hugging Physarum plasmodial veins, basin-feeding hyphae, and live 6-level marching-squares bathymetric contours. Open **`Scale: Log`** in the masthead to switch live between **Log (Boltzmann free energy)**, **Linear**, and **Absolute** potential laws with **Relief Depth** (`0.4×–1.8×`) and **Log Compression (`α`)** sliders.
@@ -30,31 +45,33 @@ Renders speakers as deformable amoeboid membranes traversing exact causal cumula
 ![KLens Journey — SCOTUS Trump v. United States 2024 (Dusk Folio)](assets/vis/klens_journey_dusk.png)
 
 ### 2. KLens Folio (Peer Surface — 2D Editorial Broadsheet & Round Tomograph)
-One click from Journey (`Journey | Folio | Observatory` masthead switcher), **Folio** pairs a **01 · Broadsheet** (deliberation orrery + voice glyphs), **02 · Round Tomograph** (orthographic round slices with WW/WL contrast windows), **03 · Analytical Atlas** (all 25+ archival SVG lenses including K-Channels), and **04 · Specimen Key**—with 1-click `Copy CLI` and `CSV` export.
+One click from Journey (`Journey | Folio | Observatory` switcher inside **02 · Inspect & Playback** or standalone), **Folio** pairs a **01 · Broadsheet** (deliberation orrery + voice glyphs), **02 · Round Tomograph** (orthographic round slices with WW/WL contrast windows), **03 · Analytical Atlas** (all 26 archival SVG lenses including K-Channels), and **04 · Specimen Key**—with 1-click `Copy CLI` and `CSV` export.
 
 ![KLens Folio — SCOTUS Trump v. United States 2024 Broadsheet](assets/vis/klens_folio_broadsheet.png)
 
 > **Ready-to-open showcase exports** (`6` real traces: `scotus_trump_2024`, `debate_1992_full`, `fomc_covid_2020`, `senate_ai_2023`, `gop_2015_primary`, `dem_2019_primary` — standalone HTMLs, plates, and Boltzmann 3D MP4 videos): browse [`out/showcase/`](out/showcase/).
-> Full design specs: [**docs/design-system/JOURNEY_SPEC.md**](docs/design-system/JOURNEY_SPEC.md) · [**docs/design-system/FOLIO_SPEC.md**](docs/design-system/FOLIO_SPEC.md).
+> Full design & replication docs: [**docs/REPLICATION_GUIDE.md**](docs/REPLICATION_GUIDE.md) · [**docs/design-system/WORKBENCH_SPEC.md**](docs/design-system/WORKBENCH_SPEC.md) · [**docs/design-system/JOURNEY_SPEC.md**](docs/design-system/JOURNEY_SPEC.md) · [**docs/design-system/FOLIO_SPEC.md**](docs/design-system/FOLIO_SPEC.md) · [**docs/REFERENCES.md**](docs/REFERENCES.md).
 
-### CLI-First Functional Parity Matrix
+### Workbench UI & CLI Equivalence Matrix
 
-| Capability | Canonical CLI Command | Primary UI Counterpart (`klens ui`) | REST / Export Endpoint |
+| Capability | Workbench UI (`klens ui`) | CLI Equivalent | REST / Export Endpoint |
 | :--- | :--- | :--- | :--- |
-| **3D Journey Map (Default)** | `klens ui <file> [--potential-mode log\|linear\|absolute] [--potential-depth 1.0] [--potential-alpha 4.0] [--ui-theme daylight\|dusk]` | Corpus Card → **Open 3D Journey** + **Scale** & **CLI** popovers | `GET /api/v1/analyses/{id}/journey` |
-| **2D Folio Broadsheet** | `klens ui <file> --surface folio` / `klens plot <file> --html --surface folio` | Corpus Card → **Open Folio** / masthead switcher | `GET /api/v1/analyses/{id}/folio` |
-| **Legacy Observatory** | `klens ui <file> --surface observatory` | Corpus Card → **Open Workbench** / masthead switcher | `GET /api/v1/analyses/{id}/workbench` |
-| **Run Analysis & Flags** | `klens run <file> --encoder --backbone --precision --threshold-mode --solver --max-speakers --narrator-mode --hierarchical --proposition` | Atlas **CLI-First Run Configuration** bar + live **Copy CLI** | `POST /api/v1/analyses` |
-| **Reference 6-Agent Demo** | `klens demo` | Atlas masthead **▶ Run Demo** | `POST /api/v1/demo` |
-| **Static SVG/PNG/PDF Plates** | `klens plot <file> --style <lens> --theme auto\|paper\|dark\|folio\|folio_dusk` | Folio **03 · Analytical Atlas** + SVG download | `GET /api/v1/analyses/{id}/svg/{style}` |
-| **CSV & Bundle Exports** | `klens run <file> -o out.csv --conformal-csv --bundle out.klens.json` | Atlas **CSV** button · Journey **CLI → CSV / Bundle JSON** · Folio **CSV** | `GET /api/v1/analyses/{id}/csv` · `/bundle` · `/export` |
-| **K-Channels A/B Compare** | `klens compare <trace_a> <trace_b> [--exclude-speakers ...]` | Atlas **03 · K-Channels A/B Comparison** | `POST /api/v1/compare` |
-| **4-Track Book Diarizer** | `klens ingest <source> [--backend rules\|onnx] [--narrator-mode ...]` | Atlas **02 · Diarize (ingest)** console | `POST /api/v1/ingest` |
-| **Corpus Calibration** | `klens calibrate <dir> --backbones ...` | Atlas **03 · Multi-Backbone Calibration** | `POST /api/v1/calibrate` |
-| **14-Paper Replications** | `klens replicate <paper_id\|all>` | Atlas **04 · Replication Receipt** cards | `POST /api/v1/replicate/{paper_id}` |
-| **BibTeX / References** | `klens references --format bibtex\|markdown\|json` | Atlas **04 · Copy BibTeX / Markdown / JSON** | `GET /api/v1/references?format=...` |
-| **Archival Monograph** | `klens monograph <paper_id\|--input file> --html --video` | Corpus / Paper Card → **Monograph** | `GET /api/v1/analyses/{id}/monograph` |
-| **Live WebSocket Stream** | `klens serve` + `WS /api/v1/streams/{id}` | Atlas **02 · Live StreamDelta Console** + Journey **WS** popover | `POST /api/v1/streams` · `WS /api/v1/streams/{id}` |
+| **3D Journey Map (Default)** | **01 · Corpus** → **Open 3D Journey** / **02 · Inspect & Playback** + **Scale** & **CLI** popovers | `klens ui <file> [--potential-mode log\|linear\|absolute] [--potential-depth 1.0] [--potential-alpha 4.0] [--ui-theme daylight\|dusk]` | `GET /api/v1/analyses/{id}/journey` |
+| **2D Folio Broadsheet** | **01 · Corpus** → **Open Folio** / **02 · Inspect** toolbar | `klens ui <file> --surface folio` / `klens plot <file> --html --surface folio` | `GET /api/v1/analyses/{id}/folio` |
+| **Legacy Observatory** | **02 · Inspect** → **Observatory** / Corpus card **More** | `klens ui <file> --surface observatory` | `GET /api/v1/analyses/{id}/workbench` |
+| **Run Analysis & All Flags** | **Run Configuration** bar (4 quick controls + `<details>` Advanced Certification Flags) + **Re-Run w/ Config** + **Session Run Tray** | `klens run <file> --encoder --backbone --precision --threshold-mode --solver --max-speakers --narrator-mode --hierarchical --max-factions --t-cert-limit --calibration-dir --proposition` | `GET / POST /api/v1/analyses` · `POST /api/v1/analyses/{id}/rerun` |
+| **Reference 6-Agent Demo** | Workbench masthead **▶ Run Demo** | `klens demo` | `POST /api/v1/demo` |
+| **Counterfactual Steering** | **02 · Inspect** → **Counterfactual Steering Simulator** (`blend_alpha` & onset sliders) | `klens plot <file> --style shortcut` | `POST /api/v1/analyses/{id}/shortcut` |
+| **Static SVG/PNG/PDF Plates** | **02 · Inspect → Exports ▾** (SVG / PNG / PDF + Legacy MPL) & Folio **03 · Analytical Atlas** | `klens plot <file> --style <lens> --theme auto\|paper\|dark\|folio\|folio_dusk [--compact] [--legacy-mpl]` | `GET /api/v1/analyses/{id}/svg/{style}` · `/plate/{style}?format=svg\|png\|pdf` · `/legacy-mpl` |
+| **CSV, Bundle, Z.npz & HTML** | **02 · Inspect → Exports ▾** (HTML Journey/Folio/Observatory, CSV, `.klens.json`, `.Z.npz`) | `klens run <file> -o out.csv --conformal-csv --bundle out.klens.json --z-sidecar out.Z.npz` | `GET /api/v1/analyses/{id}/csv` · `/bundle` · `/z-sidecar` · `/export` |
+| **Comparative A/B & Matrix** | **03 · Compare** (Two Traces, Same Trace · Two Configs, Pinned Runs, Overlay SVG, Synced 26-Lens Scrubber, Dual 3D/Folio, Multi-Run Matrix + JSON/CSV export) | `klens compare <trace_a> <trace_b> [--label-a ...] [--label-b ...] [--exclude-speakers ...] [--json ...]` | `POST /api/v1/compare` |
+| **4-Track Book Diarizer** | **01 · Corpus → Upload & 4-Track Diarizer** (`<details>` backend & round options + JSON download) | `klens ingest <source> [--backend rules\|onnx\|local-llm] [--turns-per-round 12] [--max-speakers 16] [--narrator-mode ...]` | `POST /api/v1/ingest` |
+| **Corpus Calibration & C4** | **04 · Calibrate** (multi-backbone picker, advanced flags, inline **C4 Plate SVG**, JSON/SVG download) | `klens calibrate <dir> --backbones ... [--precision ...] [--no-hybrid] [--no-placebos] [--max-traces ...] [-o ...] [--plot ...]` | `POST /api/v1/calibrate` |
+| **14-Paper Replications & Author Validation** | **05 · Replicate & Lineage** (**Validate Receipt** w/ Observed-vs-Expected assertions, Epistemic Guards, Metrics, clickable **Inspect Lens** chips, **Replicate All (14)**, `.replication.json` download) | `klens replicate <paper_id\|all> [--mode fast\|active_source\|full] [--input ...]` | `POST /api/v1/replicate/{paper_id\|all}` |
+| **Visual Representation Justification** | **02 · Inspect → Instrumentation & Visual Justification** (`Lens Plate (27)` inline), **03 · Compare** & **04 · Calibrate** rationale drawers | — | `GET /api/v1/catalog` |
+| **BibTeX / References** | **05 · Replicate & Lineage** (Module/Lens filters + BibTeX / Markdown / JSON / Table copy) | `klens references --format bibtex\|markdown\|json\|table [--module ...] [--lens ...]` | `GET /api/v1/references?format=...&module=...&lens=...` |
+| **Archival Monograph & MP4** | **05 · Replicate** (**Origin Monograph**, `--with-receipt` Paper Monographs) & **02 · Inspect → Exports ▾ → Walkthrough MP4** | `klens monograph <paper_id\|origin\|--input file> --html --video [--with-receipt]` | `GET /api/v1/analyses/{id}/monograph` · `/video` · `GET /api/v1/monograph/origin` |
+| **Live WebSocket Stream** | **06 · Live Stream** (`StreamDelta` console) + Journey **WS** popover | `klens serve` + `WS /api/v1/streams/{id}` | `POST /api/v1/streams` · `WS /api/v1/streams/{id}` |
 
 ---
 
@@ -63,7 +80,7 @@ One click from Journey (`Journey | Folio | Observatory` masthead switcher), **Fo
 Recent foundational research has introduced operator-theoretic, statistical-certification, and deliberation-integrity frameworks to audit collective reasoning in multi-agent systems:
 * **Khan & Dey (2026)** ([arXiv:2608.05956](https://arxiv.org/abs/2608.05956)) & **Bakker (2025)** ([arXiv:2506.15589](https://arxiv.org/abs/2506.15589)) introduced RFF-EDMD Koopman spectral certification ($|\lambda_2|$, $T_{\text{cert}}$), state centering, 1D slow-mode eigenmode sign bipartition (clustering), and multi-scale hierarchical Koopman formulations for multi-agent networks (with zero outlier/contrarian/orthogonal Triad or actor-trajectory descriptors in `2608.05956`).
 * **Dey & Marchetti (2026)** ([arXiv:2610.28285](https://arxiv.org/abs/2610.28285)) proved finite-sample **Conformal Koopman Certificates** ($\widehat{T}_{\text{CK}}(\varepsilon)$, Corollary 1 simultaneous tolerance curves, §IV-4 $\kappa(W)$ spurious-mode detection, and Theorem 2 decision robustness margins).
-* **Yang et al. (2026)** ([arXiv:2602.03794](https://arxiv.org/abs/2602.03794)) & **Maryanskyy, Budnikov & Kaliyev (2026)** ([arXiv:2603.20324](https://arxiv.org/abs/2603.20324)) proved that large agent swarms collapse into a small number of effective reasoning channels ($K^*$) and analyzed single-round generate-then-select LLM pipelines (MoA vs. Self-MoA), deriving the scalar judge selection bottleneck threshold $s^*$.
+* **Yang, Qu, Wen, Shi, Wen, Zhang, Wierman & Gu (2026)** ([arXiv:2602.03794](https://arxiv.org/abs/2602.03794)) & **Maryanskyy, Budnikov & Kaliyev (2026)** ([arXiv:2603.20324](https://arxiv.org/abs/2603.20324)) proved that large agent swarms collapse into a small number of effective reasoning channels ($K^*$) and analyzed single-round generate-then-select LLM pipelines (MoA vs. Self-MoA), deriving the scalar judge selection bottleneck threshold $s^*$.
 * **Kong et al. (2026)** ([arXiv:2612.03780](https://arxiv.org/abs/2612.03780)), **Yang et al. (2026, NeurIPS)** ([arXiv:2605.15343](https://arxiv.org/abs/2605.15343)), **Hao et al. (2026)** ([arXiv:2606.00820](https://arxiv.org/abs/2606.00820)), **Okawa (2026, ICML)** ([arXiv:2608.02827](https://arxiv.org/abs/2608.02827)), and **He et al. (2026)** ([arXiv:2602.12583](https://arxiv.org/abs/2602.12583)) studied evidence-novelty collapse (ECP), auditable log-odds stance updates `(u, a)`, conformity-vs.-evidence flip decomposition, biased consensus phase transitions, and DeGroot / Friedkin–Johnsen scalar LLM opinion dynamics simulation.
 
 **KLens was built to point the lens made possible by this body of research directly back at the mirror.** Rather than treating discussion as static textual outputs, KLens models multi-party deliberations as continuous-time dynamical manifolds, contributing original geometric, statistical-calibration, and causal-streaming inventions on top of those foundations:
@@ -71,7 +88,7 @@ Recent foundational research has introduced operator-theoretic, statistical-cert
 * **15-Primitive Actor-to-Actor & Trajectory Geometric Taxonomy**: `radial_velocity`, `anchor_score`, `orbiter_score`, `spiral_score`, `pendulum_score`, `satellite_score`, `bridge_score`, `wedge_score`, `reframer_score`, `shadow_score`, `vortex_score`, `goalpost_score`, `procedural_score`, room-level `Polytope` / `Shear` / `Limit Cycle`, and the **5-state Topological Phase Machine**.
 * **Calibration, Measurement-Theory & Causal Streaming Core**: Within-trace round-shuffled null adaptive calibration (`--threshold-mode adaptive`), 3-way applicability conservation (`hatched n/a`), the 11-point mask-immune congruence contract (`RANDOM_NULL` ceiling), LOTO global cone-centering + Q7 MDE `(Cohesion, Directionality)` phase plane, per-trace RMS hybrid NLI scaling ($r = 0.266$), and a strictly causal `<1 ms` streaming engine + 4-track book diarizer.
 
-> 🧭 **Origin & Evolution — From 14 Papers to Unified Observatory**: Read [**docs/RESEARCH_TO_OBSERVATORY.md**](docs/RESEARCH_TO_OBSERVATORY.md) (or compile the interactive walkthrough via `klens monograph origin --html out/origin.html --video out/origin.mp4`) for the complete arc from our 4 classical lineages and 14 starting papers through the 7 empirical falsifications that shaped KLens's causal streaming core, 4-track diarizer, and 25-plate dual-surface Archival Observatory.
+> 🧭 **Origin & Evolution — From 14 Papers to Unified Observatory**: Read [**docs/RESEARCH_TO_OBSERVATORY.md**](docs/RESEARCH_TO_OBSERVATORY.md) or open **`05 · Replicate & Lineage → Origin Monograph`** inside `klens ui` (CLI equivalent: `klens monograph origin --html out/origin.html --video out/origin.mp4`) for the complete arc from our 4 classical lineages and 14 starting papers through the 7 empirical falsifications that shaped KLens's causal streaming core, 4-track diarizer, and 26-lens Archival Workbench.
 >
 > 📖 **Research Perspective (Working Draft)**: Read the cross-disciplinary whitepaper on this emerging area of study: [**[DRAFT] Spectral Telemetry and Operator-Theoretic Foundations for Multi-Agent Deliberation**](docs/RESEARCH_PERSPECTIVE.md).
 >
@@ -100,7 +117,7 @@ The KLens workbench provides experimental tooling across seven core capabilities
 4. **Two-Layer Geometric Relationships & Self-Calibrating Thresholds (Layer 1 Triad + Layer 2 Motion & Room Topology)**: Resolves the "Phantom Center" problem via multi-cluster local residuals (`Outlier`, `Contrarian 180°`, `Orthogonal 90°`, `Consensus`), then layers 15 non-mutually-exclusive Layer 2 descriptors (`Converger/Diverger`, `Path-Length Anchor`, `Orbiter`/`Spiral`, `Satellite`, `Convex Bridge`, `Wedge Splitter`, `Agenda Reframer`, `Moving Goalposts`, `Overton Shadow`, `Vortex`, `Pendulum`, `Broken Record`/`Umbrella`, `Procedural Facilitator`, plus room-level `Polytope`, `Shear`, and Koopman `Limit Cycle`). Defaults to **`--threshold-mode adaptive`** (within-trace round-shuffled null $Z_{\text{null}}$ + top-decile/MAD with empirical floor and per-speaker `score_percentiles`) so thresholds adapt to each deliberation's encoder dimension, group size $N$, and horizon $T$, while retaining **`--threshold-mode fixed`** for exact static-threshold replication. All 15 primitives gate on observed speech to prevent silent-speaker carry-forward contamination.
 5. **Finite-Sample Conformal Koopman Certification (`arXiv:2610.28285`)**: Calibrates the empirical envelope prefactor $q_{1-\delta}$ via Split CP (`--calibration-dir`) or explicitly labeled single-trace empirical sub-trajectories, certifying simultaneous deadline curves $\widehat{T}_{\text{CK}}(\varepsilon)$ (Corollary 1) and sweeping RFF width $D$ to guard against $\kappa(W)$-driven spurious modes (§IV-4).
 6. **Deliberation Integrity & Evidence Saturation (`arXiv:2612.03780`, `2605.15343`, `2606.00820`)**: Tracks dimension-adaptive evidence novelty decay & Evidence Collapse Point (ECP), separates Evidence Shifts from Echo Assimilation, fits Belief Engine log-odds Uptake–Anchoring `(u, a)` profiles, and computes cross-session Theorem 2 conformal decision robustness margins.
-7. **First-Class Calibration & Real-Corpus Replication (`klens.calibration` & `klens calibrate`)**: Ships a native `klens.calibration` package and `klens calibrate <dir> --backbones minilm bge-base` CLI for strict 3-way applicability separation (`computed_active` / `not_applicable` / `sparse_zero`), Tier-1 vs. Tier-2/3 descriptor invariance tracking, LOTO global-centered causal placebos, and cross-trace agenda provenance—alongside reproducible replication, full-corpus, and philosophical discourse benchmark harnesses ([`scripts/run_full_corpus_benchmark.py`](scripts/run_full_corpus_benchmark.py), [`scripts/run_philosophical_benchmark.py`](scripts/run_philosophical_benchmark.py), [`scripts/benchmarks/`](scripts/benchmarks/), [`scripts/replicate_real_app.py`](scripts/replicate_real_app.py), [`scripts/replicate_hybrid_upgrade.py`](scripts/replicate_hybrid_upgrade.py), [`scripts/calibrate_geometry_consistency.py`](scripts/calibrate_geometry_consistency.py)).
+7. **First-Class Calibration & Real-Corpus Replication (`04 · Calibrate`, `05 · Replicate & Lineage`, & `klens.calibration`)**: Run multi-backbone corpus calibration with inline **C4 Plate SVG** inspection directly in **`04 · Calibrate`** and single-paper or full 14-paper `.replication.json` receipts in **`05 · Replicate & Lineage`** (with `klens calibrate <dir> --backbones minilm bge-base` and `klens replicate all` as CLI equivalents). Powered by the native `klens.calibration` package for strict 3-way applicability separation (`computed_active` / `not_applicable` / `sparse_zero`), Tier-1 vs. Tier-2/3 descriptor invariance tracking, LOTO global-centered causal placebos, and cross-trace agenda provenance—alongside reproducible batch benchmark harnesses ([`scripts/run_full_corpus_benchmark.py`](scripts/run_full_corpus_benchmark.py), [`scripts/run_philosophical_benchmark.py`](scripts/run_philosophical_benchmark.py), [`scripts/benchmarks/`](scripts/benchmarks/), [`scripts/replicate_real_app.py`](scripts/replicate_real_app.py), [`scripts/replicate_hybrid_upgrade.py`](scripts/replicate_hybrid_upgrade.py), [`scripts/calibrate_geometry_consistency.py`](scripts/calibrate_geometry_consistency.py)).
 
 
 ## Visual Telemetry & Spectral Diagnostics
@@ -621,53 +638,57 @@ pip install -e ".[semantic]"
 
 ## Quickstart
 
-### 1. Launch the Primary Interactive UI (CLI-First)
+### 1. Launch the Unified Research Workbench
 
 ```bash
-# Open the Archival Cotton Corpus Atlas & CLI-parity workbench in your browser
+# Open the Archival Cotton Unified Research Workbench (6 tabs + Session Run Tray)
 klens ui
+```
 
-# Analyze any transcript and open directly in the 3D Journey Map (default)
+From the browser UI (`http://127.0.0.1:8765`), click **Open 3D Journey** or **Open Folio** on any transcript, pin two runs for **03 · Compare**, run **04 · Calibrate**, or verify all 14 papers in **05 · Replicate & Lineage** (see [**docs/REPLICATION_GUIDE.md**](docs/REPLICATION_GUIDE.md) for screenshot walkthroughs).
+
+<details>
+<summary>CLI equivalents for direct surface launch, offline HTML & A/B compare</summary>
+
+```bash
+# Analyze any transcript and open directly in 3D Journey or 2D Folio
 klens ui samples/scotus_trump_v_us_2024.json --encoder hybrid --potential-mode log --potential-alpha 4.0
-
-# Launch directly into the 2D Folio Broadsheet or Dusk theme
 klens ui samples/debate_bush_clinton_perot_1992_full.json --surface folio --ui-theme dusk
 
-# Export a standalone zero-CDN offline HTML (defaults to 3D Journey with 1-click Folio & Observatory switch)
+# Export standalone zero-CDN offline HTML
 klens plot samples/debate_bush_clinton_perot_1992_full.json --html out/debate_1992_journey.html
 klens plot samples/debate_bush_clinton_perot_1992_full.json --html out/debate_1992_folio.html --surface folio
 
-# Compare K-Channels A/B across two deliberations (also in Atlas Section 03)
+# Compare K-Channels A/B across two deliberations
 klens compare samples/debate_gop_primary_2015_cleveland.json samples/debate_dem_primary_2019_miami.json
 ```
 
-### 2. Render Static Archival SVG / PNG / PDF Plates (One-Liner)
+</details>
 
-Pass any multi-agent transcript (JSON or JSONL) to `klens plot` (supports `--theme auto|paper|dark|folio|folio_dusk`, `--compact`, and `--legacy-mpl`):
+### 2. Inspect, Export Plates & Run the Built-In Demo in the Workbench
+
+Everything in the KLens sample library (`samples/`) is immediately interactive inside `klens ui`:
+- **Built-in 6-Agent Demo:** Click **▶ Run Demo** in the masthead to launch the reference consensus simulation and inspect its 3D Journey, 2D Folio, and spectral alerts live.
+- **Static Plates (26 Lenses) & Artifacts:** Open any transcript in **`01 · Corpus & Ingest`**, adjust encoder/backbone/calibration parameters in **Run Configuration**, and download **SVG / PNG / PDF** plates, **Journey / Folio / Observatory HTML**, **CSV** (including conformal columns), **`.klens.json`**, **`.Z.npz`**, or a **3D Walkthrough MP4** from **`02 · Inspect & Playback → Exports ▾`**.
+- **Compare, Calibrate & Replicate:** Pin any two runs to diff in **`03 · Compare`**, run multi-backbone C4 calibration in **`04 · Calibrate`**, or verify all 14 papers in **`05 · Replicate & Lineage`**.
+
+<details>
+<summary>CLI equivalents for headless batch plotting, demo & transcript runs</summary>
 
 ```bash
-# Render Folio-themed static analytical plates
+# Built-in 6-agent simulation
+klens demo --plot out/demo_telemetry.png --output spectral_debate_log.csv --t-cert-limit 50
+
+# Static Archival SVG / PNG / PDF plates (supports --theme auto|paper|dark|folio|folio_dusk, --compact, --legacy-mpl)
 klens plot samples/scotus_trump_v_us_2024.json --style paths --theme folio --output out/scotus_paths_folio.png
 klens plot samples/scotus_trump_v_us_2024.json --style triad --theme folio_dusk --output out/scotus_triad_dusk.png
-
-# Render diagnostic, alluvial flow, narrative, rigor, fields, leverage, channels, basins, spectrum, conformal, integrity, geometry
-klens plot samples/debate_bush_clinton_perot_1992.json --style diagnostic --output out/bush_perot_telemetry.png
-klens plot samples/debate_bush_clinton_perot_1992.json --style paths --output out/bush_perot_paths.png --html out/bush_perot.html
-klens plot samples/real_llm_debate_bitcoin.json --style flow --output out/bitcoin_flow.png
-klens plot samples/real_llm_debate_bitcoin.json --style narrative --output out/bitcoin_narrative.png
-klens plot samples/real_llm_negotiation_targeted_adv.json --style rigor --output out/adv_rigor.png
 klens plot samples/debate_bush_clinton_perot_1992.json --style fields --output out/bush_perot_fields.png
-klens plot samples/debate_bush_clinton_perot_1992.json --style envelopes --output out/bush_perot_envelopes.png
-klens plot samples/debate_bush_clinton_perot_1992.json --style footprints --output out/bush_perot_footprints.png
-klens plot samples/debate_bush_clinton_perot_1992.json --style ribbons --output out/bush_perot_ribbons.png
-klens plot samples/real_llm_werewolf_gpt5_vs_gemini.json --style triad --output out/werewolf_triad.png
 klens plot samples/debate_bush_clinton_perot_1992.json --style leverage --output out/bush_perot_leverage.png
 klens plot samples/debate_bush_clinton_perot_1992.json --style channels --output out/bush_perot_channels.png
-klens plot samples/debate_bush_clinton_perot_1992.json --style basins --output out/bush_perot_basins.png
-klens plot samples/scotus_trump_v_us_2024.json --style spectrum --output out/scotus_trump_spectrum.png
 klens plot samples/scotus_trump_v_us_2024.json --style conformal --output out/scotus_trump_conformal.png
 klens plot samples/scotus_trump_v_us_2024.json --style integrity --output out/scotus_trump_integrity.png
 klens plot samples/scotus_trump_v_us_2024.json --style geometry --output out/scotus_trump_geometry.png
+klens plot samples/debate_bush_clinton_perot_1992.json --video out/bush_perot_3d_fields.mp4
 
 # Pure-CPU ONNX Hybrid encoder (MiniLM dense + DeBERTa NLI polarity) + Split CP calibration
 klens run samples/scotus_trump_v_us_2024.json \
@@ -677,38 +698,15 @@ klens run samples/scotus_trump_v_us_2024.json \
   --conformal-csv \
   --style integrity \
   --plot out/scotus_hybrid_integrity.png
-klens plot samples/debate_bush_clinton_perot_1992.json --video out/bush_perot_3d_fields.mp4
-```
 
-### 3. Run Built-in 6-Agent Simulation
-
-```bash
-klens demo --plot out/demo_telemetry.png --output spectral_debate_log.csv --t-cert-limit 50
-```
-
-### 3. Analyze & Plot Transcript Files (JSON or JSONL)
-
-KLens includes realistic deliberation traces in [samples/](samples/) covering diverse multi-agent topologies:
-
-```bash
-# 1. Real Multi-Agent LLM Debate (JSON, 7 rounds)
+# Analyze transcript files (JSON or JSONL) with CSV + static plot export
 klens run samples/real_llm_debate_bitcoin.json --plot out/bitcoin_narrative.png --style narrative --output out/metrics_bitcoin.csv
-
-# 2. Multi-Agent LLM Safety Consensus Debate (JSON)
-klens run samples/llm_safety_consensus.json --plot out/safety_telemetry.png --output out/metrics_safety.csv
-
-# 3. Executive Boardroom Polarization & Deadlock (JSONL)
-klens run samples/boardroom_deadlock_polarization.jsonl --plot out/deadlock_telemetry.png --output out/metrics_deadlock.csv
-
-# 4. 24-Agent Swarm with Hierarchical Coarse-Graining (JSONL)
 klens run samples/swarm_deliberation_24agents.jsonl --hierarchical --max-factions 4 --plot out/swarm_telemetry.png --output out/metrics_swarm.csv
-
-# 5. Real-World Human Deliberation: SCOTUS Bruen Oral Argument (JSON, 370 turns across 12 Justices & Advocates)
 klens run samples/scotus_bruen_oral_argument.json --plot out/scotus_bruen_telemetry.png --output out/metrics_bruen.csv
-
-# 6. Real-World Human Deliberation: Federal Reserve FOMC Monetary Policy Meeting (JSON, 258 turns across 25 Fed Policymakers)
 klens run samples/fomc_monetary_policy_aug2011.json --plot out/fomc_telemetry.png --output out/metrics_fomc.csv --t-cert-limit 50
 ```
+
+</details>
 
 ---
 
@@ -826,7 +824,12 @@ KLens supports scaling across two operational regimes:
    - Runs Koopman EDMD on the macro-centroid dynamics to certified convergence ($T_{\text{cert}}$).
    - **Zero Loss in Rogue Detection**: Computes individual agent deviations in an $\mathcal{O}(Nd)$ streaming residual pass against the consensus centroid, guaranteeing that outlier rogue agents are accurately detected across all $N$ agents.
 
-### CLI Scaling Options
+### Workbench & CLI Scaling Controls
+
+In **`klens ui` → `01 · Corpus & Ingest` → `Run Configuration` → `Advanced Certification Flags`**, set **Solver** (`auto | primal | dual`), toggle **Hierarchical**, and choose **Max Factions** (e.g., `4`) before opening or re-running any transcript (try `swarm_deliberation_24agents.jsonl`).
+
+<details>
+<summary>CLI equivalent for scaling options</summary>
 
 ```bash
 # Go big: full micro-level resolution
@@ -835,6 +838,8 @@ klens demo --solver auto
 # Scale up: enable hierarchical coarse-graining with 4 macro-centroids
 klens demo --hierarchical --max-factions 4
 ```
+
+</details>
 
 ---
 
@@ -886,13 +891,19 @@ round,active_agents_count,lambda_2_magnitude,certified_deadline_rounds,rogue_age
 
 ---
 
-## Verification & Tests
+## Verification, Replication & Tests
 
-Run the full test suite with:
+Launch `klens ui` and open **`05 · Replicate & Lineage`** to run single-paper or full 14-paper verification receipts visually with downloadable `.replication.json` provenance — see the screenshot-guided [**docs/REPLICATION_GUIDE.md**](docs/REPLICATION_GUIDE.md).
+
+<details>
+<summary>CLI & automated test suite equivalents</summary>
 
 ```bash
+klens replicate all --mode fast --out-dir out/replications
 pytest -v
 ```
+
+</details>
 
 ---
 
@@ -924,12 +935,14 @@ While text embeddings capture literal propositions, human and embodied multi-age
 
 ## Research References & Attribution
 
-KLens builds on **14 primary papers** and **4 classical lineages** while introducing original multi-polar trajectory geometry, adaptive null calibration, measurement-theory laws, and strictly causal streaming infrastructure. We maintain a strict credit boundary between prior work and KLens's original contributions:
+KLens builds on **14 primary papers**, **4 classical foundational lineages (17 works)**, and **5 adjacent prior-art works** (36 verified references) while introducing original multi-polar trajectory geometry, adaptive null calibration, measurement-theory laws, and strictly causal streaming infrastructure. We maintain a strict credit boundary between prior work and KLens's original contributions.
+
+> **Complete Bibliography & Machine-Readable Citations:** Full academic entries with DOIs and arXiv links live in [**docs/REFERENCES.md**](docs/REFERENCES.md), complete 36-entry BibTeX in [**REFERENCES.bib**](REFERENCES.bib), and GitHub CFF 1.2.0 metadata in [**CITATION.cff**](CITATION.cff) (also exportable via `klens references --format bibtex|markdown|json|table` or Workbench **05 · Replicate & Lineage**).
 
 ---
 
 ### 1. Core Koopman Spectral Certification
-* **Paper:** *"Certifying Collective Reasoning in Multi-Agent Systems via Koopman Spectral Analysis"* — Nuzhat Khan and Indrakshi Dey ([arXiv:2608.05956](https://arxiv.org/abs/2608.05956)).
+* **Citation:** Khan, Nuzhat, and Indrakshi Dey (2026). *"Certifying Collective Reasoning in Multi-Agent Systems via Koopman Spectral Analysis."* arXiv preprint [arXiv:2608.05956](https://arxiv.org/abs/2608.05956) `[cs.MA]`.
 * **Scope of `2608.05956` (`src/klens/spectral.py`, `vis_spectrum.py`, `vis_basins.py`):**
   * **State Centering:** Subtracting the active consensus mean ($\Delta(t) = z(t) - \bar{z}(t)$) to isolate disagreement dynamics.
   * **Random Fourier Feature (RFF) EDMD, $|\lambda_2|$, $T_{\text{cert}}$, and 1D Slow-Mode Bipartition:** Estimates the sub-dominant Koopman contraction rate $|\lambda_2|$, empirical deadline $T_{\text{cert}}$, and 1D eigenmode sign bipartition (clustering) vs. k-means / Fiedler clustering.
@@ -938,7 +951,7 @@ KLens builds on **14 primary papers** and **4 classical lineages** while introdu
 ---
 
 ### 2. Conformal Koopman Certificates & Conditioning Guards
-* **Paper:** *"Conformal Koopman Certificates for Nonlinear Multi-Agent Consensus on Time-Evolving Graphs"* — Indrakshi Dey and Nicola Marchetti ([arXiv:2610.28285](https://arxiv.org/abs/2610.28285)).
+* **Citation:** Dey, Indrakshi, and Nicola Marchetti (2026). *"Conformal Koopman Certificates for Nonlinear Multi-Agent Consensus on Time-Evolving Graphs."* arXiv preprint [arXiv:2610.28285](https://arxiv.org/abs/2610.28285).
 * **Implemented in KLens (`src/klens/spectral.py`, `src/klens/vis_conformal.py`, `src/klens/evidence.py`, `src/klens/alerts.py`):**
   * **Theorem 1 & Eq. (4–6) Split Conformal Prefactor ($q_{1-\delta}$):** Calibrates the open scalar constant $C \mapsto q_{1-\delta}$ from trajectory nonconformity scores $s(\zeta)$ (`compute_conformal_koopman_certificate`, `--calibration-dir`).
   * **Corollary 1 Simultaneous Deadline Curves:** Certifies $\widehat{T}_{\text{CK}}(\varepsilon)$ jointly across all $\varepsilon \in [10^{-1}, 10^{-4}]$ without recalibration (`--style conformal`, `CONFORMAL_DEADLINE_BREACH`).
@@ -948,22 +961,22 @@ KLens builds on **14 primary papers** and **4 classical lineages** while introdu
 ---
 
 ### 3. Multi-Scale Hierarchical Koopman Dynamics
-* **Paper:** *"Multi-Agent, Multi-Scale Systems with the Koopman Operator"* — Craig Bakker ([arXiv:2506.15589](https://arxiv.org/abs/2506.15589)).
+* **Citation:** Bakker, Craig (2025). *"Multi-Agent, Multi-Scale Systems with the Koopman Operator."* arXiv preprint [arXiv:2506.15589](https://arxiv.org/abs/2506.15589) `[math.DS]`.
 * **Implemented in KLens (`src/klens/spectral.py`, `src/klens/stream.py`):**
   * **Hierarchical Multi-Agent Coarse-Graining:** Motivates separating fast intra-faction consensus dynamics from slow inter-faction macro-centroid evolution (`coarse_grain_faction_centroids`, `--hierarchical --max-factions`) while preserving per-agent residual tracking.
 
 ---
 
 ### 4. Agent Scaling, Effective Channels & Diversity Collapse
-* **Paper:** *"Understanding Agent Scaling in LLM-Based Multi-Agent Systems via Diversity"* — Yingxuan Yang et al. ([arXiv:2602.03794](https://arxiv.org/abs/2602.03794)).
-* **Implemented in KLens (`src/klens/spectral.py`, `src/klens/geometry.py`, `src/klens/vis_leverage.py`):**
+* **Citation:** Yang, Yingxuan, Chengrui Qu, Muning Wen, Laixi Shi, Ying Wen, Weinan Zhang, Adam Wierman, and Shangding Gu (2026). *"Understanding Agent Scaling in LLM-Based Multi-Agent Systems via Diversity."* arXiv preprint [arXiv:2602.03794](https://arxiv.org/abs/2602.03794).
+* **Implemented in KLens (`src/klens/channels.py`, `src/klens/spectral.py`, `src/klens/geometry.py`, `src/klens/vis_leverage.py`):**
   * **Effective Reasoning Channel Count ($K^*$):** Quantifies non-redundant reasoning paths ($1 \le K^* \le N$) via Gram-matrix participation ratio (`compute_effective_channels_k_star`, Rényi effective rank of order 2 vs. Yang et al.'s order-1 eigenvalue entropy $\exp(H(\gamma))$; both agree on identical and orthogonal extremes).
   * **Diversity Leverage ($\Delta K^{*(-i)}$):** Leave-one-out channel impact distinguishing *Principled Holdouts* and *Keystone Stabilizers* from redundant echoes.
 
 ---
 
 ### 5. Single-Round Selection Bottleneck Motivation (and KLens Geometric Triad)
-* **Paper:** *"When Agents Disagree: The Selection Bottleneck in Multi-Agent LLM Pipelines"* — Artem Maryanskyy, Vadim Budnikov, and Timur Kaliyev ([arXiv:2603.20324](https://arxiv.org/abs/2603.20324)).
+* **Citation:** Maryanskyy, Artem, Dmitry Budnikov, and Alibek T. Kaliyev (2026). *"When Agents Disagree: The Selection Bottleneck in Multi-Agent LLM Pipelines."* arXiv preprint [arXiv:2603.20324](https://arxiv.org/abs/2603.20324).
 * **Scope of `2603.20324`:** Analyzes **single-round generate-then-select LLM pipelines** (MoA vs. Self-MoA) and derives the scalar judge selection bottleneck threshold $s^*$. `2603.20324` contains **zero** embedding geometry, **zero** multi-turn trajectories, and **zero** Geometric Triad, `procedural_score`, or `bridge_status`.
 * **KLens Original Contributions Built Beyond `2603.20324` (`src/klens/spectral.py`, `src/klens/vis_triad.py`, `src/klens/geometry.py`):**
   * **Phantom-Center Multi-Cluster Residual Resolution & Full Geometric Disagreement Spectrum (`classify_geometric_triad`, `--style triad`):** Decomposes multi-party disagreement into `0° Aligned ↔ 90° Substantive Orthogonal (✦) vs. Procedural Chair (✧, via procedural_score) ↔ 180° Antipodal Contrarian (▲) ↔ Radial Outlier (◆)`, plus all 15 Layer-2 actor-trajectory primitives (`bridge_status`, etc.) and strict 3-way applicability conservation (`hatched n/a`).
@@ -971,7 +984,7 @@ KLens builds on **14 primary papers** and **4 classical lineages** while introdu
 ---
 
 ### 6. Evidence Saturation, False Consensus & Adaptive Termination (DISSENT)
-* **Paper:** *"DISSENT: Breaking False Consensus in Multi-Agent Debate via Evidence-Grounded Adaptive Control"* — Chuyi Kong, Wenya Xie, Yiming Wu, Wei Gao, and Jing Ma ([arXiv:2612.03780](https://arxiv.org/abs/2612.03780)).
+* **Citation:** Kong, Chuyi, Wenya Xie, Yiming Wu, Wei Gao, and Jing Ma (2026). *"DISSENT: Breaking False Consensus in Multi-Agent Debate via Evidence-Grounded Adaptive Control."* arXiv preprint [arXiv:2612.03780](https://arxiv.org/abs/2612.03780).
 * **Implemented in KLens (`src/klens/evidence.py`, `src/klens/vis_integrity.py`, `src/klens/alerts.py`):**
   * **Evidence Novelty Decay & Evidence Collapse Point (ECP):** Dimension-adaptive novelty tracking against the cumulative evidence pool (§3.3) with patience-based early termination detection (`evidence_collapse_round`).
   * **False-Consensus Risk & Isolation vs. Assimilation:** Tracks ungrounded echo convergence (`false_consensus_risk`, `FALSE_CONSENSUS_RISK`, `--style integrity`).
@@ -979,39 +992,67 @@ KLens builds on **14 primary papers** and **4 classical lineages** while introdu
 ---
 
 ### 7. Auditable Log-Odds Belief Updates (Belief Engine)
-* **Paper:** *"Belief Engine: Making Agent Stance Auditable in LLM Deliberation"* — Joshua C. Yang, Maurice Flechtner, Damian Dailisan, and Michiel A. Bakker (NeurIPS 2026; [arXiv:2605.15343](https://arxiv.org/abs/2605.15343)).
+* **Citation:** Yang, Joshua C., Maurice Flechtner, Damian Dailisan, and Michiel A. Bakker (2026). *"Belief Engine: Configurable and Inspectable Stance Dynamics in Multi-Agent LLM Deliberation."* In *Advances in Neural Information Processing Systems (NeurIPS)*. [arXiv:2605.15343](https://arxiv.org/abs/2605.15343).
 * **Implemented in KLens (`src/klens/encoders.py`, `src/klens/evidence.py`, `src/klens/vis_integrity.py`):**
   * **Log-Odds Uptake–Anchoring `(u, a)` Map:** Fits each participant's evidence responsiveness $u$ and prior anchoring $a$ in log-odds stance space, upgraded with pure-CPU ONNX DeBERTa-v3 NLI polarity scoring (`HybridSemanticStanceEncoder`) and validated directly against Yang et al.'s `seantw/DEBATE_LLM` human Likert benchmark.
 
 ---
 
 ### 8. Decomposing Stance Convergence vs. Harmful Conformity
-* **Paper:** *"Not All Flips Are Conformity: Decomposing Stance Convergence in Multi-Agent LLM Debate"* — Xiqi Hao, Zengqing Wu, Yu-Xuan Qiu, Chuan Xiao, Ruiqi Xu, Shuyuan Zheng, and Jianbin Qin ([arXiv:2606.00820](https://arxiv.org/abs/2606.00820)).
+* **Citation:** Hao, Xiqi, Zengqing Wu, Yu-Xuan Qiu, Chuan Xiao, Ruiqi Xu, Shuyuan Zheng, and Jianbin Qin (2026). *"Not All Flips Are Conformity: Decomposing Stance Convergence in Multi-Agent LLM Debate."* arXiv preprint [arXiv:2606.00820](https://arxiv.org/abs/2606.00820).
 * **Implemented in KLens (`src/klens/evidence.py`, `src/klens/vis_integrity.py`):**
   * **Stance-Move Taxonomy:** Separates *Evidence-Grounded Shifts* from *Echo Assimilation*, *Isolation/Dissent*, and *Anchored Holds* (`--style integrity` Panel B), while documenting in [`docs/REPLICATION_BENCHMARK_REPORT.md`](docs/REPLICATION_BENCHMARK_REPORT.md) the empirical boundary where factual correctness still requires an external verifier.
 
 ---
 
 ### 9. Biased Consensus Phase Transitions & Agent Heterogeneity
-* **Paper:** *"Emergence of Biased Consensus in Multi-Agent LLM Debates"* — Maya Okawa (ICML 2026; [arXiv:2608.02827](https://arxiv.org/abs/2608.02827)).
+* **Citation:** Okawa, Maya (2026). *"Emergence of Biased Consensus in Multi-Agent LLM Debates."* In *Proceedings of the 43rd International Conference on Machine Learning (ICML)*. [arXiv:2608.02827](https://arxiv.org/abs/2608.02827) `[cs.MA]`.
 * **Relevance to KLens (`src/klens/evidence.py`, `src/klens/vis_spectrum.py`, `src/klens/geometry.py`):**
   * Motivates monitoring conformity-driven phase transitions toward biased collective norms alongside effective channel diversity ($K^*$) and room-level `Shear` / `Polytope Topology`, since agent heterogeneity rounds off premature collapse.
 
 ---
 
 ### 10. DeGroot / Friedkin–Johnsen Scalar LLM Dialog Opinion Dynamics
-* **Paper:** *"Opinion dynamics and mutual influence with LLM agents through dialog simulation"* — Yulong He, Dutao Zhang, Sergey Kovalchuk, Pengyi Li, and Artem Sedakov ([arXiv:2602.12583](https://arxiv.org/abs/2602.12583)).
+* **Citation:** He, Yulong, Dutao Zhang, Sergey Kovalchuk, Pengyi Li, and Artem Sedakov (2026). *"Opinion Dynamics and Mutual Influence with LLM Agents through Dialog Simulation."* arXiv preprint [arXiv:2602.12583](https://arxiv.org/abs/2602.12583).
 * **Scope of `2602.12583`:** Simulates **DeGroot mutual-influence and Friedkin–Johnsen scalar opinion dynamics** in multi-round LLM dialogs via a self-trust index. `2602.12583` contains **zero** Grassmannian math, **zero** `Path-Length Anchor` or `Agenda Reframer` geometry, and **zero** 5-state Topological Phase Machine—all of which are **KLens original contributions** (`src/klens/geometry.py`, `src/klens/vis_leverage.py`, `src/klens/spectral.py`).
 
 ---
 
-### 11. KLens Original Contributions & Adjacent Prior Art
+### 11. Epistemic Silence in Social Networks
+* **Citation:** Aranda, Jesús, Juan Francisco Díaz, David Gaona, and Frank Valencia (2024). *"The Sound of Silence in Social Networks."* arXiv preprint [arXiv:2410.19685](https://arxiv.org/abs/2410.19685).
+* **Implemented in KLens (`src/klens/state.py`, `src/klens/calibration/placebos.py`):** Formalizes SOM−/SOM+ epistemic silence equilibria, motivating KLens's `SilencePolicy.GATED`, `spoken_mask <= present_mask`, read-only `Z_cf`, and hollow-rim ghost Voice Glyphs.
+
+---
+
+### 12. Stubborn Agents & Ergodic Opinion Fluctuations
+* **Citation:** Acemoglu, Daron, Giacomo Como, Fabio Fagnani, and Asuman Ozdaglar (2013). *"Opinion Fluctuations and Disagreement in Social Networks."* *Mathematics of Operations Research*, 38(1), 1–27. DOI: [10.1287/moor.1120.0570](https://doi.org/10.1287/moor.1120.0570) · [arXiv:1009.2653](https://arxiv.org/abs/1009.2653).
+* **Implemented in KLens (`src/klens/geometry.py`, `src/klens/state.py`):** Operationalized via speech-gated (`>= ceil(0.5*T)` spoken rounds) `Path-Length Anchor` scores, Principled Holdout LOO leverage, and Belief Engine prior anchoring.
+
+---
+
+### 13. Bayesian Echo Chamber & Hawkes Linguistic Accommodation
+* **Citation:** Guo, Fangjian, Charles Blundell, Hanna Wallach, and Katherine Heller (2015). *"The Bayesian Echo Chamber: Modeling Social Influence via Linguistic Accommodation."* In *Proceedings of the 18th International Conference on Artificial Intelligence and Statistics (AISTATS)*, PMLR 38, 316–324. [proceedings.mlr.press/v38/guo15.html](https://proceedings.mlr.press/v38/guo15.html).
+* **Audited in KLens (`src/klens/calibration/placebos.py`):** Motivated SCOTUS/FOMC Hawkes accommodation testing; KLens's origin-stratified LOTO Q7 placebo audit falsifies universal dense Hawkes decay and exposes right-censoring Simpson's Paradox.
+
+---
+
+### 14. Power-Asymmetric Linguistic Accommodation
+* **Citation:** Danescu-Niculescu-Mizil, Cristian, Lillian Lee, Bo Pang, and Jon Kleinberg (2012). *"Echoes of Power: Language Effects and Power Differences in Social Interaction."* In *Proceedings of the 21st International Conference on World Wide Web (WWW)*, 699–708. DOI: [10.1145/2187836.2187931](https://doi.org/10.1145/2187836.2187931) · [arXiv:1112.3670](https://arxiv.org/abs/1112.3670).
+* **Extended in KLens (`src/klens/calibration/placebos.py`):** Operationalized via *Power Sets Agenda* opening provenance (`analyze_agenda_provenance`) jointly with asymmetric framing lead-lag $L_{ij}$.
+
+---
+
+### 15. KLens Original Contributions, Foundational Lineages & Adjacent Prior Art
 * **KLens Original Scientific & Systems Inventions:**
   * **Phantom-Center Multi-Cluster Residual Resolution & Full Geometric Disagreement Spectrum** (`0° Aligned ↔ 90° Substantive Orthogonal ✦ vs. Procedural Chair ✧ ↔ 180° Antipodal Contrarian ▲ ↔ Radial Outlier ◆`).
   * **15-Primitive Actor-to-Actor & Trajectory Geometric Taxonomy** (`radial_velocity`, `anchor_score`, `orbiter_score`, `spiral_score`, `pendulum_score`, `satellite_score`, `bridge_score`, `wedge_score`, `reframer_score`, `shadow_score`, `vortex_score`, `goalpost_score`, `procedural_score`, room-level `Polytope`, `Shear`, `Limit Cycle`) + **5-State Topological Phase Machine**.
   * **Within-Trace Round-Shuffled Null Adaptive Calibration (`--threshold-mode adaptive`)** & **3-Way Applicability Conservation (`computed_active` / `computed_zero` / `hatched n/a`)**.
   * **11-Point Mask-Immune Congruence Contract (`RANDOM_NULL` ceiling)**, **LOTO Global Cone-Centering + Q7 MDE Two-Axis `(Cohesion, Directionality)` Phase Plane**, **Per-Trace RMS Hybrid NLI Scaling (`r = 0.266`)**, and **Strictly Causal `<1 ms` Streaming Core + 4-Track Book Diarizer**.
-* **Additional Lineage & Adjacent Prior Art:** Aranda et al. (`arXiv:2410.19685`, SOM-/SOM+ epistemic silence), Acemoglu et al. (`arXiv:1009.2653`, stubborn agents), Guo et al. (AISTATS 2015, Hawkes echo chamber), Danescu-Niculescu-Mizil et al. (`arXiv:1112.3670`, power-asymmetric accommodation), Toubia, Berger & Eliashberg (*PNAS* 2021, single-stream narrative speed/volume/circuitousness), Gooding & Grefenstette (`arXiv:2511.08394`, TRACE dyadic dialogue trajectories), Ethayarajh (EMNLP 2019) / Mu & Viswanath (ICLR 2018) / Timkey & van Schijndel (EMNLP 2021) (embedding anisotropy), Kriegeskorte et al. (2008) / Kornblith et al. (ICML 2019) (RDM Mantel & CKA), and Galam (2008) (sociophysics contrarians).
+* **4 Foundational Lineages & Adjacent Prior Art (Full Entries in [`docs/REFERENCES.md`](docs/REFERENCES.md) & [`REFERENCES.bib`](REFERENCES.bib)):**
+  * *Koopman / EDMD / RFF:* Koopman (1931, *PNAS*), Mezić (2005, *Nonlinear Dyn.*), Rahimi & Recht (2007, *NeurIPS*), Rowley et al. (2009, *JFM*), Schmid (2010, *JFM*), Williams, Kevrekidis & Rowley (2015, *J. Nonlinear Sci.*), Klus, Schuster & Muandet (2020, *J. Nonlinear Sci.*), Brunton, Budišić, Kaiser & Kutz (2022, *SIAM Review*).
+  * *Sociophysics & Minority Conversion:* DeGroot (1974, *JASA*), Moscovici (1980, *Adv. Exp. Soc. Psychol.*), Friedkin & Johnsen (1990, *J. Math. Sociol.*), Hegselmann & Krause (2002, *JASSS*), Galam (2008, *IJMPC*).
+  * *Representational Congruence & Fisheye HCI:* Mantel (1967, *Cancer Res.*), Kriegeskorte, Mur & Bandettini (2008, *Front. Syst. Neurosci.*), Kornblith, Norouzi, Lee & Hinton (2019, *ICML*), Furnas (1986, *CHI '86*).
+  * *Narrative Geometry & Embedding Anisotropy:* Toubia, Berger & Eliashberg (2021, *PNAS*), Gooding & Grefenstette (2025, `arXiv:2511.08394`), Mu, Bhat & Viswanath (2018, *ICLR*), Ethayarajh (2019, *EMNLP*), Timkey & van Schijndel (2021, *EMNLP*).
 
 ---
 

@@ -1,6 +1,7 @@
 # Layer 2 Geometric Descriptors — Multi-Embedding, Proposition-Sensitivity & Self-Calibration Audit
 
-Reproducible script: [`scripts/calibrate_geometry_consistency.py`](../scripts/calibrate_geometry_consistency.py)
+Interactive Workbench (`klens ui`): Use **`03 · Compare → Same Trace · Two Configs`** (encoder/proposition/threshold diffs) and **`04 · Calibrate`** (multi-backbone C4 calibration) — see [**docs/REPLICATION_GUIDE.md**](REPLICATION_GUIDE.md).  
+Batch script (CLI equivalent): [`scripts/calibrate_geometry_consistency.py`](../scripts/calibrate_geometry_consistency.py)  
 Raw data artifact: [`research/replication_data/geometry_consistency.json`](../research/replication_data/geometry_consistency.json)
 
 > **Provisional Sample-Size Caveat:** This audit spans **5 traces (`53` speaker slots)**. Several verdicts turn on a single trace; treat pass/fail labels as provisional until the trace count scales to $N \ge 50$ cached corpora, and inspect the per-trace numbers in `geometry_consistency.json` rather than summary verdicts alone.

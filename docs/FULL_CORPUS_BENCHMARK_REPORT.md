@@ -2,7 +2,8 @@
 
 **Date:** 2026-12-17  
 **Scope:** All 4 ONNX int8 dense backbones (`minilm`, `bge_base`, `e5_base`, `gte_modernbert`) + shared DeBERTa-v3-xsmall NLI stance scorer across the entire 984-trace library.  
-**Reproducibility:** Run `PYTHONPATH=. python3 scripts/run_full_corpus_benchmark.py` (caches and JSON outputs default to gitignored `research/replication_data/full_corpus/`).  
+**Interactive Calibration (`klens ui`):** Open **`04 · Calibrate`** in the Unified Research Workbench to run multi-backbone calibration and inspect the inline **C4 Plate SVG** on any local transcript directory (see [**docs/REPLICATION_GUIDE.md**](REPLICATION_GUIDE.md)).  
+**Batch Harness (CLI equivalent):** Run `PYTHONPATH=. python3 scripts/run_full_corpus_benchmark.py` (caches and JSON outputs default to gitignored `research/replication_data/full_corpus/`).  
 **Verification:** All 6 core output JSON files verified via `python3 -m scripts.benchmarks.stage5_verify` with 0 NaNs/Infs, exact 984-trace inventory conservation, and exact 3-way exclusivity (`computed_active + not_applicable + sparse_zero == M`) across all 4,480 descriptor-cohort cells.
 
 ---

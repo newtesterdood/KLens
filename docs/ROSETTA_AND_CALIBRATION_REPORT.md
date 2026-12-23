@@ -122,7 +122,16 @@ Implemented in `klens.calibration.congruence` (`EditionSensitivityTier`, `comput
 
 ## Reproducing Locally
 
+**In the Workbench (`klens ui`):**
+- Use **`03 · Compare`** (Two Traces or Same Trace · Two Configs) to compare translations or multilingual backbones (`me5-base`, `pm-mpnet`, `pm-minilm`, `minilm`) side-by-side with aligned trajectory overlays and synced 26-lens round stepping.
+- Use **`04 · Calibrate`** to run multi-backbone calibration and inspect the inline **C4 Calibration Plate SVG** on any local corpus folder (see [**docs/REPLICATION_GUIDE.md**](REPLICATION_GUIDE.md)).
+
+<details>
+<summary>CLI equivalent (full Q7 + zero-OCR Rosetta batch fetch & congruence audit)</summary>
+
 ```bash
 # Run Q7 positive-control calibration, on-demand Rosetta fetch (public domain, zero OCR), and congruence audit
 python3 scripts/run_rosetta_and_calibration.py --stages positive-control,ingest,rosetta --work-dir out/rosetta_benchmark
 ```
+
+</details>

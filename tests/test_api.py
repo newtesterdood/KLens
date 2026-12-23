@@ -369,6 +369,191 @@ def test_websocket_stream_delta_and_dissent_intervention(live_server: KLensApiSe
     assert len(snap["intervention_history"]) >= 1
 
 
+def test_workbench_shell_comparative_rerun_and_exports(live_server: KLensApiServer) -> None:
+    # 1. Verify unified workbench shell & Archival Cotton / Dusk Folio design tokens
+    status, _, html_bytes = _http_get(f"{live_server.base_url}/")
+    assert status == 200
+    html_text = html_bytes.decode("utf-8")
+    for marker in (
+        'role="tablist"',
+        'id="tab-corpus"',
+        'id="tab-inspect"',
+        'id="tab-compare"',
+        'id="tab-calibrate"',
+        'id="tab-replicate"',
+        'id="tab-stream"',
+        'id="wb-run-tray"',
+        'id="cfg-calibration-dir"',
+        'id="cfg-t-cert-limit"',
+        'id="cfg-max-factions"',
+        'id="ingest-backend"',
+        'id="ingest-turns-per-round"',
+        'id="wb-exports-popover"',
+        'id="shortcut-alpha-slider"',
+        'id="compare-mode"',
+        'id="wb-matrix-tbody"',
+        'id="btn-replicate-all"',
+        'id="btn-open-origin-monograph"',
+        "#f5f1e8",
+        "#151412",
+        "#2f4562",
+        "#973b1f",
+        "#2e6d56",
+        "#80540d",
+    ):
+        assert marker in html_text
+
+    # 2. Analyze a run, verify GET /api/v1/analyses lists it, and re-run with new config
+    status, run_a = _http_post_json(
+        f"{live_server.base_url}/api/v1/analyses",
+        {
+            "transcript_path": "samples/debate_bush_clinton_perot_1992.json",
+            "encoder_mode": "tfidf",
+            "threshold_mode": "adaptive",
+        },
+    )
+    assert status == 200
+    assert run_a["z_sidecar_url"].endswith("/z-sidecar")
+    assert run_a["rerun_url"].endswith("/rerun")
+
+    status, run_b = _http_post_json(
+        f"{live_server.base_url}{run_a['rerun_url']}",
+        {"encoder_mode": "tfidf-300", "threshold_mode": "fixed"},
+    )
+    assert status == 200
+    assert run_b["analysis_id"] != run_a["analysis_id"]
+
+    status, _, list_bytes = _http_get(f"{live_server.base_url}/api/v1/analyses")
+    assert status == 200
+    listed = json.loads(list_bytes.decode("utf-8"))["analyses"]
+    ids = {r["analysis_id"] for r in listed}
+    assert run_a["analysis_id"] in ids
+    assert run_b["analysis_id"] in ids
+
+    # 3. Comparative analysis: pinned runs (A vs B) AND same-trace two-config sweep
+    status, cmp_pinned = _http_post_json(
+        f"{live_server.base_url}/api/v1/compare",
+        {
+            "analysis_id_a": run_a["analysis_id"],
+            "analysis_id_b": run_b["analysis_id"],
+            "label_a": "Adaptive TF-IDF",
+            "label_b": "Fixed TF-IDF-300",
+        },
+    )
+    assert status == 200
+    assert cmp_pinned["analysis_a"]["analysis_id"] == run_a["analysis_id"]
+    assert cmp_pinned["analysis_b"]["analysis_id"] == run_b["analysis_id"]
+    assert "metric_deltas" in cmp_pinned and "delta" in cmp_pinned["metric_deltas"]
+    assert len(cmp_pinned["round_series_a"]) >= 2
+    assert len(cmp_pinned["round_series_b"]) >= 2
+
+    status, cmp_same = _http_post_json(
+        f"{live_server.base_url}/api/v1/compare",
+        {
+            "trace_a": "samples/debate_bush_clinton_perot_1992.json",
+            "trace_b": "samples/debate_bush_clinton_perot_1992.json",
+            "config_a": {"encoder_mode": "tfidf", "threshold_mode": "adaptive"},
+            "config_b": {"encoder_mode": "tfidf", "threshold_mode": "fixed"},
+        },
+    )
+    assert status == 200
+    assert cmp_same["analysis_a"]["analysis_id"] != cmp_same["analysis_b"]["analysis_id"]
+
+    # 4. Artifact exports: Z.npz sidecar, SVG/PNG plate, paper monograph with receipt, origin monograph
+    status, z_headers, z_bytes = _http_get(f"{live_server.base_url}{run_a['z_sidecar_url']}")
+    assert status == 200
+    assert z_bytes[:2] == b"PK"  # ZIP-compressed .npz archive
+    assert "attachment" in z_headers.get("content-disposition", "")
+
+    status, png_headers, png_bytes = _http_get(
+        f"{live_server.base_url}/api/v1/analyses/{run_a['analysis_id']}/plate/triad?format=png&theme=folio&density=compact"
+    )
+    assert status == 200
+    assert png_headers["content-type"] == "image/png"
+    assert png_bytes[:4] == b"\x89PNG"
+
+    status, _, paper_mono = _http_get(
+        f"{live_server.base_url}/api/v1/analyses/{run_a['analysis_id']}/monograph?paper_id=2610.28285&with_receipt=1"
+    )
+    assert status == 200
+    assert "2610.28285" in paper_mono.decode("utf-8")
+
+    status, _, origin_mono = _http_get(f"{live_server.base_url}/api/v1/monograph/origin?encoder=tfidf")
+    assert status == 200
+    assert "window.__KLENS_MONOGRAPH__" in origin_mono.decode("utf-8")
+
+    # 5. Calibration C4 plate SVG inline
+    status, cal_res = _http_post_json(
+        f"{live_server.base_url}/api/v1/calibrate",
+        {
+            "corpus_dir": "samples",
+            "backbones": ["tfidf"],
+            "no_hybrid": True,
+            "no_placebos": True,
+            "max_traces": 2,
+            "include_plate": True,
+            "plate_theme": "folio",
+        },
+    )
+    assert status == 200
+    assert cal_res.get("c4_svg", "").lstrip().startswith("<svg")
+
+    # 6. Replication active_source mode with custom transcript
+    status, rep_custom = _http_post_json(
+        f"{live_server.base_url}/api/v1/replicate/2608.05956",
+        {
+            "mode": "active_source",
+            "transcript_path": "samples/debate_bush_clinton_perot_1992.json",
+            "encoder_mode": "tfidf",
+        },
+    )
+    assert status == 200
+    assert rep_custom["mode"] == "active_source"
+    assert "klens replicate 2608.05956" in rep_custom["cli_command"]
+
+
+def test_representation_catalog_and_author_validation_ui(live_server: KLensApiServer) -> None:
+    from klens.references.registry import PAPERS_BY_ID, PRIMARY_PAPERS
+    from klens.render_svg import ALL_SVG_STYLES
+
+    status, _, raw_cat = _http_get(f"{live_server.base_url}/api/v1/catalog")
+    assert status == 200
+    cat = json.loads(raw_cat.decode("utf-8"))
+    assert cat["schema_version"] == "klens.representation_catalog.v1"
+
+    lens_ids = [item["id"] for item in cat["lenses"]]
+    assert lens_ids == list(ALL_SVG_STYLES)
+    assert len(cat["surfaces"]) == 5
+
+    for item in [*cat["surfaces"], *cat["lenses"]]:
+        for field in (
+            "title",
+            "category",
+            "invariant",
+            "why_representation",
+            "visual_channels",
+            "blind_spots",
+            "validation_check",
+        ):
+            assert str(item.get(field) or "").strip(), f"Missing {field} on {item['id']}"
+        for pid in item.get("papers") or []:
+            assert pid in PAPERS_BY_ID, f"Unknown paper_id {pid!r} in catalog item {item['id']}"
+
+    lens_id_set = set(lens_ids)
+    for paper in PRIMARY_PAPERS:
+        for ln in paper.primary_lenses:
+            assert ln in lens_id_set, f"Paper {paper.id} references uncataloged lens {ln!r}"
+
+    status, _, html_bytes = _http_get(f"{live_server.base_url}/")
+    assert status == 200
+    html_text = html_bytes.decode("utf-8")
+    assert 'id="inspect-rationale-box"' in html_text
+    assert 'data-inspect-surface="lens"' in html_text
+    assert 'data-open-paper-lens="conformal"' in html_text
+    assert "Validate Receipt" in html_text
+    assert "klens.representation_catalog.v1" in html_text
+
+
 def test_create_fastapi_app_missing_dependency_error() -> None:
     try:
         import fastapi

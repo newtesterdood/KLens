@@ -628,6 +628,105 @@ class _StoredAnalysis:
     bundle: Dict[str, Any]
     bundle_path: Path
     z_path: Path
+    created_at: float = 0.0
+    result: Optional[AnalysisResult] = None
+    request_meta: Dict[str, Any] = dc_field(default_factory=dict)
+
+
+def _extract_request_meta(request: Optional[AnalysisRequest], bundle: Dict[str, Any]) -> Dict[str, Any]:
+    meta = bundle.get("meta") if isinstance(bundle.get("meta"), dict) else {}
+    if request is not None:
+        return {
+            "transcript_path": request.transcript_path,
+            "has_turns": request.turns is not None,
+            "encoder_mode": request.encoder_mode,
+            "backbone": request.backbone,
+            "precision": request.precision,
+            "proposition": request.proposition,
+            "threshold_mode": request.threshold_mode,
+            "hierarchical": bool(request.hierarchical),
+            "max_factions": int(request.max_factions),
+            "solver": request.solver,
+            "t_cert_limit": int(request.t_cert_limit),
+            "calibration_dir": request.calibration_dir,
+            "max_speakers": request.cast_filter.max_manifold_speakers if request.cast_filter else None,
+            "narrator_mode": request.narrator_mode,
+            "title": request.title or meta.get("title"),
+            "domain": request.domain or meta.get("domain") or "dialogue",
+        }
+    return {
+        "transcript_path": None,
+        "has_turns": False,
+        "encoder_mode": meta.get("encoder_mode") or "hybrid",
+        "backbone": meta.get("backbone") or "minilm",
+        "precision": meta.get("precision") or "int8",
+        "proposition": meta.get("proposition"),
+        "threshold_mode": meta.get("threshold_mode") or "adaptive",
+        "hierarchical": bool(meta.get("hierarchical", False)),
+        "max_factions": int(meta.get("max_factions") or 8),
+        "solver": meta.get("solver") or "auto",
+        "t_cert_limit": int(meta.get("t_cert_limit") or 50),
+        "calibration_dir": meta.get("calibration_dir"),
+        "max_speakers": meta.get("max_speakers"),
+        "narrator_mode": meta.get("narrator_mode") or "context_only",
+        "title": meta.get("title"),
+        "domain": meta.get("domain") or "dialogue",
+    }
+
+
+def _record_summary(rec: _StoredAnalysis) -> Dict[str, Any]:
+    bundle = rec.bundle
+    meta = bundle.get("meta") if isinstance(bundle.get("meta"), dict) else {}
+    summary = meta.get("summary") if isinstance(meta.get("summary"), dict) else {}
+    rounds = bundle.get("rounds") if isinstance(bundle.get("rounds"), list) else []
+    speakers = bundle.get("speakers") if isinstance(bundle.get("speakers"), list) else []
+    lenses = bundle.get("lenses") if isinstance(bundle.get("lenses"), dict) else {}
+    conformal = lenses.get("conformal") if isinstance(lenses.get("conformal"), dict) else {}
+    integrity = lenses.get("integrity") if isinstance(lenses.get("integrity"), dict) else {}
+    channels = lenses.get("channels") if isinstance(lenses.get("channels"), dict) else {}
+    last_round = rounds[-1] if rounds and isinstance(rounds[-1], dict) else {}
+
+    def _pick(*vals: Any) -> Any:
+        for v in vals:
+            if v is not None:
+                return v
+        return None
+
+    return {
+        "analysis_id": rec.analysis_id,
+        "source_id": bundle.get("source_id"),
+        "title": str(meta.get("title") or rec.request_meta.get("title") or rec.analysis_id[:16]),
+        "domain": str(meta.get("domain") or rec.request_meta.get("domain") or "dialogue"),
+        "created_at": rec.created_at,
+        "cli_command": str(meta.get("cli_command") or ""),
+        "config": dict(rec.request_meta),
+        "rounds_count": len(rounds),
+        "speakers_count": len(speakers),
+        "metrics": {
+            "lambda_2": _pick(summary.get("final_lambda_2"), last_round.get("lambda_2")),
+            "t_cert": _pick(summary.get("final_t_cert"), last_round.get("t_cert")),
+            "t_ck": _pick(
+                summary.get("final_t_cert_conformal"),
+                conformal.get("t_ck"),
+                conformal.get("conformal_deadline_rounds"),
+            ),
+            "k_star": _pick(summary.get("final_k_star"), last_round.get("k_star")),
+            "k_delta": channels.get("k_delta_terminal"),
+            "spread_final": _pick(summary.get("final_spread"), last_round.get("spread_D")),
+            "false_consensus_risk": _pick(
+                summary.get("false_consensus_risk"),
+                integrity.get("false_consensus_risk"),
+            ),
+            "ecp_round": integrity.get("ecp_round"),
+            "regime": _pick(summary.get("final_regime"), last_round.get("regime")),
+            "topological_state": _pick(
+                summary.get("final_topological_state"),
+                last_round.get("topological_state"),
+            ),
+            "wf_conf": _pick(summary.get("walk_forward_conf"), last_round.get("walk_forward_conf")),
+        },
+        "summary": summary,
+    }
 
 
 class LiveAnalysisStore:
@@ -663,14 +762,35 @@ class LiveAnalysisStore:
         z_path = self.cache_dir / f"{stem}.Z.npz"
         save_klens_bundle(result.bundle, str(bundle_path))
         save_z_sidecar(result.state, str(z_path))
+        req_meta = _extract_request_meta(result.request, result.bundle)
         with self._lock:
             self._records[aid] = _StoredAnalysis(
                 analysis_id=aid,
                 bundle=result.bundle,
                 bundle_path=bundle_path,
                 z_path=z_path,
+                created_at=time.time(),
+                result=result,
+                request_meta=req_meta,
             )
         return result.bundle
+
+    def get_record(self, analysis_id: str) -> _StoredAnalysis:
+        with self._lock:
+            rec = self._records.get(analysis_id)
+            if rec is not None:
+                return rec
+        bundle = self.get_bundle(analysis_id)
+        with self._lock:
+            rec = self._records.get(analysis_id)
+            if rec is not None:
+                return rec
+        raise KeyError(f"Unknown analysis_id: {analysis_id}")
+
+    def list_records(self) -> List[Dict[str, Any]]:
+        with self._lock:
+            items = sorted(self._records.values(), key=lambda r: r.created_at, reverse=True)
+            return [_record_summary(rec) for rec in items]
 
     def get_bundle(self, analysis_id: str) -> Dict[str, Any]:
         with self._lock:
@@ -683,12 +803,15 @@ class LiveAnalysisStore:
         if not bundle_path.is_file():
             raise KeyError(f"Unknown analysis_id: {analysis_id}")
         bundle = load_klens_bundle(str(bundle_path))
+        req_meta = _extract_request_meta(None, bundle)
         with self._lock:
             self._records[analysis_id] = _StoredAnalysis(
                 analysis_id=analysis_id,
                 bundle=bundle,
                 bundle_path=bundle_path,
                 z_path=z_path,
+                created_at=bundle_path.stat().st_mtime,
+                request_meta=req_meta,
             )
         return bundle
 

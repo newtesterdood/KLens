@@ -51,10 +51,11 @@ All chrome and 3D scene elements harmonize across **Daylight Broadsheet** (`#f5f
 
 ---
 
-## 4. Three-Way Peer Entry Points (`Folio` | `Journey` | `Observatory`)
+## 4. Three-Way Peer Entry Points & Unified Workbench Integration (`Folio` | `Journey` | `Observatory`)
 
-All three surfaces share one live `KLensState` store (`time.roundFloat`, `focus`, `basinFocus`, `terrainMode`, `isPlaying`, `speedMult`):
+All three surfaces share one live `KLensState` store (`time.roundFloat`, `focus`, `basinFocus`, `terrainMode`, `isPlaying`, `speedMult`), and **KLens Journey** serves as the primary default surface inside the **Unified Research Workbench** ([WORKBENCH_SPEC.md](WORKBENCH_SPEC.md)):
 
+- **Unified Workbench (`klens ui`):** Clicking **Open 3D Journey** on any `01 · Corpus & Ingest` card opens Journey inline inside **`02 · Inspect & Playback`** alongside **Re-Run w/ Config**, **Counterfactual Steering**, and **Exports ▾**; inside **`03 · Compare`**, **Dual 3D Journey** places two live animated 3D potential-well stages side-by-side for A/B analysis.
 - **In-Page Peer Switcher:** Switch seamlessly among `Folio`, `Journey`, and `Observatory` from the masthead or via `window.__KLENS_APP__.setSurface("journey" | "folio" | "observatory")`.
 - **HTTP API & Corpus Atlas:** `GET /api/v1/analyses/{analysis_id}/journey` (`journey_url` in `POST /api/v1/analyses`), linked via **Open 3D Journey** on Act 0 Corpus Atlas cards and upload console.
 - **Python & CLI Export:**

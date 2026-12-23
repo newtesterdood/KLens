@@ -1,6 +1,8 @@
-# KLens Visualization Guide & Interactive UI Surfaces
+# KLens Visualization Guide & Unified Research Workbench
 
-KLens leads with its dual-theme (**Archival Cotton Daylight** & **Dusk Folio**) zero-CDN interactive UI—opening by default in **KLens Journey** (3D Slime-Mold Topological Journey Map with causal Boltzmann potential wells & live scaling sliders) with 1-click peer switching to **KLens Folio** (2D Editorial Broadsheet, Round Tomograph & 25-lens Analytical Atlas) and the legacy **Observatory** workbench (`--surface journey|folio|observatory`). Every static analytical plate supports `.svg`, `.png`, and `.pdf` output across all **20+ `--style` lenses** (including `channels` and C1–C5 epistemic bedrock plates) with `--theme auto|paper|dark|folio|folio_dusk` and `--compact` / dossier density (`--legacy-mpl` retained opt-in). See [**design-system/JOURNEY_SPEC.md**](design-system/JOURNEY_SPEC.md) and [**design-system/FOLIO_SPEC.md**](design-system/FOLIO_SPEC.md) for the complete interactive UI specifications.
+KLens leads with its dual-theme (**Archival Cotton Daylight** & **Dusk Folio**) zero-CDN **Unified Research Workbench** (`klens ui`), folding corpus discovery & 4-track diarization (`01 · Corpus & Ingest`), inline surface playback (`02 · Inspect & Playback` — **3D Journey** default, **2D Folio**, **Observatory**, and **Monograph**, plus a live **Counterfactual Steering Simulator** and **Exports ▾** popover), **Comparative Analysis** (`03 · Compare` — Two Traces, Same Trace · Two Configs, Pinned Runs, Aligned Trajectory Overlay, Synced 26-Lens Round Scrubber, Dual 3D Journey / Dual 2D Folio, and Multi-Run Session Matrix), **Multi-Backbone Calibration & C4 Plate** (`04 · Calibrate`), **14-Paper Replications & Lineages** (`05 · Replicate & Lineage`), and **Live StreamDelta WebSocket Telemetry** (`06 · Live Stream`) into one progressive-exposure interface.
+
+Every static analytical plate supports `.svg`, `.png`, and `.pdf` output across all **26 `--style` lenses** (including `channels` and C1–C5 epistemic bedrock plates) with `--theme auto|paper|dark|folio|folio_dusk` and `--compact` / dossier density (`--legacy-mpl` retained opt-in). See [**design-system/WORKBENCH_SPEC.md**](design-system/WORKBENCH_SPEC.md), [**design-system/JOURNEY_SPEC.md**](design-system/JOURNEY_SPEC.md), and [**design-system/FOLIO_SPEC.md**](design-system/FOLIO_SPEC.md) for the complete interactive UI specifications.
 
 ![KLens Journey Primary UI — 1992 Presidential Debate](../assets/vis/klens_journey_primary.png)
 
@@ -10,33 +12,85 @@ KLens leads with its dual-theme (**Archival Cotton Daylight** & **Dusk Folio**) 
 
 ## 1. Choosing the Right Visualization Style
 
-| Style / Output | CLI Flag | Core Question Answered | Best Suited For |
+> **UI-first workflow:** Launch `klens ui` to inspect every lens interactively inside **`02 · Inspect & Playback`** (**3D Journey**, **2D Folio → 03 · Analytical Atlas**, **Observatory**), step through synced plates across two runs in **`03 · Compare`**, or export any lens as `.svg`, `.png`, `.pdf`, `.html`, or `.mp4` from **`02 · Inspect → Exports ▾`**. The **CLI Equivalent** column below provides the matching headless flags for scripting and CI.
+
+| Style / Output | Workbench UI (`klens ui`) | CLI Equivalent | Core Question Answered |
 | :--- | :--- | :--- | :--- |
-| **3D Journey Map (Primary Default)** | `klens ui <file>` / `--html [--surface journey] [--potential-mode log\|linear\|absolute]` | How do speakers traverse causal attractor wells over time, where do plasmodial veins & hyphae bridge vs. oppose, and how does relief behave under Boltzmann vs. Linear vs. Absolute scaling? | Primary live & offline 3D interactive exploration (`klens ui`, zero-CDN HTML, live WS stream, 1-click switch to Folio & Observatory, CLI & CSV/Bundle export) |
-| **2D Folio Broadsheet & Tomograph** | `klens ui <file> --surface folio` / `--html --surface folio` | How does the whole deliberation read as a structured archival plate (Orrery, voice glyphs, Round Tomograph, and all 25+ analytical lenses)? | Editorial inspection, quote-grounded round auditing, and Folio-themed SVG/PNG export |
-| **3D Concept Manifold & Dynamics** | `--style dynamics` | How fast is the group converging/diverging per turn, how many turns remain (vs. deadlock), where are reframing pivots & migrations, and how does the room traverse concept basins? | Isometric SVG/PNG/PDF plate or legacy Observatory workbench (`--surface observatory`) |
-| **Triad Compass & Tug-of-War** | `--style triad` | Why is someone dissenting (180° Contrarian vs. 90° Orthogonal vs. Outlier), and who pulls the slowest eigenmode $\lambda_2$? | Separating substantive opposition from lateral framing and procedural outliers |
-| **Spectral Leverage & Keystones** | `--style leverage` | Who is a Principled Holdout vs. Keystone Stabilizer vs. Redundant Echo, and who drives vocabulary adoption? | Actionable facilitator triage and leave-one-out counterfactual impact |
-| **Koopman Basin Streamlines** | `--style basins` | Where is the learned Koopman operator pulling the debate next (contractive sink vs. expansive saddle/repeller)? | Visual phase-portrait dynamics with transparent walk-forward confidence |
-| **Multi-Mode Spectral Waterfall** | `--style spectrum` | Is the debate monotonically decaying, stuck in an oscillatory ping-pong cycle, or experiencing non-normal transient growth? | Detecting hidden secondary deadlock modes ($\lambda_3..\lambda_5$) and overshoot |
-| **Conformal Koopman Certification** | `--style conformal` | How tight is the calibrated disagreement envelope $q_{1-\delta}\hat{\rho}^k$ vs. uncalibrated $C=1$ and conservative $\kappa(W)$, and is the RFF dictionary well-conditioned? | Finite-sample Split CP deadline curves $\widehat{T}_{\text{CK}}(\varepsilon)$ (Corollary 1) and §IV-4 spurious-mode audits (`arXiv:2610.28285`) |
-| **Deliberation Integrity & Conformity** | `--style integrity` | Is convergence evidence-grounded or echo-driven false consensus, what is each agent's Belief Engine `(u, a)` profile, and how robust is the collective decision? | Detecting premature false consensus (DISSENT `2612.03780`), uptake–anchoring profiles (Belief Engine `2605.15343`), and Theorem 2 robustness margins |
-| **Extended Geometric Relationships** | `--style geometry` | Who is a Converger/Diverger, Anchor, Orbiter/Spiral, Satellite, Convex Bridge, Wedge Splitter, Agenda Reframer, Overton Shadow, Pendulum, Moving Goalposts, or Procedural Facilitator? | Mapping all Layer 2 multi-label motion & subspace geometric primitives plus room-level Polytope Topology, Shear, and Limit Cycle ([GEOMETRIC_RELATIONSHIPS.md](GEOMETRIC_RELATIONSHIPS.md), [GEOMETRY_CONSISTENCY_AUDIT.md](GEOMETRY_CONSISTENCY_AUDIT.md)) |
-| **Spectral Rigor** | `--style rigor` | Is the Koopman operator predictive out-of-sample, and which pairs converged vs. polarized without PCA distortion? | Quantitative validation, peer review, adversarial negotiation audits |
-| **3D Concept Fields** | `--style fields` | Which macro-concepts exist, how closely do they overlap in $d$-space, and which concepts sit on distinct `PC3` strata? | Discovering semantic structure, non-overlapping planes, and concept relations |
-| **3D Positional Envelopes** | `--style envelopes` | How do focal coalitions and dissenters drape across multiple concept strata simultaneously? | Comparing coalition vs. dissenter multi-layer stances and volumetric overlap |
-| **Positional Footprints** | `--style footprints` | What is each individual participant's exact concept silhouette (Round 1 vs. Final) with zero occlusion? | Large panels ($N \ge 8$, e.g. SCOTUS, FOMC, boards) where 3D overlays crowd |
-| **Stacked-Strata Ribbons** | `--style ribbons` | How concentrated vs. balanced is every speaker across `PC3`-ordered concept strata, and how does shape overlap track $K^*(t)$? | Identifying single-concept spears vs. cross-cutting straddlers |
-| **Alluvial Faction-Flow** | `--style flow` | When do coalitions merge or split across rounds, and which wedge terms divide them? | Multi-round coalition formation, social deduction, committee voting |
-| **Deliberation Narrative** | `--style narrative` | Who acts as a Framing Anchor vs. Co-opted Conceder, and which bridge turns rotate the debate axis? | Power dynamics, persuasion asymmetry, false-consensus detection |
-| **Directed Paths** | `--style paths` | How did each speaker travel from opening stance (`◇`) to final position (`●`), and where were the top inflection points? | Turn-by-turn semantic trajectories and verbatim inflection dossiers |
-| **Diagnostic** | `--style diagnostic` | What are the live $\lambda_2$, $T_{\text{cert}}$, disagreement norm, cosine similarity matrix, and semantic synthesis? | Quick operational triage and streaming telemetry |
-| **Telemetry (Default Alias)** | `--style telemetry` | Default CLI alias for the primary multi-panel spectral telemetry dashboard. | Default `klens run --plot` / `klens plot` workflow |
-| **Evolution** | `--style evolution` | Compact multi-round trajectory, centroid drift, and spectral evolution overview. | Lightweight longitudinal snapshots |
-| **Counterfactual Shortcut** | `--style shortcut` | Counterfactual centroid-blending simulation comparing observed disagreement against simulated blending after a trigger round. | Counterfactual what-if sensitivity checks |
-| **3D Concept Fields Video** | `--video <out.mp4>` | How do 2D shadows peel apart into 3D `PC3` strata across rounds from an optimal unoccluded camera angle? | Presentations, qualitative walkthroughs, executive briefings |
-| **Furnas 3D+2D Observatory** | `--style dynamics --html <out.html>` | Let me scrub rounds, toggle Spoiler-Free mode, inspect Hungarian Migration Arcs & Role Crowns, follow Living Field Notes, and switch live across all 20 Archival Observatory lenses. | Deep offline exploratory analysis in any browser (zero CDN dependencies, live Paper/Dark SVG & Dossier export) |
-| **Theme / Density / Legacy Flags** | `--theme auto\|paper\|dark\|folio\|folio_dusk`, `--ui-theme daylight\|dusk`, `--compact`, `--legacy-mpl` | Control Archival Cotton / Dusk Folio or paper/dark themes, full dossier vs. 16:10 compact slide layout, or opt-in legacy Matplotlib parity. | Publications, slide decks, and legacy reproducibility audits |
+| **Unified Research Workbench** | `klens ui` (6 tabs + Session Run Tray) | `klens ui` / `klens serve` | End-to-end interactive research, comparative A/B diffing, synced lens step-through, counterfactual steering, calibration, 14-paper receipts, and exports |
+| **3D Journey Map (Primary Default)** | **01 · Corpus** → **Open 3D Journey** / **02 · Inspect** + **Scale** popover / **03 · Compare → Dual 3D Journey** | `klens ui <file> [--potential-mode log\|linear\|absolute]` / `--html [--surface journey]` | How speakers traverse causal attractor wells over time, where plasmodial veins bridge vs. oppose, and how Boltzmann vs. Linear vs. Absolute relief behaves |
+| **2D Folio Broadsheet & Tomograph** | **01 · Corpus** → **Open Folio** / **02 · Inspect** toolbar / **03 · Compare → Dual 2D Folio** | `klens ui <file> --surface folio` / `--html --surface folio` | Structured archival broadsheet (Orrery, voice glyphs, Round Tomograph, quote-grounded auditing, and all 26 analytical lenses) |
+| **3D Concept Manifold & Dynamics** | **02 · Inspect → Observatory** or **Exports ▾ → `dynamics` SVG/PNG/PDF** | `--style dynamics` (`--surface observatory`) | Convergence/divergence rate per turn, projected turns remaining vs. deadlock, reframing pivots, migrations, and concept basin traversal |
+| **Triad Compass & Tug-of-War** | **Folio → 03 · Analytical Atlas → `triad`** / **02 · Inspect → Exports ▾** / **03 · Compare → Lens Scrubber** | `--style triad` | Why someone dissents (`180°` Contrarian vs. `90°` Orthogonal vs. Outlier) and who pulls the slowest eigenmode $\lambda_2$ |
+| **Spectral Leverage & Keystones** | **Folio → Analytical Atlas → `leverage`** / **Exports ▾** / **03 · Compare** | `--style leverage` | Who is a Principled Holdout vs. Keystone Stabilizer vs. Redundant Echo, and who drives vocabulary adoption |
+| **Koopman Basin Streamlines** | **Folio → Analytical Atlas → `basins`** / **Exports ▾** / **03 · Compare** | `--style basins` | Where the learned Koopman operator pulls the debate next (contractive sink vs. expansive saddle/repeller) |
+| **Multi-Mode Spectral Waterfall** | **Folio → Analytical Atlas → `spectrum`** / **Exports ▾** / **03 · Compare** | `--style spectrum` | Monotonic decay vs. oscillatory ping-pong cycles vs. non-normal transient growth across secondary modes ($\lambda_3..\lambda_5$) |
+| **Conformal Koopman Certification** | **Folio → Analytical Atlas → `conformal`** / **Exports ▾** / **03 · Compare** | `--style conformal` | Tightness of calibrated disagreement envelope $q_{1-\delta}\hat{\rho}^k$ vs. $C=1$ and $\kappa(W)$, Corollary 1 deadlines, and §IV-4 conditioning (`arXiv:2610.28285`) |
+| **Deliberation Integrity & Conformity** | **Folio → Analytical Atlas → `integrity`** / **Exports ▾** / **03 · Compare** | `--style integrity` | Evidence-grounded convergence vs. echo-driven false consensus (DISSENT `2612.03780`), Belief Engine `(u, a)` (`2605.15343`), and Theorem 2 margins |
+| **Extended Geometric Relationships** | **Folio → Analytical Atlas → `geometry`** / **Exports ▾** / **03 · Compare** | `--style geometry` | All Layer 2 multi-label motion & subspace primitives plus room-level Polytope Topology, Shear, and Limit Cycle ([GEOMETRIC_RELATIONSHIPS.md](GEOMETRIC_RELATIONSHIPS.md)) |
+| **Spectral Rigor** | **Folio → Analytical Atlas → `rigor`** / **Exports ▾** / **03 · Compare** | `--style rigor` | Out-of-sample Koopman predictive rigor and zero-PCA-distortion pairwise convergence vs. polarization |
+| **3D Concept Fields** | **Folio → Analytical Atlas → `fields`** / **Exports ▾** / **03 · Compare** | `--style fields` | Macro-concepts, overlap in $d$-space, and vertical `PC3` strata separation |
+| **3D Positional Envelopes** | **Folio → Analytical Atlas → `envelopes`** / **Exports ▾** / **03 · Compare** | `--style envelopes` | How focal coalitions and dissenters drape across multiple concept strata simultaneously |
+| **Positional Footprints** | **Folio → Analytical Atlas → `footprints`** / **Exports ▾** / **03 · Compare** | `--style footprints` | Unoccluded per-speaker concept silhouette (Round 1 vs. Final) for large panels ($N \ge 8$) |
+| **Stacked-Strata Ribbons** | **Folio → Analytical Atlas → `ribbons`** / **Exports ▾** / **03 · Compare** | `--style ribbons` | Concentration vs. balance across `PC3`-ordered strata alongside shape overlap and $K^*(t)$ |
+| **Alluvial Faction-Flow** | **Folio → Analytical Atlas → `flow`** / **Exports ▾** / **03 · Compare** | `--style flow` | When coalitions merge or split across rounds and which wedge terms divide them |
+| **Deliberation Narrative** | **Folio → Analytical Atlas → `narrative`** / **Exports ▾** / **03 · Compare** | `--style narrative` | Framing Anchors vs. Co-opted Conceders and catalyst bridge turns rotating the debate axis |
+| **Directed Paths** | **Folio → Analytical Atlas → `paths`** / **Exports ▾** / **03 · Compare** | `--style paths` | Turn-by-turn semantic trajectories from opening stance (`◇`) to final position (`●`) with verbatim inflection dossiers |
+| **Diagnostic & Telemetry** | **Folio → Analytical Atlas → `diagnostic` / `telemetry`** / **Exports ▾** | `--style diagnostic` / `--style telemetry` | Live $\lambda_2$, $T_{\text{cert}}$, disagreement norm, cosine similarity matrix, and semantic synthesis |
+| **Evolution** | **Folio → Analytical Atlas → `evolution`** / **Exports ▾** | `--style evolution` | Compact multi-round trajectory, centroid drift, and spectral evolution overview |
+| **Counterfactual Shortcut** | **02 · Inspect → Counterfactual Steering Simulator** (`blend_alpha` & onset sliders) | `--style shortcut` | Live interactive counterfactual centroid-blending simulation comparing observed vs. steered disagreement |
+| **3D Concept Fields Video** | **02 · Inspect → Exports ▾ → Walkthrough MP4** | `--video <out.mp4>` | 3-act HD MP4 camera tour peeling 2D shadows apart into 3D `PC3` strata |
+| **Furnas 3D+2D Observatory** | **02 · Inspect → Observatory** & **Exports ▾ → Export Observatory HTML** | `--style dynamics --html <out.html>` | Offline zero-CDN 3D WebGL + 2D Observatory with Spoiler-Free curtain, Hungarian Migration Arcs, and live lens switcher |
+| **Theme / Density / Legacy** | Workbench **Daylight / Dusk** toggle & **Exports ▾ → Legacy MPL** | `--theme auto\|paper\|dark\|folio\|folio_dusk`, `--ui-theme daylight\|dusk`, `--compact`, `--legacy-mpl` | Archival Cotton / Dusk Folio or paper/dark plates, compact 16:10 slide density, or opt-in legacy Matplotlib parity |
+
+---
+
+## 1B. Visual Representation & Epistemic Justification Matrix (Why Every View Exists)
+
+> **Instrument Justification Principle:** Every interactive surface and analytical plate in KLens must earn its existence by revealing a mathematical invariant or dynamical structure that simpler tables or 2D scatters obscure—while explicitly declaring its visual channels, distortion blind spots, and author validation check.
+>
+> This exact catalog is live inside **`klens ui`** (`02 · Inspect & Playback` → **Instrumentation & Visual Justification**, `03 · Compare` → **Why This Lens for Side-by-Side Diff?**, and `04 · Calibrate` → **Why Multi-Backbone Calibration & the C4 Plate?**) and served programmatically at `GET /api/v1/catalog` ([`src/klens/representation_catalog.py`](../src/klens/representation_catalog.py)).
+
+### Primary Interactive Surfaces (`5` Inline Modes in `02 · Inspect & Playback`)
+
+| Surface | Mathematical Invariant | Why This Representation? (Information & Insight) | Blind Spots & Distortion Guards | Author Validation Check |
+| :--- | :--- | :--- | :--- | :--- |
+| **3D Journey Map (`journey`)** | $V(x,z) = -\ln(\rho + \varepsilon)$ (Boltzmann/Linear/Absolute) over online Procrustes `(PC1, PC2)` with `spoken_mask` vs. `present_mask` | A 2D scatter hides basin depth and attraction vs. diffuse plateaus; 3D sculpted wells + plasmodial bridge/oppose veins + causal playback show coalition gravity, migrations, and silent carry-forward simultaneously without future leakage. | Floor projects $d$-dim states onto 2 principal axes; cross-check exact $d$-dim angles/overlaps in `triad`, `rigor`, or `fields`. | Toggle **Scale** (`log` / `linear` / `absolute`), scrub causally `R1 → R_T`, and confirm silent speakers render as hollow SOM+ rings (never fabricating ego-motion). |
+| **2D Folio Broadsheet (`folio`)** | Quote-grounded turn trajectory paired with Orrery, Round Tomograph, and all 27 Archival SVG lenses | 3D views cannot be read linearly or audited sentence-by-sentence; Folio binds every spectral spike and role glyph directly to the exact verbatim utterance that triggered it. | Prioritizes quote auditability over 3D basin relief; use `3D Journey` for well depth or `03 · Compare` for config sweeps. | Click any flagged inflection round in the Round Tomograph and verify the displayed quote matches speaker, round index, and directional shift. |
+| **Lens Plate (`lens`, 27 SVGs)** | Deterministic vector plate for any style in `ALL_SVG_STYLES` rendered inline with its justification card | Original paper authors validating a specific theorem (Split CP envelope, $K^*$ survival, LOTO placebo directionality) need direct, distraction-free inspection of that exact multi-panel plate paired with its invariant and blind-spot contract. | Isolates one analytical lens at a time; cross-check complementary Epistemic Bedrock plates (`C1–C5`) before causal or cross-backbone claims. | Click any primary lens chip on a paper card in **`05 · Replicate & Lineage`** and verify plotted numbers match the **Validation Receipt** table. |
+| **Furnas 3D+2D Observatory (`workbench`)** | Degree-of-Interest ($\text{DOI} = \text{API} - D$) fisheye coupling WebGL wells, Hungarian migration arcs, conformal cones, and 2D plates | Long deliberations ($T \ge 15, N \ge 10$) overwhelm uniform-detail displays; fisheye focus docks 3D PiP while elevating focal Field Notes, Spoiler-Free causal curtains, and active lenses offline. | Higher chrome density than 3D Journey or 2D Folio; intended for forensic audits and zero-CDN offline HTML sharing. | Enable the **Spoiler-Free Causal Curtain** and step round-by-round to confirm alerts and Field Notes never leak future-round information. |
+| **Archival Monograph (`monograph`)** | Paper-scoped narrative binding bibliography provenance, canonical telemetry, inline plates, and optional SHA-256 receipt | Metric tables sever equations from epistemic guards and credit boundaries; Monograph compiles computed plates, source-paper claims, KLens extensions, and falsification notes into one peer-review document. | Static narrative reading layout; enable `--with-receipt` in `05 · Replicate & Lineage` to embed live assertions. | Open a paper's Monograph with `--with-receipt` checked and confirm embedded checks, SHA-256 hash, and Credit Boundary match the paper's scope. |
+
+### All 27 Analytical Lens Plates (`ALL_SVG_STYLES`)
+
+| Lens (`--style`) | Mathematical Invariant | Why This Representation? | Known Blind Spots & Epistemic Guard | Instrumented Papers |
+| :--- | :--- | :--- | :--- | :--- |
+| **`dynamics`** | $V(x,z)$, contraction rate $r(t) = \ln(D_{t-1}/D_t)$, reframing pivots, migrations | Couples spatial basin geometry with temporal contraction velocity to separate steady convergence from stalled oscillation or reframing jumps. | Isometric foreshortening; cross-check `3D Journey` or `fields`/`paths`. | `2608.05956`, `2506.15589`, `2410.19685` |
+| **`paths`** | Directed `(PC1, PC2)` trajectories $z_i(1)\to z_i(T)$, centroid drift, peak-curvature turns | Static endpoints hide path tortuosity and reversals; directed `◇ → ●` paths attach verbatim quotes to peak inflections. | Captures top 2 PCs only; cross-check `fields`/`rigor` for `PC3+` movement. | `2602.12583`, `2602.03794` |
+| **`footprints`** | Simplex $\hat{a}_i(t) \in \Delta^{K-1}$ small-multiples (Round 1 dashed vs. Final filled) | Overlaid 2D/3D plots collapse into spaghetti at $N \ge 8$; small-multiples polar polygons give every speaker an unoccluded fingerprint. | Polar area scales quadratically with radius and omits mid-debate reversals (use `ribbons`/`flow`). | `2410.19685` |
+| **`triad`** | Multi-cluster local residual $d_i^{\text{local}}$, angle $\theta_i$ (`0°/90°/180°`), MAD-$Z$, $\lambda_2$ loadings | Global-mean distance suffers from the **Phantom Center** bug on 50/50 splits; polar angle + local cluster residual separates Contrarians, Substantive Orthogonals, Procedural Chairs, and Outliers alongside the $\lambda_2$ tug-of-war. | Triad & `procedural_score` are KLens originals; $\lambda_2$ tracks bilateral tug-of-war, not 3rd-party sabotage. | `2603.20324`, `2608.05956`, `2606.00820` |
+| **`flow`** | Hungarian-matched round-by-round coalition partitions, merges, splits, wedge terms | Unaligned clustering arbitrarily permutes IDs; Hungarian alluvial ribbons distinguish true migrations from label swaps. | Discretizes smooth ideological gradients; pair with continuous `rigor`/`envelopes`. | `2506.15589`, `2602.03794` |
+| **`conformal`** | Split CP $q_{1-\delta}$, Corollary 1 $\widehat{T}_{\text{CK}}(\varepsilon)$, §IV-4 $\kappa(W)$ vs. $D$ sweep | A single scalar $T_{\text{cert}}$ hides uncalibrated under-coverage ($C=1$ fails 76–100% of debates), conservative $\kappa(W)$ inflation, and spurious RFF modes. | Single-trace `rolling_empirical` is NOT exchangeable; Split CP requires `--calibration-dir` with $n_{\text{cal}} \ge 9$ at $\delta=0.10$. | `2610.28285` |
+| **`rigor`** | Causal 1-step walk-forward error vs. persistence, WF confidence, exact $d$-dim cosine shifts | Low-D projections can fabricate convergence and EDMD can overfit short traces; OOS walk-forward error + exact $d$-dim shifts make model skill falsifiable. | Short traces ($T \le 3$) yield noisy WF confidence; treat $T_{\text{cert}}$ cautiously when WF conf $< 0.40$. | `2608.05956`, `2610.28285`, `2603.20324`, `guo2015_echo`, `1112.3670` |
+| **`integrity`** | Evidence novelty & ECP, 4-way move taxonomy, Belief Engine `(u, a)` ($R^2$ gated), Thm 2 margin | Fast convergence looks identical for evidence-grounded consensus and echo collapse; juxtaposing all four layers separates epistemic progress from premature saturation. | **Honest limit:** Unsupervised FCR measures semantic saturation, NOT factual truth (AUROC `0.37–0.52`; 37% self-flip baseline); check Stance Source badge (`SVD` is negation-blind). | `2612.03780`, `2605.15343`, `2606.00820`, `2610.28285`, `2608.02827`, `1009.2653` |
+| **`spectrum`** | Prefix $\|\lambda_2(t)\|\dots\|\lambda_5(t)\|$, complex periods $P_k$, operator norm $\|\hat{K}_{\text{sub}}^k\|_2$ vs. $\|\lambda_2\|^k$ | Terminal $\|\lambda_2\|$ hides secondary deadlock modes, oscillatory ping-pong cycles, and non-normal transient overshoot ($\|\hat{K}^k\|_2 > 1$ despite $\|\lambda_2\| < 1$). | Short horizons ($T \le 5$) cap deflated operator rank; inspect Henrici $\nu_F$ alongside $\|\lambda_2\|$. | `2608.05956`, `2506.15589`, `2602.03794`, `2608.02827` |
+| **`basins`** | Induced Koopman velocity $\vec{v}(x,y)$, divergence $\nabla\cdot\vec{v}$, radial profile, empirical vs. 1-step arrows | Eigenvalues give global rates but not *where* attraction vs. repulsion acts; streamlines expose sinks/repellers while Panel B2 directly audits 1-step vector accuracy. | Mesh extrapolates outside observed convex hull; opacity is modulated by WF confidence. | `2608.05956`, `2506.15589` |
+| **`geometry`** | 15 non-mutually-exclusive Layer-2 motion/subspace descriptors + room Polytope/Shear/Limit Cycle | Speakers occupy overlapping roles (e.g., Bridge + Reframer); multi-label score matrices + velocity scatter + Grassmannian rotation separate them cleanly. | Only Tier-1 descriptors are cross-perturbation invariant; Tier-2 (`bridge`, `reframer`, `wedge`) are applicability/subspace-sensitive (audit in `C1`/`C4`). | `2603.20324`, `2608.02827`, `2602.12583`, `2410.19685`, `1009.2653` |
+| **`leverage`** | LOO counterfactual $\Delta\|\lambda_2\|^{(-i)}$, $\Delta K^{*(-i)}$, and directed lexical transfer $L_{ij}$ | Distance alone does not show if removing a speaker speeds consensus or destroys diversity; quadrants separate Principled Holdouts from Keystone Stabilizers & Redundant Echoes. | LOO omits counterfactual re-generation of replies; $L_{ij}$ is lexical adoption, not causal persuasion without `C2`. | `2602.03794`, `2602.12583`, `1009.2653`, `guo2015_echo`, `1112.3670` |
+| **`channels`** | Participation ratio $K^*(t)$, $K^*/N_{\text{active}}$, named perspective basis, causal NNLS survival, LOO $\Delta K^*$ | Nominal speaker count $N$ hides redundant talking points; coupling $K^*(t)$ with NNLS survival reveals *which* independent channels survive into consensus. | Never compare raw uncentered $K^*$ across different backbones or cast sizes without $K^*/N_{\text{active}}$ and encoder stamp. | `2602.03794` |
+| **`narrative`** | Framing Anchor vs. Co-opted Conceder asymmetry, opening agenda provenance, catalyst bridge turns | Symmetric distance matrices erase *who* moved toward *whom*; directional framing bars + verbatim bridge turns expose asymmetric concession and agenda setting. | Opening alignment can reflect institutional chairing rather than informal persuasion; verify with `C2`. | `2612.03780`, `2605.15343`, `guo2015_echo`, `1112.3670` |
+| **`shortcut`** | Read-only state transform $z'_i(t) = \bar{z}(t) + (1-\alpha)^{t-t_0+1}(z_i(t)-\bar{z}(t))$ on `Z.npz` | Mutating live transcripts confounds steering with LLM stochasticity; deterministic counterfactual overlay isolates contraction sensitivity to $(\alpha, t_0)$. | Mathematical state-space counterfactual on `Z.npz`, NOT online LLM prompt injection; ignores counter-reactions. | `2608.05956`, `2610.28285` |
+| **`fields`** | Macro-concept fields $f_m$, in-plane energy $\eta_m$, `PC3` elevation $z_m$, exact $d$-dim $\Omega_{AB}, \theta_{AB}$ | Overlapping 2D shadows often sit on distinct `PC3` strata; floor contours + side elevation + exact $d$-dim matrix prevent false overlap claims. | Panels A–C show `PC1–PC3`; residual energy lives in `PC4+` and is exact only in Panel D. | `2608.05956`, `2602.03794` |
+| **`envelopes`** | Simplex $\hat{a}_i$, volumetric overlap $O_{ij}$, sharpness $H_{\text{conc}}$, total-variation shift $\Delta_{\text{TV}}$ | Point coordinates cannot distinguish broad multi-issue straddlers from single-issue spears; 3D membranes + $O_{ij}$ + $(H_{\text{conc}}, \Delta_{\text{TV}})$ expose shape commitment. | 3D overlays crowd above 3–4 focal actors; use `footprints` or `ribbons` at $N \ge 8$. | `2602.03794` |
+| **`ribbons`** | Vertical `PC3`-ordered commitment spines synchronized with $\bar{O}(t)$ vs. $K^*(t)$ | Eliminates 3D membrane occlusion while displaying the inverse coupling between rising silhouette overlap $\bar{O}(t)$ and collapsing channels $K^*(t)$. | `PC3` sign is arbitrary up to reflection; compare stratum separation, not top-vs.-bottom polarity. | `2602.03794` |
+| **`evolution`** | Longitudinal centroid drift, spread $D(t)$, and $\|\lambda_2(t)\|$ overview | Compact slide-ready summary when full 4-panel spectral/conformal breakdowns are unneeded. | Omits transient overshoot, conformal bounds, and Triad roles; drill into `spectrum`/`conformal`/`triad` for audits. | `2608.05956` |
+| **`telemetry`** | Complex unit disk $\{\mu_j\}$, $\|\Delta(t)\|$ vs. $C\|\lambda_2\|^t$, 2D drift, $k$-step forecast | Maps operator eigenvalues directly onto physical contraction intuition (distance inside unit disk = decay rate). | Panel B's $C=1$ envelope under-covers real transcripts (0–24%); audit finite-sample bounds in `conformal`. | `2608.05956`, `2610.28285` |
+| **`diagnostic`** | Landmark PCA, per-agent $\|\Delta_i(t)\|$ vs. isolation threshold, cosine matrix, topic synthesis | Answers *who diverged, when, and about what* in one operational triage sheet linking geometry to synthesized topics. | Global centroid distance suffers from Phantom Center on bipolar splits; confirm role in `triad`. | `2608.05956`, `2603.20324` |
+| **`applicability` (`C1`)** | 3-way partition `computed_active + not_applicable + sparse_zero == M` | Plotting undefined metrics (e.g., `bridge_score` with 1 faction) as `0.0` corrupts correlations; explicit hatched `n/a` cells enforce conservation. | Single-trace view checks one run; use `04 · Calibrate` for corpus-wide applicability rates. | `2603.20324`, `2410.19685` |
+| **`placebos` (`C2`)** | LOTO global-centered Cohesion (`fwd - cross`) vs. Directionality (`fwd - rev`), origin stratification, Q7 $\alpha_{95\%}$ | Pooled lag-echo curves trigger Simpson's Paradox and conflate reversible Markov topic walks with causal peer uptake; 2D phase plane makes directionality falsifiable. | High-power MDE bounds require multi-trace donor pools via `04 · Calibrate`. | `guo2015_echo`, `1112.3670`, `2410.19685` |
+| **`congruence` (`C3`)** | Mask-immune RDM Mantel, centered step cosine, 3-seed `RANDOM_NULL` ceiling, `P1–P4` perturbations | Sparse participation grids create fake raw agreement (`RANDOM_NULL` up to `+0.83`); plotting mask-immune RDM beside the red null ceiling prevents participation-mask illusions. | Raw Tier-1 without positive excess over `RANDOM_NULL` does NOT prove semantic invariance. | `2602.03794` |
+| **`encoder` (`C4`)** | Tier-1 vs. Tier-2/3 invariance, per-trace RMS NLI scaling ($r=0.266$), adaptive vs. fixed strip, warmup I–IV | Embedding choice alters cone anisotropy, faction collapse, and NLI leverage; C4 exposes calibration posture and backbone trade-offs explicitly. | Lexical TF-IDF is negation-blind; check `int8` vs. `fp32` precision in `04 · Calibrate`. | `2605.15343`, `2410.19685` |
+| **`provenance` (`C5`)** | 14-paper + 4-lineage attribution map bound to active SHA-256 dataset hash & config stamp | Keeps inherited theory strictly separated from novel KLens instrumentation inside a single auditable receipt ledger. | Summarizes scope boundaries; run **`05 · Replicate & Lineage → Validate Receipt`** for live per-paper assertions. | `2610.28285`, `2612.03780`, `2606.00820` |
+| **`replication_evidence`** | Per-cohort `PASS / PARTIAL / FAIL` ledger paired with Source Paper Scope vs. KLens Extension | Putting honest falsifications (BoW negation blindness, FCR AUROC, translator variance) beside confirmed replications ensures transparent peer audit. | Summarizes canonical cohorts; use `active_source` mode in Tab 05 to test custom transcripts. | `2608.05956`, `2610.28285`, `2603.20324`, `2612.03780`, `2605.15343`, `2606.00820` |
 
 ---
 
@@ -328,15 +382,19 @@ klens plot samples/scotus_trump_v_us_2024.json --style geometry --output assets/
 
 ---
 
-## 7. Choreographed 3D Concept Fields Video (`--video`)
+## 7. Choreographed 3D Concept Fields Video
 
 Render a 3-act HD MP4 camera tour that solves for the optimal unoccluded 3D vantage $(\text{azim}^*, \text{elev}^*)$ maximizing pairwise concept separation:
 1. **Act I (2D Plan → Side-Elevation Peel-Apart)**: Tilts from `78°` overhead down to `14°` edge-on so overlapping 2D shadows visibly peel apart into `PC3` strata.
 2. **Act II (3D Azimuth Orbit & Live Round Playback)**: Sweeps $240^\circ$ while animating participant paths and plumb-line drop stems from Round 1 to the final round.
 3. **Act III (Optimal Vantage Lock)**: Settles smoothly onto $(\text{azim}^*, \text{elev}^*)$ for final inspection.
 
+**In the Workbench (`klens ui`):** Open any transcript into **`02 · Inspect & Playback`**, open **`Exports ▾`**, and click **Walkthrough MP4** (requires `ffmpeg` on `PATH`).
+
+<details>
+<summary>CLI equivalent</summary>
+
 ```bash
-# CLI one-liner (requires ffmpeg in PATH)
 klens plot samples/debate_bush_clinton_perot_1992.json \
   --video out/bush_clinton_perot_3d_fields.mp4
 
@@ -346,17 +404,16 @@ klens run samples/scotus_trump_v_us_2024.json \
   --video out/scotus_trump_3d_fields.mp4
 ```
 
+</details>
+
 ---
 
-## 8. Zero-Dependency 6-Tab Interactive HTML5 Explorer (`--html`)
+## 8. Standalone Offline Interactive HTML Exports
 
-Export any deliberation into a standalone, offline-ready HTML file containing six synchronized tabs:
-1. **2D Spatial Map**: Round-by-round trajectories, concept pins, and clickable Cluster Lens highlighting.
-2. **Alluvial Faction-Flow**: Interactive coalition ribbons and wedge concepts.
-3. **Narrative Insights**: Framing anchors, conceders, and catalyst bridge turns.
-4. **Spectral Rigor**: Walk-forward forecast gap, isolation rhythm, and exact $d$-dim alignment shift.
-5. **3D Concept Fields**: Live drag-to-orbit 3D strata with plumb-line stems and overlap telemetry.
-6. **Positional Shapes**: Click any combination of participants to drape and compare their 3D positional membranes across concept strata while scrubbing rounds.
+From **`02 · Inspect & Playback → Exports ▾`** in `klens ui`, export any deliberation into a zero-CDN standalone HTML file — **Journey HTML** (3D interactive wells), **Folio HTML** (2D broadsheet + 26-lens atlas), or **Observatory HTML** (classic 3D+2D cockpit with 6 synchronized tabs: 2D Spatial Map, Alluvial Faction-Flow, Narrative Insights, Spectral Rigor, 3D Concept Fields, and Positional Shapes).
+
+<details>
+<summary>CLI equivalent</summary>
 
 ```bash
 klens run samples/debate_bush_clinton_perot_1992.json \
@@ -365,16 +422,21 @@ klens run samples/debate_bush_clinton_perot_1992.json \
   --html out/bush_interactive.html
 ```
 
+</details>
+
 ---
 
-## 8B. Furnas 3D+2D Archival Observatory & Three.js Potential Wells (`--style dynamics`)
+## 8B. Furnas 3D+2D Archival Observatory & Three.js Potential Wells
 
-`--style dynamics --html <out.html>` exports a zero-CDN standalone **Furnas 3D+2D Observatory** combining Three.js WebGL **topological potential wells** $V(x,z) = -\rho(x,z)$ (with a live `Wells` / `Peaks` toggle and `W` hotkey) with live in-browser rendering of **all 20 Archival Observatory lenses** inside **`Views (20)`** (`⌘K`). Key Stage A observatory instruments include:
+Switch to **Observatory** inside **`02 · Inspect & Playback`** (or click **Exports ▾ → Export Observatory HTML**) to open the zero-CDN **Furnas 3D+2D Observatory** combining Three.js WebGL **topological potential wells** $V(x,z) = -\rho(x,z)$ (with a live `Wells` / `Peaks` toggle and `W` hotkey) with live in-browser rendering of **all Archival Observatory lenses** inside **`Views`** (`⌘K`). Key Stage A observatory instruments include:
 - **Hungarian Migration Arcs**: Luminous parabolic arcs tracing cross-coalition realignments between consecutive rounds.
 - **Diegetic Role Crowns**: Geometric orbital rings around speaker spheres encoding `Consensus`, `Contrarian`, `Outlier`, `Orthogonal`, and `Procedural` roles alongside true `spoken_mask` active orbs vs. carried-forward silent ghosts.
 - **Spoiler-Free Causal Curtain**: Scrubs deliberations causally so future alerts and Field Notes unlock only as the timeline reaches them.
 - **Living Field Notes**: Guided narrative beats jumping straight to reframing pivots, orthogonal peaks, coalition migrations, Evidence Collapse Points, and terminal audits.
-- **20/20 Live L2 Lens Stage**: Click any of the 20 lenses in `Views (20)` to render its interactive SVG broadsheet in-place (with live Paper/Dark toggle, `Export SVG`, and full-height `Dossier SVG`), while the 3D viewport docks cleanly into picture-in-picture.
+- **Live L2 Lens Stage**: Click any lens in `Views` to render its interactive SVG broadsheet in-place (with live Paper/Dark toggle, `Export SVG`, and full-height `Dossier SVG`), while the 3D viewport docks cleanly into picture-in-picture.
+
+<details>
+<summary>CLI equivalent</summary>
 
 ```bash
 klens plot samples/fomc_monetary_policy_aug2011.json \
@@ -383,6 +445,8 @@ klens plot samples/fomc_monetary_policy_aug2011.json \
   --html out/fomc_aug2011_dynamics_3d.html \
   --output out/fomc_aug2011_dynamics_static.png
 ```
+
+</details>
 
 ![3D Concept Manifold — FOMC Aug 2011 Historic 3-Dissent](../assets/vis/dynamics_fomc_aug2011.png)
 

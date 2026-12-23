@@ -2,11 +2,17 @@
 
 **Baseline Evaluated:** Shipped KLens (`InteractionState.from_raw`, `SilencePolicy.GATED`, per-trace RMS `target_stance_ratio = 0.266`, centered-delta `bridge_score`, `klens.calibration.evaluate_descriptor_pair`, LOTO global cone-centered echoes)  
 **Corpus Scope:** **286 traces** (**208 primary** + **78 paired translation, modernization, and Steinsaltz bold-core ablation variants**) across **7 historical philosophical discourse cohorts** (`plato_dialogues`, `aquinas_summa`, `talmud_bavli`, `chinese_classics`, `descartes_objections`, `leibniz_clarke`, `hume_dialogues`), spanning `T = 4..70` rounds and `N = 2..10` speakers (`12,677` unique spoken cells encoded on both `all-MiniLM-L6-v2` and `bge-base-en-v1.5` int8 ONNX, plus `47,677` DeBERTa-v3-xsmall NLI pairs).  
-**Reproducibility:** Raw texts are **not redistributed** in this repository (respecting `CC-BY-NC` / `CC-BY-NC-ND` and non-commercial attribution terms); the entire pipeline reproduces on demand into the gitignored cache directory via:
+**Interactive Exploration (`klens ui`):** Inspect individual philosophical dialogues via **`01 · Corpus & Ingest → Upload & 4-Track Diarizer`**, compare translations or backbones side-by-side in **`03 · Compare`**, and run multi-backbone corpus calibration in **`04 · Calibrate`** (see [**docs/REPLICATION_GUIDE.md**](REPLICATION_GUIDE.md)).  
+**Full 286-Trace Batch Harness (CLI equivalent):** Raw texts are **not redistributed** in this repository (respecting `CC-BY-NC` / `CC-BY-NC-ND` and non-commercial attribution terms); the full batch pipeline reproduces on demand into the gitignored cache directory via:
+
+<details>
+<summary>CLI batch command</summary>
 
 ```bash
 python3 scripts/run_philosophical_benchmark.py
 ```
+
+</details>
 
 ---
 

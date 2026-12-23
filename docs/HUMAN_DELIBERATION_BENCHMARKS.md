@@ -53,7 +53,15 @@ Convert raw transcripts into sequential turns formatted as JSON (`.json`) or lin
 
 ## 3. Running Analysis & Generating Telemetry
 
-### Command-Line Interface (CLI)
+### Unified Research Workbench (`klens ui` — Recommended)
+
+1. Launch `klens ui` and open **`01 · Corpus & Ingest`** (`http://127.0.0.1:8765`).
+2. To reproduce any built-in institutional benchmark (e.g., `scotus_bruen_oral_argument.json` or `fomc_monetary_policy_aug2011.json`), set any custom alert thresholds (such as **T_cert Limit = `50`**) inside **Run Configuration → Advanced Certification Flags**, then click **Open 3D Journey** or **Open Folio** on the transcript card.
+3. To ingest a new public proceeding (`.json`, `.jsonl`, `.txt`, `.md`, or `.pdf`), drop it into **Upload & 4-Track Diarizer** on the same tab.
+4. From **`02 · Inspect & Playback → Exports ▾`**, download static SVG/PNG/PDF telemetry plates, conformal CSV logs, `.klens.json` bundles, or offline HTML exports. To compare two proceedings side-by-side, pin both runs and open **`03 · Compare`** (see [**docs/REPLICATION_GUIDE.md**](REPLICATION_GUIDE.md) for screenshot walkthroughs).
+
+<details>
+<summary>CLI equivalents for headless batch execution</summary>
 
 ```bash
 # 1. Run SCOTUS Bruen Oral Argument with real-time CLI telemetry and plot generation
@@ -70,6 +78,8 @@ klens run samples/fomc_monetary_policy_aug2011.json \
 # 3. Direct Plot Generation via Standalone CLI Loader
 klens plot samples/fomc_monetary_policy_aug2011.json --output out/fomc_telemetry.png
 ```
+
+</details>
 
 ### Python API Integration
 

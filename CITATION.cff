@@ -1,0 +1,249 @@
+cff-version: 1.2.0
+title: "KLens: Koopman Spectral Consensus Platform"
+message: "If you use KLens in academic research, please cite this software alongside the primary methodological papers relevant to the diagnostics you report (see REFERENCES.bib and docs/REFERENCES.md)."
+type: software
+version: "0.2.0"
+license: MIT
+repository-code: "https://github.com/newtesterdood/KLens"
+abstract: >-
+  Real-time Koopman EDMD spectral consensus tracking, conformal certification,
+  two-layer geometric disagreement taxonomy, deliberation integrity auditing,
+  and Archival Cotton / Dusk Folio interactive workbench for multi-agent and
+  human deliberations.
+authors:
+  - name: "KLens Contributors"
+keywords:
+  - koopman-operator
+  - extended-dynamic-mode-decomposition
+  - multi-agent-systems
+  - conformal-prediction
+  - deliberation-analytics
+  - opinion-dynamics
+references:
+  - type: article
+    title: "Certifying Collective Reasoning in Multi-Agent Systems via Koopman Spectral Analysis"
+    authors:
+      - family-names: Khan
+        given-names: Nuzhat
+      - family-names: Dey
+        given-names: Indrakshi
+    year: 2026
+    identifiers:
+      - type: other
+        value: "arXiv:2608.05956"
+    url: "https://arxiv.org/abs/2608.05956"
+  - type: article
+    title: "Conformal Koopman Certificates for Nonlinear Multi-Agent Consensus on Time-Evolving Graphs"
+    authors:
+      - family-names: Dey
+        given-names: Indrakshi
+      - family-names: Marchetti
+        given-names: Nicola
+    year: 2026
+    identifiers:
+      - type: other
+        value: "arXiv:2610.28285"
+    url: "https://arxiv.org/abs/2610.28285"
+  - type: article
+    title: "Multi-Agent, Multi-Scale Systems with the Koopman Operator"
+    authors:
+      - family-names: Bakker
+        given-names: Craig
+    year: 2025
+    identifiers:
+      - type: other
+        value: "arXiv:2506.15589"
+    url: "https://arxiv.org/abs/2506.15589"
+  - type: article
+    title: "Understanding Agent Scaling in LLM-Based Multi-Agent Systems via Diversity"
+    authors:
+      - family-names: Yang
+        given-names: Yingxuan
+      - family-names: Qu
+        given-names: Chengrui
+      - family-names: Wen
+        given-names: Muning
+      - family-names: Shi
+        given-names: Laixi
+      - family-names: Wen
+        given-names: Ying
+      - family-names: Zhang
+        given-names: Weinan
+      - family-names: Wierman
+        given-names: Adam
+      - family-names: Gu
+        given-names: Shangding
+    year: 2026
+    identifiers:
+      - type: other
+        value: "arXiv:2602.03794"
+    url: "https://arxiv.org/abs/2602.03794"
+  - type: article
+    title: "When Agents Disagree: The Selection Bottleneck in Multi-Agent LLM Pipelines"
+    authors:
+      - family-names: Maryanskyy
+        given-names: Artem
+      - family-names: Budnikov
+        given-names: Dmitry
+      - family-names: Kaliyev
+        given-names: Alibek T.
+    year: 2026
+    identifiers:
+      - type: other
+        value: "arXiv:2603.20324"
+    url: "https://arxiv.org/abs/2603.20324"
+  - type: article
+    title: "DISSENT: Breaking False Consensus in Multi-Agent Debate via Evidence-Grounded Adaptive Control"
+    authors:
+      - family-names: Kong
+        given-names: Chuyi
+      - family-names: Xie
+        given-names: Wenya
+      - family-names: Wu
+        given-names: Yiming
+      - family-names: Gao
+        given-names: Wei
+      - family-names: Ma
+        given-names: Jing
+    year: 2026
+    identifiers:
+      - type: other
+        value: "arXiv:2612.03780"
+    url: "https://arxiv.org/abs/2612.03780"
+  - type: conference-paper
+    title: "Belief Engine: Configurable and Inspectable Stance Dynamics in Multi-Agent LLM Deliberation"
+    authors:
+      - family-names: Yang
+        given-names: Joshua C.
+      - family-names: Flechtner
+        given-names: Maurice
+      - family-names: Dailisan
+        given-names: Damian
+      - family-names: Bakker
+        given-names: Michiel A.
+    year: 2026
+    collection-title: "Advances in Neural Information Processing Systems (NeurIPS)"
+    identifiers:
+      - type: other
+        value: "arXiv:2605.15343"
+    url: "https://arxiv.org/abs/2605.15343"
+  - type: article
+    title: "Not All Flips Are Conformity: Decomposing Stance Convergence in Multi-Agent LLM Debate"
+    authors:
+      - family-names: Hao
+        given-names: Xiqi
+      - family-names: Wu
+        given-names: Zengqing
+      - family-names: Qiu
+        given-names: Yu-Xuan
+      - family-names: Xiao
+        given-names: Chuan
+      - family-names: Xu
+        given-names: Ruiqi
+      - family-names: Zheng
+        given-names: Shuyuan
+      - family-names: Qin
+        given-names: Jianbin
+    year: 2026
+    identifiers:
+      - type: other
+        value: "arXiv:2606.00820"
+    url: "https://arxiv.org/abs/2606.00820"
+  - type: conference-paper
+    title: "Emergence of Biased Consensus in Multi-Agent LLM Debates"
+    authors:
+      - family-names: Okawa
+        given-names: Maya
+    year: 2026
+    collection-title: "Proceedings of the 43rd International Conference on Machine Learning (ICML)"
+    identifiers:
+      - type: other
+        value: "arXiv:2608.02827"
+    url: "https://arxiv.org/abs/2608.02827"
+  - type: article
+    title: "Opinion Dynamics and Mutual Influence with LLM Agents through Dialog Simulation"
+    authors:
+      - family-names: He
+        given-names: Yulong
+      - family-names: Zhang
+        given-names: Dutao
+      - family-names: Kovalchuk
+        given-names: Sergey
+      - family-names: Li
+        given-names: Pengyi
+      - family-names: Sedakov
+        given-names: Artem
+    year: 2026
+    identifiers:
+      - type: other
+        value: "arXiv:2602.12583"
+    url: "https://arxiv.org/abs/2602.12583"
+  - type: article
+    title: "The Sound of Silence in Social Networks"
+    authors:
+      - family-names: Aranda
+        given-names: Jesús
+      - family-names: Díaz
+        given-names: Juan Francisco
+      - family-names: Gaona
+        given-names: David
+      - family-names: Valencia
+        given-names: Frank
+    year: 2024
+    identifiers:
+      - type: other
+        value: "arXiv:2410.19685"
+    url: "https://arxiv.org/abs/2410.19685"
+  - type: article
+    title: "Opinion Fluctuations and Disagreement in Social Networks"
+    authors:
+      - family-names: Acemoglu
+        given-names: Daron
+      - family-names: Como
+        given-names: Giacomo
+      - family-names: Fagnani
+        given-names: Fabio
+      - family-names: Ozdaglar
+        given-names: Asuman
+    journal: "Mathematics of Operations Research"
+    volume: 38
+    issue: 1
+    start: 1
+    end: 27
+    year: 2013
+    doi: "10.1287/moor.1120.0570"
+    url: "https://arxiv.org/abs/1009.2653"
+  - type: conference-paper
+    title: "The Bayesian Echo Chamber: Modeling Social Influence via Linguistic Accommodation"
+    authors:
+      - family-names: Guo
+        given-names: Fangjian
+      - family-names: Blundell
+        given-names: Charles
+      - family-names: Wallach
+        given-names: Hanna
+      - family-names: Heller
+        given-names: Katherine
+    collection-title: "Proceedings of the Eighteenth International Conference on Artificial Intelligence and Statistics (AISTATS)"
+    volume: 38
+    start: 316
+    end: 324
+    year: 2015
+    url: "https://proceedings.mlr.press/v38/guo15.html"
+  - type: conference-paper
+    title: "Echoes of Power: Language Effects and Power Differences in Social Interaction"
+    authors:
+      - family-names: Danescu-Niculescu-Mizil
+        given-names: Cristian
+      - family-names: Lee
+        given-names: Lillian
+      - family-names: Pang
+        given-names: Bo
+      - family-names: Kleinberg
+        given-names: Jon
+    collection-title: "Proceedings of the 21st International Conference on World Wide Web (WWW)"
+    start: 699
+    end: 708
+    year: 2012
+    doi: "10.1145/2187836.2187931"
+    url: "https://arxiv.org/abs/1112.3670"

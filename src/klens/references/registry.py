@@ -56,10 +56,10 @@ PRIMARY_PAPERS: Tuple[PaperReference, ...] = (
     PaperReference(
         id="2608.05956",
         short="Khan & Dey",
-        title="Certifying Collective Reasoning via Koopman Spectral Analysis",
-        authors="Khan & Dey",
+        title="Certifying Collective Reasoning in Multi-Agent Systems via Koopman Spectral Analysis",
+        authors="Nuzhat Khan and Indrakshi Dey",
         year=2026,
-        venue_or_arxiv="arXiv:2608.05956",
+        venue_or_arxiv="arXiv:2608.05956 [cs.MA]",
         url="https://arxiv.org/abs/2608.05956",
         bibtex=(
             "@article{khan2026certifying,\n"
@@ -69,6 +69,7 @@ PRIMARY_PAPERS: Tuple[PaperReference, ...] = (
             "  year={2026},\n"
             "  eprint={2608.05956},\n"
             "  archivePrefix={arXiv},\n"
+            "  primaryClass={cs.MA},\n"
             "  url={https://arxiv.org/abs/2608.05956}\n"
             "}"
         ),
@@ -108,8 +109,8 @@ PRIMARY_PAPERS: Tuple[PaperReference, ...] = (
     PaperReference(
         id="2610.28285",
         short="Dey & Marchetti",
-        title="Conformal Koopman Certificates",
-        authors="Dey & Marchetti",
+        title="Conformal Koopman Certificates for Nonlinear Multi-Agent Consensus on Time-Evolving Graphs",
+        authors="Indrakshi Dey and Nicola Marchetti",
         year=2026,
         venue_or_arxiv="arXiv:2610.28285",
         url="https://arxiv.org/abs/2610.28285",
@@ -173,9 +174,9 @@ PRIMARY_PAPERS: Tuple[PaperReference, ...] = (
         id="2506.15589",
         short="Bakker",
         title="Multi-Agent, Multi-Scale Systems with the Koopman Operator",
-        authors="Bakker",
+        authors="Craig Bakker",
         year=2025,
-        venue_or_arxiv="arXiv:2506.15589",
+        venue_or_arxiv="arXiv:2506.15589 [math.DS]",
         url="https://arxiv.org/abs/2506.15589",
         bibtex=(
             "@article{bakker2025multiagent,\n"
@@ -185,6 +186,7 @@ PRIMARY_PAPERS: Tuple[PaperReference, ...] = (
             "  year={2025},\n"
             "  eprint={2506.15589},\n"
             "  archivePrefix={arXiv},\n"
+            "  primaryClass={math.DS},\n"
             "  url={https://arxiv.org/abs/2506.15589}\n"
             "}"
         ),
@@ -222,15 +224,15 @@ PRIMARY_PAPERS: Tuple[PaperReference, ...] = (
     PaperReference(
         id="2602.03794",
         short="Yang et al.",
-        title="Agent Scaling via Diversity",
-        authors="Yang et al.",
+        title="Understanding Agent Scaling in LLM-Based Multi-Agent Systems via Diversity",
+        authors="Yingxuan Yang, Chengrui Qu, Muning Wen, Laixi Shi, Ying Wen, Weinan Zhang, Adam Wierman, and Shangding Gu",
         year=2026,
         venue_or_arxiv="arXiv:2602.03794",
         url="https://arxiv.org/abs/2602.03794",
         bibtex=(
             "@article{yang2026scaling,\n"
             "  title={Understanding Agent Scaling in LLM-Based Multi-Agent Systems via Diversity},\n"
-            "  author={Yang, Yingxuan and others},\n"
+            "  author={Yang, Yingxuan and Qu, Chengrui and Wen, Muning and Shi, Laixi and Wen, Ying and Zhang, Weinan and Wierman, Adam and Gu, Shangding},\n"
             "  journal={arXiv preprint arXiv:2602.03794},\n"
             "  year={2026},\n"
             "  eprint={2602.03794},\n"
@@ -271,15 +273,15 @@ PRIMARY_PAPERS: Tuple[PaperReference, ...] = (
     PaperReference(
         id="2603.20324",
         short="Maryanskyy et al.",
-        title="When Agents Disagree: The Selection Bottleneck",
-        authors="Maryanskyy et al.",
+        title="When Agents Disagree: The Selection Bottleneck in Multi-Agent LLM Pipelines",
+        authors="Artem Maryanskyy, Dmitry Budnikov, and Alibek T. Kaliyev",
         year=2026,
         venue_or_arxiv="arXiv:2603.20324",
         url="https://arxiv.org/abs/2603.20324",
         bibtex=(
             "@article{maryanskyy2026disagree,\n"
             "  title={When Agents Disagree: The Selection Bottleneck in Multi-Agent LLM Pipelines},\n"
-            "  author={Maryanskyy, Artem and others},\n"
+            "  author={Maryanskyy, Artem and Budnikov, Dmitry and Kaliyev, Alibek T.},\n"
             "  journal={arXiv preprint arXiv:2603.20324},\n"
             "  year={2026},\n"
             "  eprint={2603.20324},\n"
@@ -325,10 +327,10 @@ PRIMARY_PAPERS: Tuple[PaperReference, ...] = (
     PaperReference(
         id="2612.03780",
         short="Kong et al.",
-        title="DISSENT: Breaking False Consensus",
-        authors="Kong et al.",
+        title="DISSENT: Breaking False Consensus in Multi-Agent Debate via Evidence-Grounded Adaptive Control",
+        authors="Chuyi Kong, Wenya Xie, Yiming Wu, Wei Gao, and Jing Ma",
         year=2026,
-        venue_or_arxiv="arXiv:2612.03780 (COLING)",
+        venue_or_arxiv="arXiv:2612.03780",
         url="https://arxiv.org/abs/2612.03780",
         bibtex=(
             "@article{kong2026dissent,\n"
@@ -375,14 +377,14 @@ PRIMARY_PAPERS: Tuple[PaperReference, ...] = (
     PaperReference(
         id="2605.15343",
         short="Yang, Flechtner, Dailisan & Bakker",
-        title="Belief Engine: Auditable Agent Stance",
-        authors="Yang, Flechtner, Dailisan & Bakker",
+        title="Belief Engine: Configurable and Inspectable Stance Dynamics in Multi-Agent LLM Deliberation",
+        authors="Joshua C. Yang, Maurice Flechtner, Damian Dailisan, and Michiel A. Bakker",
         year=2026,
         venue_or_arxiv="NeurIPS 2026 / arXiv:2605.15343",
         url="https://arxiv.org/abs/2605.15343",
         bibtex=(
             "@inproceedings{yang2026belief,\n"
-            "  title={Belief Engine: Making Agent Stance Auditable in LLM Deliberation},\n"
+            "  title={Belief Engine: Configurable and Inspectable Stance Dynamics in Multi-Agent LLM Deliberation},\n"
             "  author={Yang, Joshua C. and Flechtner, Maurice and Dailisan, Damian and Bakker, Michiel A.},\n"
             "  booktitle={Advances in Neural Information Processing Systems (NeurIPS)},\n"
             "  year={2026},\n"
@@ -424,8 +426,8 @@ PRIMARY_PAPERS: Tuple[PaperReference, ...] = (
     PaperReference(
         id="2606.00820",
         short="Hao et al.",
-        title="Not All Flips Are Conformity",
-        authors="Hao et al.",
+        title="Not All Flips Are Conformity: Decomposing Stance Convergence in Multi-Agent LLM Debate",
+        authors="Xiqi Hao, Zengqing Wu, Yu-Xuan Qiu, Chuan Xiao, Ruiqi Xu, Shuyuan Zheng, and Jianbin Qin",
         year=2026,
         venue_or_arxiv="arXiv:2606.00820",
         url="https://arxiv.org/abs/2606.00820",
@@ -473,10 +475,10 @@ PRIMARY_PAPERS: Tuple[PaperReference, ...] = (
     PaperReference(
         id="2608.02827",
         short="Okawa",
-        title="Emergence of Biased Consensus",
-        authors="Okawa",
+        title="Emergence of Biased Consensus in Multi-Agent LLM Debates",
+        authors="Maya Okawa",
         year=2026,
-        venue_or_arxiv="ICML 2026 / arXiv:2608.02827",
+        venue_or_arxiv="ICML 2026 / arXiv:2608.02827 [cs.MA]",
         url="https://arxiv.org/abs/2608.02827",
         bibtex=(
             "@inproceedings{okawa2026biased,\n"
@@ -486,6 +488,7 @@ PRIMARY_PAPERS: Tuple[PaperReference, ...] = (
             "  year={2026},\n"
             "  eprint={2608.02827},\n"
             "  archivePrefix={arXiv},\n"
+            "  primaryClass={cs.MA},\n"
             "  url={https://arxiv.org/abs/2608.02827}\n"
             "}"
         ),
@@ -521,14 +524,14 @@ PRIMARY_PAPERS: Tuple[PaperReference, ...] = (
     PaperReference(
         id="2602.12583",
         short="He et al.",
-        title="Opinion Dynamics with LLM Agents",
-        authors="He et al.",
+        title="Opinion Dynamics and Mutual Influence with LLM Agents through Dialog Simulation",
+        authors="Yulong He, Dutao Zhang, Sergey Kovalchuk, Pengyi Li, and Artem Sedakov",
         year=2026,
         venue_or_arxiv="arXiv:2602.12583",
         url="https://arxiv.org/abs/2602.12583",
         bibtex=(
             "@article{he2026opinion,\n"
-            "  title={Opinion dynamics and mutual influence with LLM agents through dialog simulation},\n"
+            "  title={Opinion Dynamics and Mutual Influence with LLM Agents through Dialog Simulation},\n"
             "  author={He, Yulong and Zhang, Dutao and Kovalchuk, Sergey and Li, Pengyi and Sedakov, Artem},\n"
             "  journal={arXiv preprint arXiv:2602.12583},\n"
             "  year={2026},\n"
@@ -573,14 +576,14 @@ PRIMARY_PAPERS: Tuple[PaperReference, ...] = (
         id="2410.19685",
         short="Aranda et al. (2024)",
         title="The Sound of Silence in Social Networks",
-        authors="Aranda, Díaz, Gaona & Valencia (2024)",
+        authors="Jesús Aranda, Juan Francisco Díaz, David Gaona, and Frank Valencia",
         year=2024,
         venue_or_arxiv="arXiv:2410.19685",
         url="https://arxiv.org/abs/2410.19685",
         bibtex=(
             "@article{aranda2024silence,\n"
             "  title={The Sound of Silence in Social Networks},\n"
-            "  author={Aranda, J. and D{\\'i}az, J. and Gaona, C. and Valencia, F.},\n"
+            "  author={Aranda, Jes{\\'u}s and D{\\'i}az, Juan Francisco and Gaona, David and Valencia, Frank},\n"
             "  journal={arXiv preprint arXiv:2410.19685},\n"
             "  year={2024},\n"
             "  eprint={2410.19685},\n"
@@ -624,9 +627,9 @@ PRIMARY_PAPERS: Tuple[PaperReference, ...] = (
         id="1009.2653",
         short="Acemoglu et al. (2013)",
         title="Opinion Fluctuations and Disagreement in Social Networks",
-        authors="Acemoglu, Como, Fagnani & Ozdaglar (2013)",
+        authors="Daron Acemoglu, Giacomo Como, Fabio Fagnani, and Asuman Ozdaglar",
         year=2013,
-        venue_or_arxiv="Mathematics of Operations Research / arXiv:1009.2653",
+        venue_or_arxiv="Mathematics of Operations Research 38(1):1–27 · DOI:10.1287/moor.1120.0570 · arXiv:1009.2653",
         url="https://arxiv.org/abs/1009.2653",
         bibtex=(
             "@article{acemoglu2013opinion,\n"
@@ -637,6 +640,7 @@ PRIMARY_PAPERS: Tuple[PaperReference, ...] = (
             "  number={1},\n"
             "  pages={1--27},\n"
             "  year={2013},\n"
+            "  doi={10.1287/moor.1120.0570},\n"
             "  eprint={1009.2653},\n"
             "  archivePrefix={arXiv},\n"
             "  url={https://arxiv.org/abs/1009.2653}\n"
@@ -678,9 +682,9 @@ PRIMARY_PAPERS: Tuple[PaperReference, ...] = (
         id="guo2015_echo",
         short="Guo et al. (AISTATS 2015)",
         title="The Bayesian Echo Chamber: Modeling Social Influence via Linguistic Accommodation",
-        authors="Guo, Blundell, Wallach & Heller (AISTATS 2015)",
+        authors="Fangjian Guo, Charles Blundell, Hanna Wallach, and Katherine Heller",
         year=2015,
-        venue_or_arxiv="AISTATS 2015 (PMLR 38:316-324)",
+        venue_or_arxiv="AISTATS 2015 · PMLR 38:316–324",
         url="https://proceedings.mlr.press/v38/guo15.html",
         bibtex=(
             "@inproceedings{guo2015bayesian,\n"
@@ -732,9 +736,9 @@ PRIMARY_PAPERS: Tuple[PaperReference, ...] = (
         id="1112.3670",
         short="Danescu-Niculescu-Mizil et al. (WWW 2012)",
         title="Echoes of Power: Language Effects and Power Differences in Social Interaction",
-        authors="Danescu-Niculescu-Mizil, Lee, Pang & Kleinberg (WWW 2012)",
+        authors="Cristian Danescu-Niculescu-Mizil, Lillian Lee, Bo Pang, and Jon Kleinberg",
         year=2012,
-        venue_or_arxiv="WWW 2012 / arXiv:1112.3670",
+        venue_or_arxiv="WWW 2012 · pp. 699–708 · DOI:10.1145/2187836.2187931 · arXiv:1112.3670",
         url="https://arxiv.org/abs/1112.3670",
         bibtex=(
             "@inproceedings{danescu2012echoes,\n"
@@ -743,6 +747,7 @@ PRIMARY_PAPERS: Tuple[PaperReference, ...] = (
             "  booktitle={Proceedings of the 21st International Conference on World Wide Web (WWW)},\n"
             "  pages={699--708},\n"
             "  year={2012},\n"
+            "  doi={10.1145/2187836.2187931},\n"
             "  eprint={1112.3670},\n"
             "  archivePrefix={arXiv},\n"
             "  url={https://arxiv.org/abs/1112.3670}\n"
@@ -786,11 +791,14 @@ FOUNDATIONAL_LINEAGES: Tuple[LineageReference, ...] = (
         id="koopman_edmd_rff",
         title="Koopman Operator & EDMD/RFF",
         citations=(
-            "Koopman (1931)",
-            "Mezić; Schmid; Rowley; Brunton & Kutz",
-            "Rahimi & Recht (2007)",
-            "Williams, Kevrekidis & Rowley (2015)",
-            "Klus et al.",
+            "Koopman (1931), PNAS 17(5):315–318",
+            "Mezić (2005), Nonlinear Dynamics 41:309–325",
+            "Rowley, Mezić, Bagheri, Schlatter & Henningson (2009), J. Fluid Mech. 641:115–127",
+            "Schmid (2010), J. Fluid Mech. 656:5–28",
+            "Rahimi & Recht (2007), NeurIPS 20",
+            "Williams, Kevrekidis & Rowley (2015), J. Nonlinear Sci. 25(6):1307–1346",
+            "Klus, Schuster & Muandet (2020), J. Nonlinear Sci. 30:283–315",
+            "Brunton, Budišić, Kaiser & Kutz (2022), SIAM Review 64(2):229–340",
         ),
         summary=(
             "Linear operator lifting of nonlinear deliberation trajectories via Random Fourier "
@@ -803,10 +811,11 @@ FOUNDATIONAL_LINEAGES: Tuple[LineageReference, ...] = (
         id="sociophysics_minority_conversion",
         title="Sociophysics & Minority Conversion",
         citations=(
-            "DeGroot (1974)",
-            "Friedkin & Johnsen (1990)",
-            "Hegselmann & Krause (2002)",
-            "Moscovici (1980)",
+            "DeGroot (1974), JASA 69(345):118–121",
+            "Moscovici (1980), Adv. Exp. Soc. Psychol. 13:209–239",
+            "Friedkin & Johnsen (1990), J. Math. Sociol. 15(3–4):193–206",
+            "Hegselmann & Krause (2002), JASSS 5(3)",
+            "Galam (2008), Int. J. Mod. Phys. C 19(3):409–440",
         ),
         summary=(
             "Iterative consensus averaging, prior anchoring, bounded-confidence factionalization, "
@@ -819,8 +828,9 @@ FOUNDATIONAL_LINEAGES: Tuple[LineageReference, ...] = (
         id="representational_congruence",
         title="Representational Congruence",
         citations=(
-            "Kriegeskorte, Mur & Bandettini (2008)",
-            "Mantel (1967)",
+            "Mantel (1967), Cancer Research 27(2):209–220",
+            "Kriegeskorte, Mur & Bandettini (2008), Front. Syst. Neurosci. 2:4",
+            "Kornblith, Norouzi, Lee & Hinton (2019), ICML 2019 (PMLR 97:3519–3529)",
         ),
         summary=(
             "Mask-immune T×T representational dissimilarity matrix (RDM) Mantel invariance across "
@@ -832,7 +842,9 @@ FOUNDATIONAL_LINEAGES: Tuple[LineageReference, ...] = (
     LineageReference(
         id="generalized_fisheye_views",
         title="Generalized Fisheye Views",
-        citations=("Furnas (1986)",),
+        citations=(
+            "Furnas (1986), CHI '86:16–23 (DOI:10.1145/22339.22342)",
+        ),
         summary=(
             "Degree-of-Interest (DOI = API − D) focal distortion for navigating multi-scale "
             "deliberation timelines and speaker casts."

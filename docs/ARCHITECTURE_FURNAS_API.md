@@ -314,28 +314,32 @@ One unified ingestion pipeline (`klens ingest <input> --domain auto|transcript|s
 
 ---
 
-## 6. HTTP / SSE / WebSocket API Specification (`klens[api]`)
+## 6. HTTP / SSE / WebSocket API Specification (`klens[api]` & Stdlib Runtime)
 
-Optional install extra: `pip install klens[api]` (`fastapi`, `uvicorn`). Core `klens` dependencies (`numpy`, `scipy`, `scikit-learn`) remain untouched.
+KLens ships a dual-runtime local server (`src/klens/api/server.py`) powered by a zero-dependency stdlib HTTP/SSE/RFC-6455 WebSocket server by default (`klens ui` / `klens serve`), with optional FastAPI ASGI parity via `pip install klens[api]` (`fastapi`, `uvicorn`). Core `klens` dependencies (`numpy`, `scipy`, `scikit-learn`) remain untouched.
 
-### 6.1 Endpoint Surface
+### 6.1 Implemented Live Endpoint Surface (`src/klens/api/server.py`)
+
+Both `KLensApiServer` and `create_fastapi_app()` expose the exact same Unified Research Workbench contract (see [**design-system/WORKBENCH_SPEC.md**](design-system/WORKBENCH_SPEC.md)):
 
 | Method & Path | Mode | Purpose |
 | :--- | :--- | :--- |
-| `POST /api/v1/sources/ingest` | Async Job | Ingest transcript, swarm log, or book (`rules \| onnx \| local-llm`); returns `{job_id, source_id}` |
-| `GET /api/v1/sources/{source_id}` | Sync | Inspect source metadata, cast table, diarization confidence summary, scene index |
-| `PATCH /api/v1/sources/{source_id}/attributions` | Sync | Apply manual speaker-attribution overrides to cached `*.diarized.json` |
-| `POST /api/v1/analyses` | Async Job | Run `klens.engine` (`encoder`, `backbone`, `precision`, `threshold_mode`, `cast_filter`, `narrator_mode`); content-hashed cache returns `{job_id, analysis_id}` |
-| `GET /api/v1/analyses/{id}/bundle` | Sync (`<50ms`) | Fetch `.klens.json` payload (`< 1.5 MB`, no raw `Z`) |
-| `GET /api/v1/analyses/{id}/context` | Sync (Paginated) | Fetch windowed Context Track blocks (`?round_start=&round_end=&speaker_id=&mode=full\|fisheye`) |
-| `GET /api/v1/analyses/{id}/views/{style}.{svg\|png}` | Sync (Cached) | On-demand SVG/PNG render via persistent JS/SVG worker + `resvg`/`rsvg-convert` (`ETag` + content hash; legacy Matplotlib fallback only if requested) |
-| `POST /api/v1/analyses/{id}/counterfactual` | Sync (`<1s`) | Live leave-one-out (`drop_speakers`), blend (`shortcut`), or range slice `[t0, t1]` using cached `Z.npz` (zero re-encoding) |
-| `GET /api/v1/corpora/{corpus_id}/atlas` | Sync | Scale 0 multi-trace / multi-chapter 2D/3D Atlas coordinates & summary table |
-| `GET /api/v1/references` | Sync | List all 10 registered papers with metadata, equations, KLens module links, and replication ETAs |
-| `POST /api/v1/references/{paper_id}/replicate` | Async Job | Execute real-app replication (`mode=active_source \| fast \| full`) returning verified `.replication.json` receipt |
-| `GET /api/v1/jobs/{job_id}/events` | SSE Stream | Live progress events (`stage`, `percent`, `eta_s`, `result_ref`, `error`) |
-| `DELETE /api/v1/jobs/{job_id}` | Sync | Cooperative cancellation of running ingestion/analysis/replication jobs |
-| `WS /api/v1/streams/{session_id}` | WebSocket | Live streaming ingestion for active agent swarms — pushes incremental `SpectralMetrics` + 3D orb updates |
+| `GET /` · `GET /api/v1/atlas` · `GET /api/v1/health` | Sync | Render Unified Research Workbench HTML (`workbench.css` + `workbench.js`), fetch unbounded Corpus Atlas JSON, check server health |
+| `GET /api/v1/analyses` | Sync | List all session analyses in `LiveAnalysisStore` (metrics, config, CLI command) for the Run Tray & Multi-Run Matrix |
+| `POST /api/v1/analyses` · `POST /api/v1/demo` | Sync | Run `klens.engine` (`encoder_mode`, `backbone`, `precision`, `threshold_mode`, `solver`, `hierarchical`, `max_factions`, `t_cert_limit`, `calibration_dir`, `max_speakers`, `narrator_mode`, `proposition`) or 6-agent demo; caches `.klens.json` + `.Z.npz` |
+| `POST /api/v1/analyses/{id}/rerun` | Sync | Clone an existing analysis source (path or uploaded turns) with modified CLI config parameters for live A/B comparison |
+| `GET /api/v1/analyses/{id}/journey` · `/folio` · `/workbench` | Sync | Render 3D Journey (default), 2D Folio Broadsheet, or legacy Observatory HTML surface |
+| `GET /api/v1/analyses/{id}/monograph` · `GET /api/v1/monograph/origin` | Sync | Compile bundle, paper (`?paper_id=&with_receipt=1`), or Origin-to-Observatory monograph HTML |
+| `GET /api/v1/analyses/{id}/bundle` · `/csv` · `/z-sidecar` · `/export` | Sync | Download `.klens.json`, round/conformal CSV, compressed float32 `.Z.npz`, or standalone offline HTML |
+| `GET /api/v1/analyses/{id}/svg/{style}` · `/plate/{style}` | Sync | Render any of 26 archival lenses as inline SVG or downloadable `svg \| png \| pdf` (`rsvg-convert` / `resvg_py`) |
+| `GET /api/v1/analyses/{id}/video` · `/legacy-mpl` | Sync | On-demand monograph MP4 walkthrough (`ffmpeg`) or legacy Matplotlib telemetry PNG |
+| `POST /api/v1/analyses/{id}/shortcut` | Sync (`<50ms`) | Live counterfactual centroid-blending simulation (`blend_alpha`, `shortcut_round_idx`) on read-only `Z.npz` |
+| `POST /api/v1/compare` | Sync | Controlled K-Channels + metric/round-series A/B comparison across file paths, uploaded turns, pinned `analysis_id_a`/`analysis_id_b`, or same-trace `config_a`/`config_b` |
+| `POST /api/v1/ingest` | Sync | 4-track book/script diarizer (`rules \| onnx \| local-llm`, `turns_per_round`, `max_speakers`, `narrator_mode`) |
+| `POST /api/v1/calibrate` | Sync | Multi-backbone corpus calibration (`backbones`, `precision`, `no_hybrid`, `no_placebos`, `max_traces`) + inline C4 Archival Plate SVG |
+| `GET /api/v1/references` | Sync | List all 14 primary papers & 4 lineages (`format=json\|bibtex\|markdown\|table`, `?module=&lens=`) |
+| `POST /api/v1/replicate/{paper_id\|all}` | Sync | Execute single-paper or full 14-paper replication (`mode=fast\|active_source\|full`, custom `transcript_path` or `turns`) returning `.replication.json` |
+| `POST /api/v1/streams` · `GET /api/v1/streams/{id}` (`/turns`, `/events`, `WS`) | REST / SSE / WS | Live `<60ms` causal `StreamDelta` streaming across 4 tracks (`character`, `prose`, `event_shock`, `setting_anchor`) with proactive DISSENT Intervention Cards |
 
 ### 6.2 Core Request / Response Contracts
 

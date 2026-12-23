@@ -1,8 +1,8 @@
 # KLens Real-App End-to-End Replication Benchmark Report
 
 **Date:** 2026-12-13  
-**Harness:** [`scripts/replicate_real_app.py`](../scripts/replicate_real_app.py)  
-**Raw Metrics:** `research/replication_data/replication_results.json` (gitignored cache; reproducible via `.venv/bin/python scripts/replicate_real_app.py`)  
+**Interactive UI Walkthrough:** Launch `klens ui` and open **`05 · Replicate & Lineage`** (or follow the screenshot-guided [**Step-by-Step Replication Guide**](REPLICATION_GUIDE.md)) to verify all 14 papers, run comparative A/B diffs, and download `.replication.json` receipts directly in the Workbench.  
+**Batch Harness (CLI equivalent):** [`scripts/replicate_real_app.py`](../scripts/replicate_real_app.py) (`research/replication_data/replication_results.json`)  
 **Protocol:** 100% end-to-end ingestion of authentic public text transcripts through KLens's production pipeline (`LiveTranscriptStreamProcessor.ingest_turn()` / `process_round_event()`, `load_calibration_traces_from_dir()`, `AlertMonitor`, `CSVLogExporter(include_conformal=True)`, and `klens.cli.main(["run", ...])`). Zero synthetic arrays, zero mocked transcripts, zero pipeline bypassing.
 
 ---
