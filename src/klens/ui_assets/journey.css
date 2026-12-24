@@ -497,6 +497,50 @@
   font-weight: 600;
 }
 
+.journey-hud-pill.is-caution {
+  border-color: var(--j-ochre);
+  background: var(--j-ochre-soft);
+  color: var(--j-ochre);
+  font-weight: 600;
+}
+
+.journey-hud-pill.is-caution.is-critical {
+  border-color: var(--j-sienna);
+  background: var(--j-sienna-soft);
+  color: var(--j-sienna);
+}
+
+.journey-caution-banner {
+  margin-top: 0.42rem;
+  padding: 0.36rem 0.5rem;
+  border-left: 3px solid var(--j-ochre);
+  background: var(--j-ochre-soft);
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--j-ink);
+}
+
+.journey-caution-banner.is-critical {
+  border-left-color: var(--j-sienna);
+  background: var(--j-sienna-soft);
+}
+
+.journey-caution-banner strong {
+  display: block;
+  font-family: var(--j-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.02em;
+  color: var(--j-sienna);
+  margin-bottom: 0.14rem;
+}
+
+.journey-caution-banner .caution-prompt {
+  display: block;
+  margin-top: 0.18rem;
+  font-style: italic;
+  color: var(--j-ink-soft);
+}
+
 .journey-hud-sub {
   margin-top: 0.28rem;
   font-family: var(--j-serif);
@@ -904,6 +948,87 @@
 .journey-slider:focus-visible {
   outline: 2px solid var(--j-sienna);
   outline-offset: 3px;
+}
+
+.journey-contrast-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.14rem 0.5rem;
+  min-block-size: 28px;
+  border: 1px solid var(--j-rule-strong);
+  background: var(--j-plate);
+  color: var(--j-ink);
+  font-family: var(--j-mono);
+  font-size: 0.69rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.journey-contrast-pill label {
+  color: var(--j-ink-soft);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.journey-contrast-pill .journey-slider {
+  inline-size: 74px;
+  block-size: 20px;
+  --slider-thumb-size: 11px;
+  --slider-track-size: 3.5px;
+  --slider-fill-color: var(--j-indigo);
+  --slider-thumb-color: var(--j-indigo);
+}
+
+.journey-contrast-val {
+  min-inline-size: 2.3rem;
+  text-align: right;
+  font-weight: 600;
+  color: var(--j-indigo);
+}
+
+.journey-flow-legend {
+  position: absolute;
+  left: 0.95rem;
+  bottom: 6.6rem;
+  z-index: 16;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.75rem;
+  padding: 0.38rem 0.68rem;
+  background: var(--j-glass);
+  border: 1px solid var(--j-rule-strong);
+  backdrop-filter: blur(8px);
+  font-family: var(--j-mono);
+  font-size: 0.67rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--j-ink-soft);
+  pointer-events: none;
+}
+
+.journey-flow-legend[hidden] {
+  display: none;
+}
+
+.journey-flow-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  white-space: nowrap;
+}
+
+.journey-flow-swatch {
+  display: inline-block;
+  inline-size: 10px;
+  block-size: 4px;
+  border-radius: 2px;
+}
+
+.journey-flow-tag-pure {
+  color: var(--j-ink);
+  font-weight: 600;
+  border-left: 1px solid var(--j-rule-strong);
+  padding-left: 0.55rem;
 }
 
 .journey-pivot-ticks {

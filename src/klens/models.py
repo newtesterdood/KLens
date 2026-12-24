@@ -33,6 +33,10 @@ class AlertConfig:
     spurious_kappa_threshold: float = 500.0
     spurious_lambda_2_threshold: float = 0.98
     false_consensus_threshold: float = 0.65
+    alert_on_helmholtz_caution: bool = True
+    helmholtz_decoupling_corr_limit: float = 0.25
+    helmholtz_rotational_warning: float = 0.08
+    helmholtz_well_shift_warning: float = 0.48
     enabled: bool = True
 
     def __post_init__(self):
@@ -173,6 +177,12 @@ class SpectralMetrics:
     shear_detected: bool = False
     limit_cycle_detected: bool = False
     limit_cycle_period: Optional[float] = None
+    occupation_koopman_corr: Optional[float] = None
+    helmholtz_well_shift: Optional[float] = None
+    helmholtz_rotational_fraction: Optional[float] = None
+    helmholtz_curl_div_ratio: Optional[float] = None
+    helmholtz_regime: str = ""
+    helmholtz_caution_flags: List[dict] = field(default_factory=list)
 
     def __post_init__(self):
         if self.orthogonal_agent_detected and not self.rogue_agent_detected:

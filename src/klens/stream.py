@@ -10,6 +10,7 @@ from klens.encoders import TextEncoder, TfidfTextEncoder
 from klens.evidence import analyze_deliberation_integrity
 from klens.exporter import CSVLogExporter
 from klens.geometry import analyze_geometric_relationships
+from klens.helmholtz import HelmholtzCautionThresholds, compute_streaming_helmholtz_from_Z
 from klens.models import (
     Alert,
     AlertConfig,
@@ -419,6 +420,29 @@ class LiveTranscriptStreamProcessor:
         )
         self.latest_geometry_audit = geometry_audit
 
+        acfg = self.alert_monitor.config
+        h_thresholds = HelmholtzCautionThresholds(
+            decoupling_corr_limit=acfg.helmholtz_decoupling_corr_limit,
+            decoupling_rot_min=acfg.helmholtz_rotational_warning,
+            hijack_shift_limit=acfg.helmholtz_well_shift_warning,
+        )
+        helmholtz_res = (
+            compute_streaming_helmholtz_from_Z(
+                Z,
+                appeared_mask=appeared_mask,
+                grid_res=16,
+                num_rff=48,
+                seed=self.hierarchical_config.seed,
+                lambda_2=l2_mag,
+                round_id=current_round,
+                thresholds=h_thresholds,
+                extract_streamlines=False,
+            )
+            if T >= 3 and N >= 2
+            else None
+        )
+        self.latest_helmholtz = helmholtz_res
+
         metrics = SpectralMetrics(
             round_id=current_round,
             active_agents_count=N,
@@ -476,6 +500,20 @@ class LiveTranscriptStreamProcessor:
             shear_detected=bool(geometry_audit["shear"]["detected"]),
             limit_cycle_detected=bool(geometry_audit["limit_cycle"]["detected"]),
             limit_cycle_period=geometry_audit["limit_cycle"]["period_rounds"],
+            occupation_koopman_corr=(
+                round(float(helmholtz_res.rho_occ_phi), 4) if helmholtz_res is not None else None
+            ),
+            helmholtz_well_shift=(
+                round(float(helmholtz_res.well_shift), 4) if helmholtz_res is not None else None
+            ),
+            helmholtz_rotational_fraction=(
+                round(float(helmholtz_res.rotational_energy_fraction), 4) if helmholtz_res is not None else None
+            ),
+            helmholtz_curl_div_ratio=(
+                round(float(helmholtz_res.curl_to_div_ratio), 4) if helmholtz_res is not None else None
+            ),
+            helmholtz_regime=helmholtz_res.regime if helmholtz_res is not None else "",
+            helmholtz_caution_flags=list(helmholtz_res.caution_flags) if helmholtz_res is not None else [],
         )
 
         new_alerts = self.alert_monitor.evaluate(metrics)

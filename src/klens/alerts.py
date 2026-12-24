@@ -180,5 +180,28 @@ class AlertMonitor:
                     )
                 )
 
+        if self.config.alert_on_helmholtz_caution and metrics.helmholtz_caution_flags:
+            sev_map = {
+                "critical": AlertLevel.CRITICAL,
+                "warning": AlertLevel.WARNING,
+                "info": AlertLevel.INFO,
+            }
+            for flag in metrics.helmholtz_caution_flags:
+                if not isinstance(flag, dict):
+                    continue
+                code = str(flag.get("code") or "HELMHOLTZ_CAUTION")
+                lvl = sev_map.get(str(flag.get("severity") or "warning").lower(), AlertLevel.WARNING)
+                msg = str(flag.get("message") or flag.get("title") or code)
+                val = flag.get("metric_value")
+                alerts.append(
+                    Alert(
+                        level=lvl,
+                        code=code,
+                        message=msg,
+                        round_id=r_id,
+                        metric_value=float(val) if val is not None else None,
+                    )
+                )
+
         self.history.append(metrics)
         return alerts

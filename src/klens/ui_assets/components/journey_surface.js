@@ -479,12 +479,16 @@
     let showVeins = true;
     let showHyphae = true;
     let showContours = true;
+    let showFlow = false;
+    let fieldMode = "density"; // "density" | "koopman" | "mismatch"
     let cameraPreset = "iso";
     let dossierOpen = false;
     let liveDripActive = false;
     let liveWs = null;
     let liveWsStatus = "Disconnected";
     let liveDeltaNote = "";
+    let liveStreamHelmholtz = null;
+    let liveStreamInterventions = [];
     let lastExternalPlayTickTs = 0;
 
     const titleText = meta.title || "KLens Deliberation";
@@ -526,11 +530,24 @@
             <button type="button" class="journey-seg-btn" data-jterrain="peaks" aria-pressed="false">Peaks</button>
           </div>
 
-          <button type="button" class="journey-btn is-mono" id="journey-scale-btn" aria-expanded="false" aria-controls="journey-scale-panel" title="Configure potential well scaling law and relief depth">Scale: Log</button>
+          <div class="journey-seg-group" role="group" aria-label="Surface potential field">
+            <button type="button" class="journey-seg-btn" data-jfield="density" aria-pressed="true" title="Empirical Boltzmann occupation surface V_occ (where discussion spent time)">Density</button>
+            <button type="button" class="journey-seg-btn" data-jfield="koopman" aria-pressed="false" title="Dynamical Koopman Helmholtz potential Phi_K (where the vector field pulls)">Koopman Φ</button>
+            <button type="button" class="journey-seg-btn" data-jfield="mismatch" aria-pressed="false" title="Signed contrast Phi_K minus V_occ (Indigo=emerging/hijack sink, Sienna=holdout crater)">Δ Mismatch</button>
+          </div>
+
+          <button type="button" class="journey-btn is-mono" id="journey-scale-btn" aria-expanded="false" aria-controls="journey-scale-panel" title="Configure potential well scaling law, contrastive relief, and pull vector scale">Scale: Log</button>
+
+          <div class="journey-contrast-pill" title="Purely visual relief & pull-contrast exaggeration — mathematical metrics (V_occ, Φ_K, ρ, Shift, |λ₂|) stay unscaled">
+            <label for="journey-contrast-inline">Contrast</label>
+            <input id="journey-contrast-inline" class="journey-slider" type="range" min="0.5" max="3.5" step="0.1" value="1.6" aria-label="Visual contrastive relief scale (math unscaled)" />
+            <span class="journey-contrast-val" id="journey-contrast-inline-val">1.6×</span>
+          </div>
 
           <button type="button" class="journey-btn is-mono" id="journey-opt-veins" aria-pressed="true">Veins</button>
           <button type="button" class="journey-btn is-mono" id="journey-opt-hyphae" aria-pressed="true">Hyphae</button>
           <button type="button" class="journey-btn is-mono" id="journey-opt-contours" aria-pressed="true">Contours</button>
+          <button type="button" class="journey-btn is-mono" id="journey-opt-flow" aria-pressed="false" title="Overlay draped 3D Koopman vector streamlines colored by rotational curl">Flow</button>
           <button type="button" class="journey-btn is-mono" id="journey-theme-btn" aria-pressed="false">☾ Dusk</button>
           <button type="button" class="journey-btn is-mono" id="journey-cli-btn" aria-expanded="false" aria-controls="journey-cli-panel" title="CLI command & data exports">CLI</button>
           <button type="button" class="journey-btn is-indigo" id="journey-dossier-btn" aria-expanded="false" aria-controls="journey-dossier">Dossier</button>
@@ -548,10 +565,12 @@
             <span class="journey-hud-round" id="journey-hud-round">Round 1</span>
             <span class="journey-hud-pill" id="journey-hud-regime">Active</span>
             <span class="journey-hud-pill is-pivot" id="journey-hud-pivot" hidden>★ Pivot</span>
+            <span class="journey-hud-pill is-caution" id="journey-hud-caution" hidden>⚠ Caution</span>
             <span class="journey-hud-pill is-live" id="journey-hud-live" hidden>● Live</span>
           </div>
           <div class="journey-hud-sub" id="journey-hud-sub"></div>
           <div class="journey-hud-metrics" id="journey-hud-metrics"></div>
+          <div class="journey-caution-banner" id="journey-caution-banner" role="alert" hidden></div>
         </section>
 
         <div class="journey-legend-bar" aria-label="Morphological ink legend">
@@ -562,6 +581,14 @@
         </div>
 
         <div class="journey-fallback-badge" id="journey-fallback-badge" hidden>2D Organic Canvas Mode</div>
+
+        <div class="journey-flow-legend" id="journey-flow-legend" aria-label="Vector field and visual contrast legend" hidden>
+          <span class="journey-flow-chip"><span class="journey-flow-swatch" style="background:#0284c7;"></span>Inward Pull</span>
+          <span class="journey-flow-chip"><span class="journey-flow-swatch" style="background:#ea580c;"></span>Curl Spin</span>
+          <span class="journey-flow-chip"><span class="journey-flow-swatch" style="background:#f59e0b;"></span>V_occ → <span class="journey-flow-swatch" style="background:#06b6d4;"></span>Φ_K Shift</span>
+          <span class="journey-flow-chip">Thickness = Pull Speed</span>
+          <span class="journey-flow-tag-pure" id="journey-flow-pure-tag">Contrast 1.6× · Math Unscaled</span>
+        </div>
 
         <div class="journey-tooltip" id="journey-tooltip" role="status" aria-live="polite" hidden></div>
 
@@ -583,6 +610,20 @@
           </div>
           <div class="journey-scale-row">
             <div class="journey-scale-head">
+              <label for="journey-contrast-slider">Contrastive Relief (Visual)</label>
+              <span class="journey-mono" id="journey-contrast-val" style="color:var(--j-indigo);font-weight:600;">1.6×</span>
+            </div>
+            <input id="journey-contrast-slider" class="journey-slider" type="range" min="0.5" max="3.5" step="0.1" value="1.6" />
+          </div>
+          <div class="journey-scale-row">
+            <div class="journey-scale-head">
+              <label for="journey-pull-slider">Pull Vector Scale</label>
+              <span class="journey-mono" id="journey-pull-val" style="color:var(--j-sage);font-weight:600;">1.5×</span>
+            </div>
+            <input id="journey-pull-slider" class="journey-slider" type="range" min="0.5" max="3.0" step="0.1" value="1.5" />
+          </div>
+          <div class="journey-scale-row">
+            <div class="journey-scale-head">
               <label for="journey-depth-slider">Relief Depth</label>
               <span class="journey-mono" id="journey-depth-val" style="color:var(--j-sienna);font-weight:600;">1.0×</span>
             </div>
@@ -596,6 +637,7 @@
             <input id="journey-alpha-slider" class="journey-slider" type="range" min="1.0" max="12.0" step="0.5" value="4.0" />
           </div>
           <div class="journey-scale-eq" id="journey-scale-eq">V(x,z;t) = -ln(1 + 4.0·ρ/ρ_max) / ln(5.0)</div>
+          <div class="journey-scale-eq" style="color:var(--j-ink-soft);font-size:0.65rem;">Visual contrast &amp; pull sliders exaggerate 3D legibility only; all reported metrics stay mathematically unscaled.</div>
         </section>
 
         <section class="journey-scale-panel" id="journey-cli-panel" aria-label="CLI command and export parity" hidden>
@@ -678,9 +720,11 @@
     const hudRound = hostEl.querySelector("#journey-hud-round");
     const hudRegime = hostEl.querySelector("#journey-hud-regime");
     const hudPivot = hostEl.querySelector("#journey-hud-pivot");
+    const hudCaution = hostEl.querySelector("#journey-hud-caution");
     const hudLive = hostEl.querySelector("#journey-hud-live");
     const hudSub = hostEl.querySelector("#journey-hud-sub");
     const hudMetrics = hostEl.querySelector("#journey-hud-metrics");
+    const cautionBanner = hostEl.querySelector("#journey-caution-banner");
     const fallbackBadge = hostEl.querySelector("#journey-fallback-badge");
     const tooltipEl = hostEl.querySelector("#journey-tooltip");
     const dossierEl = hostEl.querySelector("#journey-dossier");
@@ -710,6 +754,14 @@
     const scaleEqEl = hostEl.querySelector("#journey-scale-eq");
     const depthSlider = hostEl.querySelector("#journey-depth-slider");
     const depthValEl = hostEl.querySelector("#journey-depth-val");
+    const contrastInlineSlider = hostEl.querySelector("#journey-contrast-inline");
+    const contrastInlineValEl = hostEl.querySelector("#journey-contrast-inline-val");
+    const contrastSlider = hostEl.querySelector("#journey-contrast-slider");
+    const contrastValEl = hostEl.querySelector("#journey-contrast-val");
+    const pullSlider = hostEl.querySelector("#journey-pull-slider");
+    const pullValEl = hostEl.querySelector("#journey-pull-val");
+    const flowLegendEl = hostEl.querySelector("#journey-flow-legend");
+    const flowPureTagEl = hostEl.querySelector("#journey-flow-pure-tag");
     const alphaRow = hostEl.querySelector("#journey-alpha-row");
     const alphaSlider = hostEl.querySelector("#journey-alpha-slider");
     const alphaValEl = hostEl.querySelector("#journey-alpha-val");
@@ -717,6 +769,7 @@
     const optVeinsBtn = hostEl.querySelector("#journey-opt-veins");
     const optHyphaeBtn = hostEl.querySelector("#journey-opt-hyphae");
     const optContoursBtn = hostEl.querySelector("#journey-opt-contours");
+    const optFlowBtn = hostEl.querySelector("#journey-opt-flow");
 
     function buildPivotTicks() {
       if (T <= 1) {
@@ -782,6 +835,8 @@
     const ABS_REF_DENSITY = 12.0;
     let potentialMode = "log"; // "log" | "linear" | "absolute"
     let depthScaleMult = 1.0;
+    let contrastGain = 1.6;
+    let pullVectorScale = 1.5;
     let boltzmannAlpha = 4.0;
     let scalePanelOpen = false;
     let potentialConfigRev = 0;
@@ -867,17 +922,37 @@
     let lastDepthGridT = -1;
     let lastDepthConfigRev = -1;
 
+    function syncRangeInputTrack(el, val, textLabel) {
+      if (!el) return;
+      el.value = String(val);
+      el.style.setProperty("--attr-min", el.min || "0");
+      el.style.setProperty("--attr-max", el.max || "1");
+      el.style.setProperty("--control-value", String(val));
+      if (textLabel) el.setAttribute("aria-valuetext", textLabel);
+    }
+
     function syncScaleUi() {
       const modeLabel = potentialMode === "linear" ? "Linear" : potentialMode === "absolute" ? "Abs" : "Log";
       if (scaleBtn) scaleBtn.textContent = `Scale: ${modeLabel}`;
       hostEl.querySelectorAll("[data-jscale]").forEach((btn) => {
         btn.setAttribute("aria-pressed", btn.dataset.jscale === potentialMode ? "true" : "false");
       });
-      if (depthValEl) depthValEl.textContent = `${depthScaleMult.toFixed(2).replace(/0$/, "")}×`;
-      if (depthSlider) depthSlider.value = String(depthScaleMult);
+      const depthTxt = `${depthScaleMult.toFixed(2).replace(/0$/, "")}×`;
+      const contrastTxt = `${contrastGain.toFixed(1)}×`;
+      const pullTxt = `${pullVectorScale.toFixed(1)}×`;
+      if (depthValEl) depthValEl.textContent = depthTxt;
+      syncRangeInputTrack(depthSlider, depthScaleMult, `${depthTxt} relief depth`);
+      if (contrastInlineValEl) contrastInlineValEl.textContent = contrastTxt;
+      syncRangeInputTrack(contrastInlineSlider, contrastGain, `${contrastTxt} visual contrast, math unscaled`);
+      if (contrastValEl) contrastValEl.textContent = contrastTxt;
+      syncRangeInputTrack(contrastSlider, contrastGain, `${contrastTxt} visual contrast, math unscaled`);
+      if (pullValEl) pullValEl.textContent = pullTxt;
+      syncRangeInputTrack(pullSlider, pullVectorScale, `${pullTxt} pull vector scale`);
       if (alphaRow) alphaRow.hidden = potentialMode !== "log";
       if (alphaValEl) alphaValEl.textContent = boltzmannAlpha.toFixed(1);
-      if (alphaSlider) alphaSlider.value = String(boltzmannAlpha);
+      syncRangeInputTrack(alphaSlider, boltzmannAlpha, `${boltzmannAlpha.toFixed(1)} log compression`);
+      if (flowPureTagEl) flowPureTagEl.textContent = `Contrast ${contrastTxt} · Pull ${pullTxt} · Math Unscaled`;
+      if (flowLegendEl) flowLegendEl.hidden = !(showFlow || fieldMode !== "density");
       if (scaleModeDesc) {
         scaleModeDesc.textContent =
           potentialMode === "linear"
@@ -907,17 +982,133 @@
       if (c.depthScale != null && Number.isFinite(Number(c.depthScale))) {
         depthScaleMult = clamp(Number(c.depthScale), 0.4, 1.8);
       }
+      if (c.contrast != null && Number.isFinite(Number(c.contrast))) {
+        contrastGain = clamp(Number(c.contrast), 0.5, 3.5);
+      }
+      if (c.pullScale != null && Number.isFinite(Number(c.pullScale))) {
+        pullVectorScale = clamp(Number(c.pullScale), 0.5, 3.0);
+      }
       if (c.alpha != null && Number.isFinite(Number(c.alpha))) {
         boltzmannAlpha = clamp(Number(c.alpha), 1.0, 12.0);
       }
       potentialConfigRev += 1;
       lastDepthConfigRev = -1;
       lastContourBuildKey = "";
+      lastFlowBuildKey = "";
       lastVeinBuildKey = "";
       syncScaleUi();
       if (isVisible) {
         updateSceneFrame(lastClockSec);
         renderHudAndRail();
+      }
+    }
+
+    const currentMismatchGrid = new Float32Array(CAUSAL_GRID_N * CAUSAL_GRID_N);
+
+    function getActiveHelmholtz(rIdx) {
+      if (liveStreamHelmholtz) return liveStreamHelmholtz;
+      const clampedIdx = clamp(Math.round(rIdx), 0, Math.max(0, T - 1));
+      for (let k = clampedIdx; k >= 0; k--) {
+        const h = ROUNDS[k] && ROUNDS[k].helmholtz;
+        if (h && Array.isArray(h.phi_depth_norm) && h.phi_depth_norm.length > 0) {
+          return h;
+        }
+      }
+      const basH = bundle && bundle.lenses && bundle.lenses.basins && bundle.lenses.basins.helmholtz;
+      if (basH && Array.isArray(basH.phi_depth_norm) && basH.phi_depth_norm.length > 0) {
+        return basH;
+      }
+      return null;
+    }
+
+    function getHelmholtzSourceBounds(srcX, srcY) {
+      const hasX = Array.isArray(srcX) && srcX.length >= 2;
+      const hasY = Array.isArray(srcY) && srcY.length >= 2;
+      const xMin = hasX ? Number(srcX[0]) : -halfExt;
+      const xMax = hasX ? Number(srcX[srcX.length - 1]) : halfExt;
+      const yMin = hasY ? Number(srcY[0]) : -halfExt;
+      const yMax = hasY ? Number(srcY[srcY.length - 1]) : halfExt;
+      const maxAbs = Math.max(Math.abs(xMin), Math.abs(xMax), Math.abs(yMin), Math.abs(yMax));
+      const isPcaSpace = maxAbs > 1e-6 && maxAbs < halfExt * 0.65;
+      return { xMin, xMax, yMin, yMax, dxSpan: Math.max(1e-6, xMax - xMin), dySpan: Math.max(1e-6, yMax - yMin), isPcaSpace };
+    }
+
+    function mapHelmholtzPointToWorld(px, pz, bounds) {
+      if (!bounds || !bounds.isPcaSpace) {
+        return [clamp(px, -halfExt, halfExt), clamp(pz, -halfExt, halfExt)];
+      }
+      const u = clamp((px - bounds.xMin) / bounds.dxSpan, 0, 1);
+      const v = clamp((pz - bounds.yMin) / bounds.dySpan, 0, 1);
+      return [-halfExt + u * (halfExt * 2.0), -halfExt + v * (halfExt * 2.0)];
+    }
+
+    function resample2dGridToCausal(mat2d, srcX, srcY, outArr, defaultVal) {
+      if (!Array.isArray(mat2d) || mat2d.length < 2 || !Array.isArray(mat2d[0]) || mat2d[0].length < 2) {
+        outArr.fill(defaultVal);
+        return false;
+      }
+      const ny = mat2d.length;
+      const nx = mat2d[0].length;
+      const b = getHelmholtzSourceBounds(srcX, srcY);
+      const worldSpan = Math.max(1e-6, halfExt * 2.0);
+      for (let j = 0; j < CAUSAL_GRID_N; j++) {
+        const gz = gridAxisCoords[j];
+        const vNorm = b.isPcaSpace
+          ? clamp((gz + halfExt) / worldSpan, 0, 1)
+          : clamp((gz - b.yMin) / b.dySpan, 0, 1);
+        const v = vNorm * (ny - 1);
+        const j0 = Math.min(ny - 2, Math.floor(v));
+        const fv = v - j0;
+        const rowOff = j * CAUSAL_GRID_N;
+        for (let i = 0; i < CAUSAL_GRID_N; i++) {
+          const gx = gridAxisCoords[i];
+          const uNorm = b.isPcaSpace
+            ? clamp((gx + halfExt) / worldSpan, 0, 1)
+            : clamp((gx - b.xMin) / b.dxSpan, 0, 1);
+          const u = uNorm * (nx - 1);
+          const i0 = Math.min(nx - 2, Math.floor(u));
+          const fu = u - i0;
+          const v00 = Number(mat2d[j0][i0] || 0);
+          const v10 = Number(mat2d[j0][i0 + 1] || 0);
+          const v01 = Number(mat2d[j0 + 1][i0] || 0);
+          const v11 = Number(mat2d[j0 + 1][i0 + 1] || 0);
+          outArr[rowOff + i] =
+            (v00 * (1 - fu) + v10 * fu) * (1 - fv) +
+            (v01 * (1 - fu) + v11 * fu) * fv;
+        }
+      }
+      return true;
+    }
+
+    function setFieldMode(nextMode) {
+      if (nextMode !== "density" && nextMode !== "koopman" && nextMode !== "mismatch") return;
+      fieldMode = nextMode;
+      if ((fieldMode === "koopman" || fieldMode === "mismatch") && !showFlow) {
+        showFlow = true;
+        if (optFlowBtn) optFlowBtn.setAttribute("aria-pressed", "true");
+      }
+      potentialConfigRev += 1;
+      lastDepthConfigRev = -1;
+      lastContourBuildKey = "";
+      lastFlowBuildKey = "";
+      lastVeinBuildKey = "";
+      hostEl.querySelectorAll("[data-jfield]").forEach((btn) => {
+        btn.setAttribute("aria-pressed", btn.dataset.jfield === fieldMode ? "true" : "false");
+      });
+      syncScaleUi();
+      if (isVisible) {
+        updateSceneFrame(lastClockSec);
+        renderHudAndRail();
+      }
+    }
+
+    function setShowFlow(flag) {
+      showFlow = Boolean(flag);
+      if (optFlowBtn) optFlowBtn.setAttribute("aria-pressed", showFlow ? "true" : "false");
+      lastFlowBuildKey = "";
+      syncScaleUi();
+      if (isVisible) {
+        rebuildFlowStreamlines();
       }
     }
 
@@ -944,6 +1135,28 @@
         } else {
           const rhoNorm = clamp(raw * invMax, 0, 1);
           currentDepthGrid[idx] = clamp(Math.log(1.0 + boltzmannAlpha * rhoNorm) * invLn, 0, 1);
+        }
+      }
+      currentMismatchGrid.fill(0);
+
+      if (fieldMode === "koopman" || fieldMode === "mismatch") {
+        const h = getActiveHelmholtz(clamped);
+        if (h) {
+          const phiBuf = new Float32Array(CAUSAL_GRID_N * CAUSAL_GRID_N);
+          const ok = resample2dGridToCausal(h.phi_depth_norm, h.grid_x, h.grid_y, phiBuf, 0);
+          if (ok) {
+            if (fieldMode === "koopman") {
+              for (let idx = 0; idx < currentDepthGrid.length; idx++) {
+                currentDepthGrid[idx] = clamp(phiBuf[idx], 0, 1);
+              }
+            } else {
+              for (let idx = 0; idx < currentDepthGrid.length; idx++) {
+                const diff = clamp(phiBuf[idx] - currentDepthGrid[idx], -1, 1);
+                currentMismatchGrid[idx] = diff;
+                currentDepthGrid[idx] = clamp(0.5 + 0.5 * diff, 0, 1);
+              }
+            }
+          }
         }
       }
     }
@@ -976,14 +1189,24 @@
       return out;
     }
 
+    function applyVisualContrast(depthNorm) {
+      const x = clamp(depthNorm, 0, 1);
+      if (Math.abs(contrastGain - 1.0) < 1e-3) return x;
+      const g = contrastGain;
+      const a = Math.pow(Math.max(x, 1e-6), g);
+      const b = Math.pow(Math.max(1 - x, 1e-6), g);
+      return clamp(a / (a + b), 0, 1);
+    }
+
     function depthToSurfaceY(depthNorm) {
-      const d = clamp(depthNorm, 0, 1);
-      const maxD = BASE_WELL_DEPTH * depthScaleMult;
-      const plateauY = 0.2 + maxD;
+      const dVis = applyVisualContrast(depthNorm);
+      const reliefGain = 0.62 + 0.42 * contrastGain;
+      const maxD = BASE_WELL_DEPTH * depthScaleMult * reliefGain;
+      const plateauY = 0.24 + maxD;
       if (store.getState().terrainMode === "wells") {
-        return plateauY - maxD * d;
+        return plateauY - maxD * dVis;
       }
-      return 0.14 + maxD * d;
+      return 0.14 + maxD * dVis;
     }
 
     let currentBasinStrengths = computeLiveBasinStrengths(store.getState().time.roundFloat);
@@ -1159,12 +1382,51 @@
       const lam = rObj.lambda_2 != null ? Math.abs(num(rObj.lambda_2, NaN)) : NaN;
       const kStar = rObj.k_star != null ? num(rObj.k_star, NaN) : NaN;
       const spread = rObj.spread_D != null ? num(rObj.spread_D, NaN) : NaN;
+      const hObj = getActiveHelmholtz(rFloat);
+      const hMetricsHtml = hObj
+        ? `<span>ρ(Occ,Φ) ${hObj.rho_occ_phi >= 0 ? "+" : ""}${num(hObj.rho_occ_phi, 0).toFixed(2)}</span>` +
+          `<span>Rot ${(num(hObj.rotational_energy_fraction, 0) * 100).toFixed(1)}%</span>` +
+          `<span>Shift ${(num(hObj.well_shift, 0) * 100).toFixed(0)}%</span>`
+        : "";
       hudMetrics.innerHTML = `
         <span>|λ₂| ${Number.isFinite(lam) ? lam.toFixed(3) : "—"}</span>
         <span>K* ${Number.isFinite(kStar) ? kStar.toFixed(2) : "—"}</span>
         <span>D ${Number.isFinite(spread) ? spread.toFixed(2) : "—"}</span>
         <span>Active ${rObj.active_count != null ? rObj.active_count : 0}/${N}</span>
+        ${hMetricsHtml}
       `;
+
+      const activeFlags = [];
+      if (hObj && Array.isArray(hObj.caution_flags)) {
+        hObj.caution_flags.forEach((f) => activeFlags.push(f));
+      }
+      if (liveStreamInterventions.length > 0) {
+        liveStreamInterventions.slice(-2).forEach((card) => {
+          if (!activeFlags.some((x) => x.code === card.code)) {
+            activeFlags.push(card);
+          }
+        });
+      }
+      if (hudCaution && cautionBanner) {
+        if (activeFlags.length > 0) {
+          const topFlag = activeFlags[0];
+          const isCrit = String(topFlag.severity || "").toLowerCase() === "critical";
+          hudCaution.hidden = false;
+          hudCaution.classList.toggle("is-critical", isCrit);
+          hudCaution.textContent = `⚠ ${hObj && hObj.regime ? hObj.regime : topFlag.title || "Caution"}`;
+          cautionBanner.hidden = false;
+          cautionBanner.classList.toggle("is-critical", isCrit);
+          cautionBanner.innerHTML =
+            `<strong>⚠ ${esc(topFlag.title || topFlag.code || "Caution")}</strong>` +
+            `<span>${esc(topFlag.message || "")}</span>` +
+            (topFlag.recommended_prompt
+              ? `<span class="caution-prompt">Action: ${esc(topFlag.recommended_prompt)}</span>`
+              : "");
+        } else {
+          hudCaution.hidden = true;
+          cautionBanner.hidden = true;
+        }
+      }
 
       scrubber.value = String(rFloat.toFixed(2));
       scrubber.setAttribute("aria-valuetext", `Round ${rId} of ${T}`);
@@ -1182,6 +1444,10 @@
       hostEl.querySelectorAll("[data-jterrain]").forEach((btn) => {
         btn.setAttribute("aria-pressed", btn.dataset.jterrain === st.terrainMode ? "true" : "false");
       });
+      hostEl.querySelectorAll("[data-jfield]").forEach((btn) => {
+        btn.setAttribute("aria-pressed", btn.dataset.jfield === fieldMode ? "true" : "false");
+      });
+      if (optFlowBtn) optFlowBtn.setAttribute("aria-pressed", showFlow ? "true" : "false");
       hostEl.querySelectorAll("[data-jcam]").forEach((btn) => {
         btn.setAttribute("aria-pressed", btn.dataset.jcam === cameraPreset ? "true" : "false");
       });
@@ -1391,11 +1657,13 @@
     let terrainVertexCoords = null;
     let terrainBasinGauss = null;
     let contourGroup = null;
+    let flowGroup = null;
     let basinGroup = null;
     let veinsGroup = null;
     let hyphaeGroup = null;
     let amoebaGroup = null;
     let pivotWaveMesh = null;
+    let lastFlowBuildKey = "";
 
     const amoebaEntries = new Map();
     const amoebaPickMeshes = [];
@@ -1457,11 +1725,12 @@
       scene.add(rimLight);
 
       contourGroup = new THREE.Group();
+      flowGroup = new THREE.Group();
       basinGroup = new THREE.Group();
       veinsGroup = new THREE.Group();
       hyphaeGroup = new THREE.Group();
       amoebaGroup = new THREE.Group();
-      scene.add(contourGroup, basinGroup, veinsGroup, hyphaeGroup, amoebaGroup);
+      scene.add(contourGroup, flowGroup, basinGroup, veinsGroup, hyphaeGroup, amoebaGroup);
 
       buildTerrainGeometry();
       buildBasinVisuals();
@@ -1625,6 +1894,158 @@
       }
     }
 
+    function rebuildFlowStreamlines() {
+      if (!flowGroup || !THREE) return;
+      const st = store.getState();
+      const rIdx = clamp(Math.round(st.time.roundFloat), 0, Math.max(0, T - 1));
+      const hObj = getActiveHelmholtz(rIdx);
+      const key = `${rIdx}|${st.terrainMode}|${fieldMode}|${theme}|${showFlow}|${potentialConfigRev}|${contrastGain}|${pullVectorScale}|${hObj ? hObj.well_shift : "none"}`;
+      if (key === lastFlowBuildKey) return;
+      lastFlowBuildKey = key;
+
+      clearGroup(flowGroup);
+      if (!showFlow || !hObj || !Array.isArray(hObj.streamlines) || hObj.streamlines.length === 0) return;
+
+      const hBounds = getHelmholtzSourceBounds(hObj.grid_x, hObj.grid_y);
+      const gradCol = new THREE.Color(theme === "dusk" ? "#38bdf8" : "#0284c7");
+      const midPullCol = new THREE.Color(theme === "dusk" ? "#a78bfa" : "#2563eb");
+      const curlCol = new THREE.Color(theme === "dusk" ? "#fb923c" : "#ea580c");
+      const hotCurlCol = new THREE.Color(theme === "dusk" ? "#f87171" : "#dc2626");
+      const lineCol = new THREE.Color();
+
+      for (let s = 0; s < hObj.streamlines.length; s++) {
+        const sl = hObj.streamlines[s];
+        const pts2 = sl && Array.isArray(sl.points) ? sl.points : [];
+        if (pts2.length < 3) continue;
+        const pts3 = [];
+        for (let k = 0; k < pts2.length; k++) {
+          const [px, pz] = mapHelmholtzPointToWorld(Number(pts2[k][0]), Number(pts2[k][1]), hBounds);
+          const py = depthToSurfaceY(sampleCausalDepth(px, pz)) + 0.055;
+          pts3.push(new THREE.Vector3(px, py, pz));
+        }
+
+        const speedNorm = clamp(Number(sl.mean_speed_norm != null ? sl.mean_speed_norm : 0.45), 0.08, 1.0);
+        const curlNorm = clamp(Number(sl.mean_curl_norm || 0), 0, 1);
+        const curlMix = clamp(Math.pow(curlNorm, 0.78) * (0.75 + 0.35 * contrastGain), 0, 1);
+        if (curlMix < 0.45) {
+          lineCol.copy(gradCol).lerp(midPullCol, curlMix / 0.45);
+        } else if (curlMix < 0.78) {
+          lineCol.copy(midPullCol).lerp(curlCol, (curlMix - 0.45) / 0.33);
+        } else {
+          lineCol.copy(curlCol).lerp(hotCurlCol, (curlMix - 0.78) / 0.22);
+        }
+
+        const speedVis = Math.pow(speedNorm, 0.75);
+        const tubeRadius = (0.012 + 0.036 * speedVis) * pullVectorScale;
+        const opacity = clamp(0.36 + 0.56 * speedVis, 0.32, 0.94);
+
+        const curve = new THREE.CatmullRomCurve3(pts3);
+        const tubeSegs = Math.max(8, Math.min(28, pts3.length * 2));
+        const tubeGeo = new THREE.TubeGeometry(curve, tubeSegs, tubeRadius, 5, false);
+        const tubeMat = new THREE.MeshStandardMaterial({
+          color: lineCol.clone(),
+          emissive: lineCol.clone(),
+          emissiveIntensity: theme === "dusk" ? 0.36 : 0.16,
+          roughness: 0.48,
+          metalness: 0.05,
+          transparent: true,
+          opacity,
+          depthWrite: false,
+        });
+        const tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
+        tubeMesh.renderOrder = 4;
+        flowGroup.add(tubeMesh);
+
+        const coneIndices = pts3.length >= 5 ? [Math.floor(pts3.length * 0.52), pts3.length - 1] : [pts3.length - 1];
+        for (let ci = 0; ci < coneIndices.length; ci++) {
+          const idxTip = coneIndices[ci];
+          const tip = pts3[idxTip];
+          const prev = pts3[Math.max(0, idxTip - 1)];
+          const dir = new THREE.Vector3().subVectors(tip, prev);
+          if (dir.length() > 1e-4) {
+            dir.normalize();
+            const isEnd = ci === coneIndices.length - 1;
+            const cScale = (isEnd ? 1.0 : 0.78) * (0.68 + 0.85 * speedVis) * pullVectorScale;
+            const coneGeo = new THREE.ConeGeometry(0.056 * cScale, 0.155 * cScale, 7);
+            const coneMat = new THREE.MeshStandardMaterial({
+              color: lineCol.clone(),
+              emissive: lineCol.clone(),
+              emissiveIntensity: theme === "dusk" ? 0.42 : 0.22,
+              roughness: 0.38,
+              transparent: true,
+              opacity: clamp(opacity + 0.08, 0.45, 0.98),
+            });
+            const cone = new THREE.Mesh(coneGeo, coneMat);
+            cone.position.copy(tip);
+            cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+            cone.renderOrder = 5;
+            flowGroup.add(cone);
+          }
+        }
+      }
+
+      if (Array.isArray(hObj.occ_min_xy) && Array.isArray(hObj.koopman_min_xy)) {
+        const [ox, oz] = mapHelmholtzPointToWorld(Number(hObj.occ_min_xy[0]), Number(hObj.occ_min_xy[1]), hBounds);
+        const [kx, kz] = mapHelmholtzPointToWorld(Number(hObj.koopman_min_xy[0]), Number(hObj.koopman_min_xy[1]), hBounds);
+        const oy = depthToSurfaceY(sampleCausalDepth(ox, oz)) + 0.11;
+        const ky = depthToSurfaceY(sampleCausalDepth(kx, kz)) + 0.11;
+
+        const occRingGeo = new THREE.RingGeometry(0.14 * Math.sqrt(pullVectorScale), 0.22 * Math.sqrt(pullVectorScale), 28);
+        occRingGeo.rotateX(-Math.PI / 2);
+        const occRing = new THREE.Mesh(
+          occRingGeo,
+          new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide, transparent: true, opacity: 0.92 }),
+        );
+        occRing.position.set(ox, oy, oz);
+        occRing.renderOrder = 6;
+        flowGroup.add(occRing);
+
+        const sinkDiamond = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.16 * Math.sqrt(pullVectorScale), 0),
+          new THREE.MeshStandardMaterial({
+            color: 0x06b6d4,
+            emissive: 0x0891b2,
+            emissiveIntensity: 0.45,
+            roughness: 0.25,
+          }),
+        );
+        sinkDiamond.position.set(kx, ky + 0.10, kz);
+        sinkDiamond.renderOrder = 7;
+        flowGroup.add(sinkDiamond);
+
+        const shiftDist = Math.hypot(kx - ox, kz - oz);
+        if (shiftDist > 0.22) {
+          const midPt = new THREE.Vector3(0.5 * (ox + kx), Math.max(oy, ky) + 0.32 + 0.12 * shiftDist, 0.5 * (oz + kz));
+          const arcCurve = new THREE.QuadraticBezierCurve3(
+            new THREE.Vector3(ox, oy + 0.04, oz),
+            midPt,
+            new THREE.Vector3(kx, ky + 0.08, kz),
+          );
+          const arcTube = new THREE.Mesh(
+            new THREE.TubeGeometry(arcCurve, 20, 0.036 * Math.sqrt(pullVectorScale), 7, false),
+            new THREE.MeshStandardMaterial({
+              color: 0x0f172a,
+              emissive: 0x0284c7,
+              emissiveIntensity: 0.35,
+              roughness: 0.3,
+            }),
+          );
+          arcTube.renderOrder = 7;
+          flowGroup.add(arcTube);
+
+          const tipDir = arcCurve.getTangent(0.98).normalize();
+          const tipCone = new THREE.Mesh(
+            new THREE.ConeGeometry(0.105 * Math.sqrt(pullVectorScale), 0.26 * Math.sqrt(pullVectorScale), 8),
+            new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0284c7, emissiveIntensity: 0.45 }),
+          );
+          tipCone.position.set(kx, ky + 0.08, kz);
+          tipCone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tipDir);
+          tipCone.renderOrder = 8;
+          flowGroup.add(tipCone);
+        }
+      }
+    }
+
     function updateDynamicTerrain(strengths, clockSec) {
       if (!terrainMesh || !THREE) return;
       const pal = PALETTE[theme];
@@ -1632,27 +2053,67 @@
       const colAttr = terrainMesh.geometry.attributes.color;
       const count = pos.count;
 
-      const lowCol = new THREE.Color(pal.terrainLow);
-      const midCol = new THREE.Color(pal.terrainMid);
+      const lowCol = new THREE.Color(theme === "dusk" ? "#0b1120" : "#5e361c");
+      const midCol = new THREE.Color(theme === "dusk" ? "#2d3748" : "#d9a96c");
       const highCol = new THREE.Color(pal.terrainHigh);
+      const koopMidCol = new THREE.Color(theme === "dusk" ? "#2563eb" : "#3b82f6");
+      const koopAbyssCol = new THREE.Color(theme === "dusk" ? "#082f49" : "#162d6b");
+      const holdoutCol = new THREE.Color(theme === "dusk" ? "#ea580c" : "#b45309");
+      const koopShiftCol = new THREE.Color(theme === "dusk" ? "#38bdf8" : "#1d4ed8");
+      const rimSpecCol = new THREE.Color(theme === "dusk" ? "#94a3b8" : "#fffcf5");
       const basinCols = basinCoords.map((_b, idx) => new THREE.Color(basinHex(idx, theme)));
       const tmp = new THREE.Color();
 
+      const gridN = CAUSAL_GRID_N;
+      const satBoost = clamp(0.62 + 0.34 * contrastGain, 0.55, 1.35);
+
       for (let idx = 0; idx < count; idx++) {
-        const d = currentDepthGrid[idx];
-        const y = depthToSurfaceY(d);
+        const dRaw = currentDepthGrid[idx];
+        const dVis = applyVisualContrast(dRaw);
+        const y = depthToSurfaceY(dRaw);
         pos.setY(idx, y);
 
-        const shade = Math.pow(d, 0.78);
-        if (shade < 0.42) {
-          tmp.copy(highCol).lerp(midCol, shade / 0.42);
+        const gi = idx % gridN;
+        const gj = (idx - gi) / gridN;
+        const dL = currentDepthGrid[gj * gridN + Math.max(0, gi - 1)];
+        const dR = currentDepthGrid[gj * gridN + Math.min(gridN - 1, gi + 1)];
+        const dD = currentDepthGrid[Math.max(0, gj - 1) * gridN + gi];
+        const dU = currentDepthGrid[Math.min(gridN - 1, gj + 1) * gridN + gi];
+        const slopeMag = clamp(Math.hypot(dR - dL, dU - dD) * (2.6 + 1.4 * contrastGain), 0, 0.42);
+
+        if (fieldMode === "mismatch") {
+          const mm = currentMismatchGrid[idx];
+          const mmVis = Math.tanh(mm * (1.25 + 0.95 * contrastGain));
+          if (mmVis >= 0) {
+            tmp.copy(highCol).lerp(koopShiftCol, clamp(mmVis * 0.94, 0, 0.95));
+          } else {
+            tmp.copy(highCol).lerp(holdoutCol, clamp(-mmVis * 0.94, 0, 0.95));
+          }
+        } else if (fieldMode === "koopman") {
+          const shade = clamp(Math.pow(dVis, 0.82), 0, 1);
+          if (shade < 0.48) {
+            tmp.copy(highCol).lerp(koopMidCol, clamp((shade / 0.48) * 0.72 * satBoost, 0, 0.88));
+          } else {
+            tmp.copy(highCol).lerp(koopMidCol, clamp(0.72 * satBoost, 0, 0.88));
+            tmp.lerp(koopAbyssCol, clamp(((shade - 0.48) / 0.52) * 0.88 * satBoost, 0, 0.94));
+          }
         } else {
-          tmp.copy(midCol).lerp(lowCol, (shade - 0.42) / 0.58);
+          const shade = clamp(Math.pow(dVis, 0.84), 0, 1);
+          if (shade < 0.44) {
+            tmp.copy(highCol).lerp(midCol, clamp((shade / 0.44) * 0.82 * satBoost, 0, 0.92));
+          } else {
+            tmp.copy(highCol).lerp(midCol, clamp(0.82 * satBoost, 0, 0.92));
+            tmp.lerp(lowCol, clamp(((shade - 0.44) / 0.56) * 0.84 * satBoost, 0, 0.92));
+          }
+          const nb = nearestBasinGrid[idx];
+          if (nb >= 0 && dVis > 0.04) {
+            const tintAmt = clamp(Math.pow(dVis, 0.76) * (theme === "dusk" ? 0.58 : 0.44) * satBoost, 0, 0.68);
+            tmp.lerp(basinCols[nb], tintAmt);
+          }
         }
-        const nb = nearestBasinGrid[idx];
-        if (nb >= 0 && d > 0.03) {
-          const tintAmt = clamp(Math.pow(d, 0.72) * (theme === "dusk" ? 0.68 : 0.52), 0, 0.72);
-          tmp.lerp(basinCols[nb], tintAmt);
+
+        if (slopeMag > 0.02) {
+          tmp.lerp(rimSpecCol, slopeMag * (theme === "dusk" ? 0.24 : 0.20));
         }
         colAttr.setXYZ(idx, tmp.r, tmp.g, tmp.b);
       }
@@ -1671,6 +2132,7 @@
       }
 
       rebuildContours();
+      rebuildFlowStreamlines();
 
       for (let b = 0; b < basinRingEntries.length; b++) {
         const entry = basinRingEntries[b];
@@ -2574,6 +3036,25 @@
     );
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
+    function applyLiveDelta(delta) {
+      if (!delta || delta.round_id == null) return;
+      liveDeltaNote = `Live stream R${delta.round_id} · spread ${fmt(delta.telemetry && delta.telemetry.spread, 2)} · ${delta.warmup ? delta.warmup.phase : "Streaming"}`;
+      if (delta.field && delta.field.helmholtz) {
+        liveStreamHelmholtz = delta.field.helmholtz;
+        potentialConfigRev += 1;
+        lastDepthConfigRev = -1;
+        lastContourBuildKey = "";
+        lastFlowBuildKey = "";
+      }
+      if (Array.isArray(delta.intervention_cards) && delta.intervention_cards.length > 0) {
+        liveStreamInterventions = liveStreamInterventions.concat(delta.intervention_cards).slice(-8);
+      }
+      const targetR = clamp(Number(delta.round_id) - 1, 0, Math.max(0, T - 1));
+      store.setRound(targetR, false);
+      if (isVisible) updateSceneFrame(lastClockSec);
+      renderHudAndRail();
+    }
+
     function connectLiveStream(rawInput) {
       const val = String(rawInput || "").trim();
       if (!val) {
@@ -2599,13 +3080,7 @@
         });
         liveWs.addEventListener("message", (ev) => {
           try {
-            const delta = JSON.parse(ev.data);
-            if (delta && delta.round_id != null) {
-              liveDeltaNote = `Live stream R${delta.round_id} · spread ${fmt(delta.telemetry && delta.telemetry.spread, 2)} · ${delta.warmup ? delta.warmup.phase : "Streaming"}`;
-              const targetR = clamp(Number(delta.round_id) - 1, 0, Math.max(0, T - 1));
-              store.setRound(targetR, false);
-              renderHudAndRail();
-            }
+            applyLiveDelta(JSON.parse(ev.data));
           } catch (_err) {}
         });
         liveWs.addEventListener("error", () => {
@@ -2631,6 +3106,12 @@
         liveWs = null;
       }
       liveDeltaNote = "";
+      liveStreamHelmholtz = null;
+      liveStreamInterventions = [];
+      potentialConfigRev += 1;
+      lastDepthConfigRev = -1;
+      lastContourBuildKey = "";
+      lastFlowBuildKey = "";
       liveWsStatus = "Disconnected";
       wsStatusEl.textContent = liveWsStatus;
       renderHudAndRail();
@@ -2669,6 +3150,12 @@
       const terBtn = target.closest("[data-jterrain]");
       if (terBtn) {
         store.setTerrainMode(terBtn.dataset.jterrain);
+        return;
+      }
+
+      const fieldBtn = target.closest("[data-jfield]");
+      if (fieldBtn) {
+        setFieldMode(fieldBtn.dataset.jfield);
         return;
       }
 
@@ -2744,6 +3231,12 @@
       optContoursBtn.setAttribute("aria-pressed", showContours ? "true" : "false");
       rebuildContours();
     });
+
+    if (optFlowBtn) {
+      optFlowBtn.addEventListener("click", () => {
+        setShowFlow(!showFlow);
+      });
+    }
 
     themeBtn.addEventListener("click", () => {
       applyTheme(theme === "daylight" ? "dusk" : "daylight");
@@ -2874,6 +3367,24 @@
         syncCliPanel();
       });
     }
+    if (contrastInlineSlider) {
+      contrastInlineSlider.addEventListener("input", () => {
+        setPotentialConfig({ contrast: Number(contrastInlineSlider.value) });
+        syncCliPanel();
+      });
+    }
+    if (contrastSlider) {
+      contrastSlider.addEventListener("input", () => {
+        setPotentialConfig({ contrast: Number(contrastSlider.value) });
+        syncCliPanel();
+      });
+    }
+    if (pullSlider) {
+      pullSlider.addEventListener("input", () => {
+        setPotentialConfig({ pullScale: Number(pullSlider.value) });
+        syncCliPanel();
+      });
+    }
     if (alphaSlider) {
       alphaSlider.addEventListener("input", () => {
         setPotentialConfig({ alpha: Number(alphaSlider.value) });
@@ -2978,16 +3489,24 @@
         const sp = new URLSearchParams((global.location && global.location.search) || "");
         if (sp.get("potential_mode")) boot.potentialMode = sp.get("potential_mode");
         if (sp.get("potential_depth")) boot.depthScale = Number(sp.get("potential_depth"));
+        if (sp.get("contrast")) boot.contrast = Number(sp.get("contrast"));
+        if (sp.get("pull_scale")) boot.pullScale = Number(sp.get("pull_scale"));
         if (sp.get("potential_alpha")) boot.alpha = Number(sp.get("potential_alpha"));
         if (sp.get("theme")) boot.theme = sp.get("theme");
+        if (sp.get("field_mode")) boot.fieldMode = sp.get("field_mode");
+        if (sp.get("flow") === "1" || sp.get("flow") === "true") boot.showFlow = true;
       } catch (_e) {}
-      if (boot.potentialMode || boot.depthScale != null || boot.alpha != null) {
+      if (boot.potentialMode || boot.depthScale != null || boot.alpha != null || boot.contrast != null || boot.pullScale != null) {
         setPotentialConfig({
           mode: boot.potentialMode,
           depthScale: boot.depthScale,
+          contrast: boot.contrast,
+          pullScale: boot.pullScale,
           alpha: boot.alpha,
         });
       }
+      if (boot.fieldMode) setFieldMode(boot.fieldMode);
+      if (boot.showFlow != null) setShowFlow(boot.showFlow);
       if (boot.theme === "dusk" || boot.theme === "daylight") {
         applyTheme(boot.theme);
       }
@@ -3006,6 +3525,9 @@
       setCameraPreset: applyCameraPreset,
       setDossierOpen,
       setPotentialConfig,
+      setFieldMode,
+      setShowFlow,
+      applyLiveDelta,
       getState: () => ({
         theme,
         backendMode,
@@ -3013,11 +3535,15 @@
         showVeins,
         showHyphae,
         showContours,
+        showFlow,
+        fieldMode,
         dossierOpen,
         liveDripActive,
         liveWsStatus,
         potentialMode,
         depthScaleMult,
+        contrastGain,
+        pullVectorScale,
         boltzmannAlpha,
         basinStrengths: currentBasinStrengths.slice(),
       }),

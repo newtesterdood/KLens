@@ -26,6 +26,7 @@ from klens.causal_stream import (
     compute_warmup_phase,
 )
 from klens.engine import AnalysisRequest, AnalysisResult, run_analysis
+from klens.helmholtz import compute_2d_edmd_helmholtz
 from klens.spectral import compute_koopman_metrics
 from klens.vis import simulate_centroid_blending_counterfactual
 
@@ -258,6 +259,9 @@ class LiveStreamSession:
         self._total_utterance_turns: int = 0
         self._last_beat_id: int = 0
         self._spectral_summary: Optional[Dict[str, Any]] = None
+        self._helmholtz_payload: Optional[Dict[str, Any]] = None
+        self._beat_speaker_xy: Dict[int, Dict[str, Tuple[float, float]]] = {}
+        self._last_helmholtz_codes: set[str] = set()
         self._deltas: List[Dict[str, Any]] = []
         self._intervention_history: List[Dict[str, Any]] = []
         self._card_counter: int = 0
@@ -340,6 +344,7 @@ class LiveStreamSession:
                         float(np.linalg.norm(latest_xyz - self._latest_coords)), 5
                     )
                 self._latest_coords = np.array(latest_xyz, dtype=float, copy=True)
+                self._beat_speaker_xy.setdefault(current_beat, {})[str(event.speaker)] = (proj_x, proj_y)
 
                 rescale_triggered = bool(
                     self.field.add_point(proj_x, proj_y, weight=1.0, label_terms=terms)
@@ -395,6 +400,52 @@ class LiveStreamSession:
                     "t_cert": int(t_cert),
                     "n_beats": int(n_beats),
                 }
+                xs_h, ys_h = self.field.axes
+                beat_ids_sorted = sorted(self._beat_speaker_xy.keys())[-12:]
+                if len(beat_ids_sorted) >= 2 and len(active_speakers) >= 2:
+                    t_win = len(beat_ids_sorted)
+                    n_win = len(active_speakers)
+                    traj_2d = np.zeros((t_win, n_win, 2), dtype=np.float64)
+                    mask_2d = np.zeros((t_win, n_win), dtype=bool)
+                    last_known: Dict[int, Tuple[float, float]] = {}
+                    for ti, bid in enumerate(beat_ids_sorted):
+                        row_xy = self._beat_speaker_xy.get(bid, {})
+                        for si, spk_name in enumerate(active_speakers):
+                            if spk_name in row_xy:
+                                last_known[si] = row_xy[spk_name]
+                            if si in last_known:
+                                traj_2d[ti, si, 0] = last_known[si][0]
+                                traj_2d[ti, si, 1] = last_known[si][1]
+                                mask_2d[ti, si] = True
+                    h_res = compute_2d_edmd_helmholtz(
+                        traj_2d,
+                        appeared_mask=mask_2d,
+                        half_extent=float(self.field.half_extent),
+                        grid_res=14,
+                        num_rff=36,
+                        lambda_2=float(abs_l2),
+                        round_id=current_beat,
+                        extract_streamlines=True,
+                    )
+                    if h_res is not None:
+                        self._helmholtz_payload = h_res.to_payload(include_grids=True, decimals=4)
+                        new_codes = {str(f["code"]) for f in h_res.caution_flags}
+                        for flag in h_res.caution_flags:
+                            if str(flag["code"]) not in self._last_helmholtz_codes:
+                                self._card_counter += 1
+                                card = {
+                                    "card_id": f"{self.session_id}-card-{self._card_counter}",
+                                    "code": str(flag["code"]),
+                                    "severity": str(flag.get("severity") or "warning"),
+                                    "title": str(flag.get("title") or flag["code"]),
+                                    "message": str(flag.get("message") or ""),
+                                    "recommended_prompt": str(flag.get("recommended_prompt") or ""),
+                                    "paper_id": "2608.05956",
+                                    "round_id": int(current_beat),
+                                }
+                                intervention_cards.append(card)
+                                self._intervention_history.append(card)
+                        self._last_helmholtz_codes = new_codes
                 tier = 3
 
             warmup = _enrich_warmup_payload(compute_warmup_phase(n_beats, n_scenes))
@@ -433,6 +484,7 @@ class LiveStreamSession:
                     ],
                     "basins": basins_payload,
                     "rescale_triggered": rescale_triggered,
+                    "helmholtz": self._helmholtz_payload,
                 },
                 "telemetry": {
                     "spread": round(float(spread), 5),
@@ -442,6 +494,22 @@ class LiveStreamSession:
                     "novelty_rate": novelty_rate,
                     "n_beats": int(n_beats),
                     "spectral": self._spectral_summary,
+                    "helmholtz": (
+                        {
+                            k: self._helmholtz_payload[k]
+                            for k in (
+                                "rho_occ_phi",
+                                "well_shift",
+                                "rotational_energy_fraction",
+                                "curl_to_div_ratio",
+                                "regime",
+                                "caution_flags",
+                            )
+                            if k in self._helmholtz_payload
+                        }
+                        if self._helmholtz_payload
+                        else None
+                    ),
                 },
                 "intervention_cards": intervention_cards,
             }
@@ -684,6 +752,8 @@ def _record_summary(rec: _StoredAnalysis) -> Dict[str, Any]:
     conformal = lenses.get("conformal") if isinstance(lenses.get("conformal"), dict) else {}
     integrity = lenses.get("integrity") if isinstance(lenses.get("integrity"), dict) else {}
     channels = lenses.get("channels") if isinstance(lenses.get("channels"), dict) else {}
+    triad = lenses.get("triad") if isinstance(lenses.get("triad"), dict) else {}
+    spectrum = lenses.get("spectrum") if isinstance(lenses.get("spectrum"), dict) else {}
     last_round = rounds[-1] if rounds and isinstance(rounds[-1], dict) else {}
 
     def _pick(*vals: Any) -> Any:
@@ -703,8 +773,14 @@ def _record_summary(rec: _StoredAnalysis) -> Dict[str, Any]:
         "rounds_count": len(rounds),
         "speakers_count": len(speakers),
         "metrics": {
-            "lambda_2": _pick(summary.get("final_lambda_2"), last_round.get("lambda_2")),
-            "t_cert": _pick(summary.get("final_t_cert"), last_round.get("t_cert")),
+            "lambda_2": _pick(summary.get("final_lambda2"), summary.get("final_lambda_2"), last_round.get("lambda_2")),
+            "t_cert": _pick(
+                summary.get("final_t_cert_koopman"),
+                summary.get("final_t_cert"),
+                last_round.get("t_cert"),
+                triad.get("t_cert"),
+                spectrum.get("t_cert"),
+            ),
             "t_ck": _pick(
                 summary.get("final_t_cert_conformal"),
                 conformal.get("t_ck"),
@@ -723,7 +799,13 @@ def _record_summary(rec: _StoredAnalysis) -> Dict[str, Any]:
                 summary.get("final_topological_state"),
                 last_round.get("topological_state"),
             ),
-            "wf_conf": _pick(summary.get("walk_forward_conf"), last_round.get("walk_forward_conf")),
+            "wf_conf": _pick(
+                summary.get("final_walk_forward_confidence"),
+                summary.get("walk_forward_conf"),
+                last_round.get("walk_forward_conf"),
+            ),
+            "encoder_mode": _pick(rec.request_meta.get("encoder_mode"), meta.get("encoder_mode")),
+            "backbone": _pick(rec.request_meta.get("backbone"), meta.get("backbone")),
         },
         "summary": summary,
     }

@@ -821,6 +821,30 @@ def _build_basins_lens(
                 grid_res=20,
                 seed=seed,
             )
+            if (
+                raw_basins is not None
+                and raw_basins.get("Vx") is not None
+                and np.asarray(raw_basins["Vx"]).size > 0
+            ):
+                from klens.helmholtz import decompose_vector_field
+
+                h_full = decompose_vector_field(
+                    np.asarray(raw_basins["Vx"], dtype=float),
+                    np.asarray(raw_basins["Vy"], dtype=float),
+                    np.asarray(raw_basins["grid_x"], dtype=float),
+                    np.asarray(raw_basins["grid_y"], dtype=float),
+                    np.asarray(raw_basins["trajectories_2d"], dtype=float),
+                    appeared_mask=np.asarray(raw_basins["appeared_mask"], dtype=bool),
+                    lambda_2=(
+                        float(raw_basins["lambda_2"])
+                        if raw_basins.get("lambda_2") is not None
+                        else None
+                    ),
+                    n_rounds=T,
+                    round_id=int(rounds[-1]) if rounds else T,
+                    extract_streamlines=True,
+                )
+                raw_basins["helmholtz"] = h_full.to_payload(include_grids=True, decimals=4)
         except (ImportError, ValueError, np.linalg.LinAlgError):
             raw_basins = None
 
@@ -904,6 +928,7 @@ def _build_basins_lens(
         "displacement_fidelity": raw_basins["displacement_fidelity"],
         "poles": dict(raw_basins["poles"]),
         "is_stationary": bool(raw_basins["is_stationary"]),
+        "helmholtz": raw_basins.get("helmholtz"),
     }
     return _round_nested(compact, 4)
 
@@ -2789,7 +2814,82 @@ def build_klens_bundle(
         "contours": terrain_raw["contours"],
     }
 
+    # Causal per-round 3D-aligned Helmholtz Koopman potential & caution stream
+    helmholtz_timeline: List[Dict[str, object]] = []
+    if T >= 2 and N >= 2:
+        from klens.helmholtz import compute_2d_edmd_helmholtz
+
+        he_3d = float(terrain_out["half_extent"])
+        traj_3d_xz = np.zeros((T, N, 2), dtype=np.float64)
+        for ti, r_ent in enumerate(round_entries):
+            for si, sp_st in enumerate(r_ent["speaker_states"]):
+                p3 = sp_st["pos_3d"]
+                traj_3d_xz[ti, si, 0] = float(p3[0])
+                traj_3d_xz[ti, si, 1] = float(p3[2])
+
+        seen_alert_keys = {
+            (int(a.get("round_id") or 0), str(a.get("code") or ""))
+            for a in all_alerts
+            if isinstance(a, dict)
+        }
+        for ti, r_ent in enumerate(round_entries):
+            r_id_h = int(r_ent["round_id"])
+            if ti == 0:
+                r_ent["helmholtz"] = None
+                continue
+            lam_t = float(r_ent["lambda_2"]) if r_ent.get("lambda_2") is not None else None
+            h_t = compute_2d_edmd_helmholtz(
+                traj_3d_xz[: ti + 1],
+                appeared_mask=present_mask[: ti + 1],
+                half_extent=he_3d,
+                grid_res=18,
+                num_rff=48,
+                seed=seed,
+                lambda_2=lam_t,
+                round_id=r_id_h,
+                extract_streamlines=True,
+            )
+            if h_t is None:
+                r_ent["helmholtz"] = None
+                continue
+            h_payload = h_t.to_payload(include_grids=True, decimals=4)
+            r_ent["helmholtz"] = h_payload
+            helmholtz_timeline.append(
+                {
+                    "round_id": r_id_h,
+                    "rho_occ_phi": h_payload["rho_occ_phi"],
+                    "well_shift": h_payload["well_shift"],
+                    "rotational_energy_fraction": h_payload["rotational_energy_fraction"],
+                    "curl_to_div_ratio": h_payload["curl_to_div_ratio"],
+                    "regime": h_payload["regime"],
+                    "caution_codes": [str(f["code"]) for f in h_payload["caution_flags"]],
+                }
+            )
+            for flag in h_payload["caution_flags"]:
+                akey = (r_id_h, str(flag["code"]))
+                if akey not in seen_alert_keys:
+                    seen_alert_keys.add(akey)
+                    det = {
+                        "round_id": r_id_h,
+                        "code": str(flag["code"]),
+                        "level": str(flag.get("severity") or "warning").upper(),
+                        "message": str(flag.get("message") or ""),
+                        "paper_id": "2608.05956",
+                        "metric_value": flag.get("metric_value"),
+                    }
+                    r_ent["alert_details"].append(det)
+                    r_ent["alerts"].append(str(flag["code"]))
+                    all_alerts.append(det)
+
     summary = dict(dyn["summary"])
+    bas_h = basins_data.get("helmholtz") if isinstance(basins_data, dict) else None
+    if isinstance(bas_h, dict):
+        summary["helmholtz_rho_occ_phi"] = bas_h.get("rho_occ_phi")
+        summary["helmholtz_well_shift"] = bas_h.get("well_shift")
+        summary["helmholtz_rotational_fraction"] = bas_h.get("rotational_energy_fraction")
+        summary["helmholtz_curl_div_ratio"] = bas_h.get("curl_to_div_ratio")
+        summary["helmholtz_regime"] = bas_h.get("regime")
+        summary["helmholtz_caution_codes"] = [str(f["code"]) for f in (bas_h.get("caution_flags") or [])]
     spread_ratio = float(summary.get("spread_ratio_final_to_init", 1.0))
     summary["spread_ratio"] = spread_ratio
     summary["k_star_delta_terminal"] = channels_analysis.summary.get("terminal_k_star_delta")
@@ -3015,6 +3115,7 @@ def build_klens_bundle(
         "basins": basin_entries,
         "rounds": round_entries,
         "alerts": all_alerts,
+        "helmholtz_timeline": helmholtz_timeline,
         "terrain": terrain_out,
         "dspace_summaries": {
             "pairwise_cos_start": cos_start.tolist(),
