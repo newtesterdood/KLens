@@ -975,12 +975,11 @@
           },
           extraAttrs || {}
         );
-        const isPaper = THEME.name === "paper";
+        const isDarkWash = THEME.name === "dark";
         const defs = el("defs", {}, [
           el("style", {}, [buildBaseStyle()]),
-          isPaper
-            ? null
-            : el(
+          isDarkWash
+            ? el(
                 "linearGradient",
                 { id: "klens-bg-wash", x1: "0%", y1: "0%", x2: "100%", y2: "100%" },
                 [
@@ -988,18 +987,19 @@
                   el("stop", { offset: "55%", "stop-color": "#060a14", "stop-opacity": "0" }),
                   el("stop", { offset: "100%", "stop-color": "#091325", "stop-opacity": "0.5" }),
                 ]
-              ),
+              )
+            : null,
         ]);
         const bg = el("rect", { x: 0, y: 0, width: w, height: h, fill: THEME.bg });
-        const wash = isPaper
-          ? null
-          : el("rect", {
+        const wash = isDarkWash
+          ? el("rect", {
               x: 0,
               y: 0,
               width: w,
               height: h,
               fill: "url(#klens-bg-wash)",
-            });
+            })
+          : null;
         const rootNode = el("svg", attrs, [defs, bg, wash]);
         if (children) rootNode.add(children);
         return rootNode;
@@ -1065,12 +1065,11 @@
         },
         extraAttrs || {}
       );
-      const isPaper = THEME.name === "paper";
+      const isDarkWash = THEME.name === "dark";
       const defs = el("defs", {}, [
         el("style", {}, [buildBaseStyle()]),
-        isPaper
-          ? null
-          : el(
+        isDarkWash
+          ? el(
               "linearGradient",
               { id: "klens-bg-wash", x1: "0%", y1: "0%", x2: "100%", y2: "100%" },
               [
@@ -1078,18 +1077,19 @@
                 el("stop", { offset: "55%", "stop-color": "#060a14", "stop-opacity": "0" }),
                 el("stop", { offset: "100%", "stop-color": "#091325", "stop-opacity": "0.5" }),
               ]
-            ),
+            )
+          : null,
       ]);
       const bg = el("rect", { x: 0, y: 0, width: w, height: h, fill: THEME.bg });
-      const wash = isPaper
-        ? null
-        : el("rect", {
+      const wash = isDarkWash
+        ? el("rect", {
             x: 0,
             y: 0,
             width: w,
             height: h,
             fill: "url(#klens-bg-wash)",
-          });
+          })
+        : null;
       const rootNode = el("svg", attrs, [defs, bg, wash]);
       if (children) rootNode.add(children);
       rootNode.toXml = function () {

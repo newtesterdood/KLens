@@ -82,8 +82,4 @@ for p in audit["speaker_profiles"][:3]:
 render_geometric_relationships_dashboard(processor, output_path="out/geometry_atlas.png")
 ```
 
-### Showcase Examples
-
-![Extended Geometric Relationships — 1992 Bush-Clinton-Perot Debate](../assets/vis/bush_1992_geometry.png)
-
-![Extended Geometric Relationships — SCOTUS Trump v. United States (2024)](../assets/vis/scotus_trump_geometry.png)
+For visual examples and panel-by-panel walkthroughs of `--style geometry`, see [**docs/VISUALIZATION_GUIDE.md**](VISUALIZATION_GUIDE.md).

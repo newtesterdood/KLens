@@ -1,0 +1,737 @@
+{
+  "generatedAt": "2026-12-23T14:12:55.478Z",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "klensVersion": "0.2.0",
+  "stylesCount": 27,
+  "papersCount": 14,
+  "walkthroughs": [
+    {
+      "slug": "01-workbench-corpus-config-and-demo",
+      "video": "walkthrough.mp4",
+      "videoBytes": 617079,
+      "title": "Act 0 Corpus Atlas, CLI-First Run Configuration, Dusk Theme & 6-Agent Demo",
+      "runtime": "klens ui (hybrid/minilm · adaptive)",
+      "measurements": {
+        "corpus_filter_result": "2 / 31 transcripts shown",
+        "config_pill": "hybrid/minilm · adaptive",
+        "demo_title": "KLens Reference 6-Agent Debate Demo",
+        "demo_lambda_2": 0.629253,
+        "demo_t_cert": 7,
+        "demo_k_star": 2.4124,
+        "demo_encoder": "hybrid"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "Filter the Act 0 Corpus Atlas, expand CLI-First Advanced Flags, and verify live CLI parity",
+          "screenshot": "step-01.png",
+          "zooms": [
+            {
+              "file": "zoom-01-cli-config-plate.png",
+              "title": "CLI-First Run Configuration & Live Command Preview",
+              "caption": "Shared Workbench configuration (hybrid/minilm · adaptive) syncing live to copyable CLI: klens ui samples/boardroom_deadlock_polarization.jsonl"
+            },
+            {
+              "file": "zoom-01-filtered-corpus-card.png",
+              "title": "Filtered Political Corpus Card (1992 Bush–Clinton–Perot)",
+              "caption": "Domain filter (\"Political\") + search (\"1992\") narrows corpus (2 / 31 transcripts shown) with 1-click Open 3D Journey, Open Folio, Pin A, and Pin B."
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "label": "Click ▶ Run Demo to verify environment, launch 3D Journey inline, and populate Session Run Tray",
+          "screenshot": "step-02.png",
+          "zooms": [
+            {
+              "file": "zoom-02-session-run-tray.png",
+              "title": "Persistent Session Run Tray Telemetry Chip",
+              "caption": "Live 6-agent reference demo chip (KLens Reference 6-Agent Debate Demo run · |λ₂| 0.63 · K* 2.41 A B) with 1-click Pin A / Pin B and Compare A ↔ B."
+            },
+            {
+              "file": "zoom-02-demo-3d-stage.png",
+              "title": "3D Journey Map — 6-Agent Reference Consensus Debate",
+              "caption": "Embedded 3D Journey potential wells rendered at Archival Cotton Daylight for KLens Reference 6-Agent Debate Demo."
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "label": "Toggle Dusk Folio theme and open the Instrumentation & Visual Justification drawer",
+          "screenshot": "step-03.png",
+          "zooms": [
+            {
+              "file": "zoom-03-dusk-justification-drawer.png",
+              "title": "Dusk Folio · Instrumentation & Visual Justification Drawer",
+              "caption": "Instrumentation & Visual Justification · 3D Journey Map · Causal Potential Wells — exposes Mathematical Invariant, Why This Representation, Visual Channels, Blind Spots, Author Check, and clickable paper jumps."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "02-3d-journey-and-2d-folio-surfaces",
+      "video": "walkthrough.mp4",
+      "videoBytes": 900896,
+      "title": "3D Journey Potential Wells, 2D Folio Broadsheet, Furnas Observatory & Artifact Exports",
+      "runtime": "hybrid/minilm · samples/debate_bush_clinton_perot_1992_full.json",
+      "measurements": {
+        "transcript": "samples/debate_bush_clinton_perot_1992_full.json",
+        "speakers": 7,
+        "rounds": 10,
+        "lambda_2": 0.957321,
+        "t_cert": 69,
+        "k_star": 3.8361,
+        "spread_final": 0.758807,
+        "regime": "SLOW_CONVERGENCE"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "Open 1992 Bush–Clinton–Perot (Full Verbatim) inline on the 3D Journey Map",
+          "screenshot": "step-01.png",
+          "zooms": [
+            {
+              "file": "zoom-01-journey-toolbar-tray.png",
+              "title": "Inspect Stage Surface Switcher & Run Telemetry",
+              "caption": "Active run: 1992 St. Louis Presidential Debate: Bush, Clinton & Perot (Full Verbatim Transcript) (|λ₂|=0.957, T_cert=69r, K*=3.84)."
+            },
+            {
+              "file": "zoom-01-journey-3d-wells.png",
+              "title": "3D Journey Boltzmann Topological Potential Wells",
+              "caption": "Causal Procrustes-locked 3D potential relief with plasmodial bridge/oppose veins and interactive timeline playback."
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "label": "Switch inline to 2D Folio Broadsheet & Round Tomograph for quote-grounded auditing",
+          "screenshot": "step-02.png",
+          "zooms": [
+            {
+              "file": "zoom-02-folio-broadsheet-top.png",
+              "title": "2D Folio Archival Cotton Broadsheet & Orrery",
+              "caption": "Pairs Voice Glyphs, Orrery, and quote-grounded Round Tomograph directly with verbatim 1992 debate utterances."
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "label": "Inspect Furnas 3D+2D Observatory and open the Exports popover (HTML, SVG/PNG/PDF, CSV, Z.npz, MP4)",
+          "screenshot": "step-03.png",
+          "zooms": [
+            {
+              "file": "zoom-03-exports-popover.png",
+              "title": "Top-Layer Exports Popover (Zero-CDN HTML, 27 Plates, Bundles & MP4)",
+              "caption": "Exposes 1-click downloads for standalone Journey/Folio/Observatory HTML, Conformal CSV, .klens.json, .Z.npz, SVG/PNG/PDF plates, and MP4."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "03-triad-dissent-and-procedural-chairs",
+      "video": "walkthrough.mp4",
+      "videoBytes": 1300724,
+      "title": "Geometric Triad Disagreement Spectrum, Procedural Chair Split & Spectral Leverage",
+      "runtime": "hybrid/minilm · Targeted-Adversary LLM Negotiation + FDA Aducanumab AdCom",
+      "measurements": {
+        "adv_lambda_2": 0.965823,
+        "adv_k_star": 1.4537,
+        "adv_t_cert": 87,
+        "fda_speakers": 17,
+        "fda_lambda_2": 0.800003,
+        "fda_k_star": 3.4774
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "Inspect Lens Plate (27) → triad on Targeted-Adversary Negotiation (Substantive Orthogonal ✦)",
+          "screenshot": "step-01.png",
+          "zooms": [
+            {
+              "file": "zoom-01-triad-justification.png",
+              "title": "Triad Mathematical Invariant & Credit Boundary Drawer",
+              "caption": "Separates 0° Aligned, 90° Substantive Orthogonal (✦) vs. Procedural Chair (✧), 180° Contrarian (▲), and Radial Outlier (◆)."
+            },
+            {
+              "file": "zoom-01-triad-adv-plate.png",
+              "title": "Triad Polar Astrolabe — Environmental League Saboteur Isolated",
+              "caption": "Unsupervised MAD-Z & local multi-cluster residual cleanly isolate adversarial Environmental League without Phantom-Center distortion."
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "label": "Switch to leverage lens to inspect LOO Keystone Quadrants (Δ|λ₂| × ΔK*) and framing transfer L_ij",
+          "screenshot": "step-02.png",
+          "zooms": [
+            {
+              "file": "zoom-02-leverage-quadrant-plate.png",
+              "title": "Spectral Leverage & LOO Keystone Quadrant Plate",
+              "caption": "Distinguishes Principled Holdouts and Keystone Stabilizers from Redundant Echoes alongside directed lexical lead-lag L_ij."
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "label": "Contrast with FDA Aducanumab AdCom on triad: Procedural Chair (✧) vs. Substantive Contrarian (▲)",
+          "screenshot": "step-03.png",
+          "zooms": [
+            {
+              "file": "zoom-03-triad-fda-chair-split.png",
+              "title": "FDA AdCom Triad — Procedural Chair Split via procedural_score",
+              "caption": "Separates neutral Acting DFO Dr. LaToya Bonner (Procedural Chair ✧) from substantive clinical dissenters on 17-speaker panel."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "04-conformal-certification-and-spectral-rigor",
+      "video": "walkthrough.mp4",
+      "videoBytes": 566207,
+      "title": "Split Conformal Koopman Certification (2610.28285), Multi-Mode Spectrum & Walk-Forward Rigor",
+      "runtime": "tfidf + Split CP (--calibration-dir samples, 31 calibration traces)",
+      "measurements": {
+        "config_pill": "tfidf · adaptive · Split-CP",
+        "cli_preview": "klens ui samples/boardroom_deadlock_polarization.jsonl --encoder tfidf --calibration-dir samples",
+        "lambda_2": 0.959663,
+        "t_cert": 73,
+        "t_ck": 94,
+        "k_star": 3.9592
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "Enable Split CP (--calibration-dir samples) and audit Conformal Koopman Certificates (conformal)",
+          "screenshot": "step-01.png",
+          "zooms": [
+            {
+              "file": "zoom-01-conformal-plate.png",
+              "title": "Conformal Koopman Plate — Theorem 1, Corollary 1 & §IV-4 κ(W) Sweep",
+              "caption": "Split CP calibrated (tfidf · adaptive · Split-CP): simultaneous deadline curve T_CK(ε) (T_CK=94), q_{1-δ}, and RFF width conditioning guard."
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "label": "Inspect Multi-Mode Spectral Waterfall (spectrum): |λ₂..λ₅|, Period Radar & Henrici Non-Normality",
+          "screenshot": "step-02.png",
+          "zooms": [
+            {
+              "file": "zoom-02-spectrum-plate.png",
+              "title": "Multi-Mode Spectrum & Non-Normal Transient Overshoot",
+              "caption": "Tracks secondary modes |λ₃..λ₅|, oscillatory complex periods, and exact operator norm ‖K_sub^k‖₂ vs. dashed |λ₂|^k."
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "label": "Inspect Spectral Rigor (rigor): Causal 1-Step Walk-Forward Skill & Exact d-Dim Alignment Shift",
+          "screenshot": "step-03.png",
+          "zooms": [
+            {
+              "file": "zoom-03-rigor-plate.png",
+              "title": "Spectral Rigor — Walk-Forward OOS Skill & Full-D ΔS_ij",
+              "caption": "Pairs causal walk-forward prediction error vs. persistence (WF Fit Conf) with zero-PCA-distortion pairwise shifts ΔS_ij."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "05-integrity-belief-engine-and-nli-stance",
+      "video": "walkthrough.mp4",
+      "videoBytes": 594556,
+      "title": "Deliberation Integrity (DISSENT + Belief Engine NLI), Effective Channels K* & 15-Primitive Geometry",
+      "runtime": "hybrid/minilm (ONNX MiniLM + DeBERTa-v3-xsmall NLI) · samples/real_llm_debate_bitcoin.json",
+      "measurements": {
+        "transcript": "samples/real_llm_debate_bitcoin.json",
+        "lambda_2": 0.807194,
+        "t_cert": 14,
+        "k_star": 1.3634,
+        "false_consensus_risk": 0.2563,
+        "regime": "CONVERGING"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "Audit Evidence Saturation, Hao 4-Way Flips & Belief Engine (u, a) under Hybrid NLI (integrity)",
+          "screenshot": "step-01.png",
+          "zooms": [
+            {
+              "file": "zoom-01-integrity-plate.png",
+              "title": "Deliberation Integrity — DISSENT ECP, 4-Way Move Taxonomy & NLI Belief Engine",
+              "caption": "Displays NLI Stance Source badge, Evidence Collapse Point (ECP), 37% self-flip baseline guard, and low-R² ghost markers."
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "label": "Inspect Effective Reasoning Channels K*(t) & Causal NNLS Perspective Survival (channels)",
+          "screenshot": "step-02.png",
+          "zooms": [
+            {
+              "file": "zoom-02-channels-plate.png",
+              "title": "K-Channels — Effective Diversity K*, Utilization K*/N & Perspective Survival",
+              "caption": "Tracks non-redundant channel count K*=1.36 and which perspectives survive into final consensus."
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "label": "Inspect 15 Layer-2 Geometric Primitives, Adaptive Null Z-Scores & Room Topology (geometry)",
+          "screenshot": "step-03.png",
+          "zooms": [
+            {
+              "file": "zoom-03-geometry-plate.png",
+              "title": "Extended Layer-2 Geometry — 15 Primitives, Null Z & Room Topology",
+              "caption": "Shows speech-gated Anchor, Orbiter, Bridge (hatched n/a when undefined), Reframer Grassmannian angle, and room Polytope/Shear/Limit Cycle."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "06-counterfactual-steering-and-rerun",
+      "video": "walkthrough.mp4",
+      "videoBytes": 857361,
+      "title": "Counterfactual Steering Simulator (Read-Only Z.npz), Re-Run w/ Config & Narrative Synthesis",
+      "runtime": "hybrid/minilm → tfidf/fixed · samples/debate_bush_clinton_perot_1992.json",
+      "measurements": {
+        "blend_alpha": 0.5,
+        "shortcut_round": 2,
+        "base_lambda_2": 1.0212,
+        "steered_lambda_2": 0.9625,
+        "base_t_cert": 999,
+        "steered_t_cert": 79,
+        "terminal_reduction_pct": 93.75,
+        "shortcut_elapsed_ms": 53.16,
+        "rerun_tfidf_lambda_2": 1.025776
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "Run live Counterfactual Steering Simulator (α = 0.50, onset R2) on read-only Z.npz",
+          "screenshot": "step-01.png",
+          "zooms": [
+            {
+              "file": "zoom-01-shortcut-simulator-result.png",
+              "title": "Live Counterfactual Steering Diff on Read-Only Z.npz",
+              "caption": "Computed in 53.2 ms: |λ₂| 1.021 → 0.963, T_cert 999r → 79r, Terminal Norm −93.8%."
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "label": "Click Re-Run w/ Config (tfidf + fixed) to clone run and auto-pin Run A vs. Run B in Session Tray",
+          "screenshot": "step-02.png",
+          "zooms": [
+            {
+              "file": "zoom-02-rerun-pinned-tray.png",
+              "title": "Session Run Tray After Re-Run w/ Config (Auto-Pinned A & B)",
+              "caption": "Previous hybrid/minilm run pinned as A (|λ₂|=1.021), new tfidf/fixed run pinned as B (|λ₂|=1.026)."
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "label": "Inspect Deliberation Narrative & NNLS Conic Synthesis Plate (narrative)",
+          "screenshot": "step-03.png",
+          "zooms": [
+            {
+              "file": "zoom-03-narrative-plate.png",
+              "title": "Deliberation Narrative — Framing Anchors, Co-opted Conceders & NNLS Conic sin(θ)",
+              "caption": "Quantifies asymmetric framing pull and catalyst bridge turns alongside NNLS conclusion weights and sin(θ) non-overlap."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "07-comparative-ab-and-multi-run-matrix",
+      "video": "walkthrough.mp4",
+      "videoBytes": 950640,
+      "title": "Comparative A/B Workbench, Same-Trace Config Sweeps, Synced 27-Lens Diff & Session Matrix",
+      "runtime": "hybrid/minilm + tfidf · 1992 vs. 1960 & Same-Trace Config Sweep",
+      "measurements": {
+        "ab_verdict": "1960 Kennedy-Nixon compresses perspective dimensionality relative to 1992 Bush-Clinton-Perot (ΔK*_delta = -1.12, Polyphonic Exploration → Polyphonic Exploration).",
+        "ab_delta_k_delta": -1.1223,
+        "ab_delta_lambda_2": -0.0439,
+        "synced_round_label": "Round 4 / 5",
+        "config_sweep_verdict": "Comparable perspective dimensionality between A (hybrid/minilm, adaptive) and B (tfidf/bge-base, adaptive) (ΔK*_delta = -0.33, regimes: Polyphonic Exploration vs Polyphonic Exploration).",
+        "matrix_rows": 3
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "Compare Two Corpus Traces (1992 vs. 1960) with Delta KPIs, Epistemic Guards & Aligned |λ₂(t)| Overlay",
+          "screenshot": "step-01.png",
+          "zooms": [
+            {
+              "file": "zoom-01-compare-kpi-verdict.png",
+              "title": "Comparative Delta KPI Strip (K*_delta, |λ₂|, T_cert, T_CK, RMS Spread, FCR)",
+              "caption": "Verdict: 1960 Kennedy-Nixon compresses perspective dimensionality relative to 1992 Bush-Clinton-Perot (ΔK*_delta = -1.12, Polyphonic Exploration → Polyphonic Exploration). · ΔK*_delta=-1.122, Δ|λ₂|=-0.044."
+            },
+            {
+              "file": "zoom-01-compare-overlay-svg.png",
+              "title": "Aligned Trajectory Overlay SVG — |λ₂(t)| (Run A vs. Run B)",
+              "caption": "Overlays round-by-round spectral stability across both deliberations with synchronized vertical round cursor."
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "label": "Scrub Synced 27-Lens Visual Diff (paths) in lockstep with Side-by-Side Lens Justification drawer",
+          "screenshot": "step-02.png",
+          "zooms": [
+            {
+              "file": "zoom-02-synced-visual-diff.png",
+              "title": "Synced Dual-Run SVG Visual Diff (Round 4 / 5 · paths)",
+              "caption": "Advances Run A and Run B plates synchronously with inline mathematical justification and 1-click Dual 3D Journey / Dual 2D Folio toggle."
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "label": "Run Same Trace · Two Configs sweep (hybrid/minilm vs. tfidf) and sort the Multi-Run Session Matrix",
+          "screenshot": "step-03.png",
+          "zooms": [
+            {
+              "file": "zoom-03-multi-run-matrix.png",
+              "title": "Sortable Multi-Run Session Matrix (3 runs, sorted by |λ₂|)",
+              "caption": "Aggregates every analyzed and compared run in the session with sort controls, Pin A/B buttons, and 1-click Matrix CSV export."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "08-calibration-and-epistemic-bedrock",
+      "video": "walkthrough.mp4",
+      "videoBytes": 909829,
+      "title": "Multi-Backbone Calibration (minilm + bge-base), Inline Plate C4 & Epistemic Bedrock (C1–C2)",
+      "runtime": "klens calibrate (minilm, bge-base · cached ONNX) + SCOTUS Bruen Bedrock Plates",
+      "measurements": {
+        "traces_loaded": 3,
+        "calibration_elapsed_s": 4.42,
+        "cross_pair": "minilm_vs_bge-base",
+        "cross_pass_13": 4,
+        "cross_mean_rho_13": 0.5412,
+        "cross_tier1_4": 3
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "Run Multi-Backbone Calibration (minilm + bge-base) and inspect inline Plate C4",
+          "screenshot": "step-01.png",
+          "zooms": [
+            {
+              "file": "zoom-01-calibration-summary-tables.png",
+              "title": "Multi-Backbone Calibration Telemetry & Cross-Backbone Agreement",
+              "caption": "Loaded 3 traces in 4.42s (int8 cached ONNX); minilm_vs_bge-base pass=4/13, ρ=0.5412, T1=3/4."
+            },
+            {
+              "file": "zoom-01-calibration-c4-plate.png",
+              "title": "Plate C4 · Encoder Trade-Offs & Calibration Diagnostics (Inline SVG)",
+              "caption": "Pairs cross-backbone invariance tiers with adaptive vs. fixed calibration posture and exportable C4 SVG / JSON report."
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "label": "Inspect Epistemic Bedrock Plate C1 (applicability) enforcing 3-way hatched n/a conservation",
+          "screenshot": "step-02.png",
+          "zooms": [
+            {
+              "file": "zoom-02-bedrock-c1-applicability.png",
+              "title": "Plate C1 · Stability Tiers & 3-Way Applicability Conservation",
+              "caption": "Enforces computed_active + not_applicable + sparse_zero == M so structurally undefined descriptors render hatched n/a instead of 0.00."
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "label": "Inspect Epistemic Bedrock Plate C2 (placebos): Origin-Stratified Echoes & Two-Axis Phase Plane",
+          "screenshot": "step-03.png",
+          "zooms": [
+            {
+              "file": "zoom-03-bedrock-c2-placebos.png",
+              "title": "Plate C2 · LOTO Causal Echo & Placebo Phase Plane",
+              "caption": "Exposes Simpson’s Paradox in pooled lag-echoes and separates reversible topic Cohesion from directional peer uptake."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "09-14-paper-replications-and-monographs",
+      "video": "walkthrough.mp4",
+      "videoBytes": 1436640,
+      "title": "Author Validation Receipts (2610.28285), Full 14-Paper Suite & Plate R1 Evidence Ledger",
+      "runtime": "05 · Replicate & Lineage · 14 Primary Papers + 4 Classical Lineages",
+      "measurements": {
+        "paper_2610_passed": true,
+        "paper_2610_checks": "4/4",
+        "paper_2610_sha256": "sha256:b35b53a48853",
+        "suite_passed": "14/14",
+        "total_papers": 14
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "Validate Receipt for Dey & Marchetti (2610.28285) — SHA-256 provenance, Observed vs. Expected & Guards",
+          "screenshot": "step-01.png",
+          "zooms": [
+            {
+              "file": "zoom-01-receipt-2610-audit.png",
+              "title": "Live Author Validation Receipt (2610.28285 · Dey & Marchetti)",
+              "caption": "PASS (4/4 checks) · SHA-256 sha256:b35b53a48853… · live Epistemic Guards & downloadable .replication.json."
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "label": "Run Replicate All (14) to verify the complete 14-paper suite & download manifest JSON",
+          "screenshot": "step-02.png",
+          "zooms": [
+            {
+              "file": "zoom-02-replicate-all-banner.png",
+              "title": "14-Paper Replication Suite Summary (14/14 Passed)",
+              "caption": "Executes all 14 primary paper evaluators against canonical datasets, hydrates all 14 receipt cards inline, and unlocks Download Manifest JSON."
+            },
+            {
+              "file": "zoom-02-lineage-rail.png",
+              "title": "4 Classical Foundational Lineages Rail",
+              "caption": "Anchors all 14 contemporary papers in Koopman/EDMD/RFF, Sociophysics, Representational Congruence, and Furnas Fisheye Views."
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "label": "Click Evidence Ledger Plate from the passing receipt to inspect Plate R1 & Credit Boundary inline",
+          "screenshot": "step-03.png",
+          "zooms": [
+            {
+              "file": "zoom-03-replication-evidence-plate.png",
+              "title": "Plate R1 · Replication Evidence & Credit Boundary Ledger",
+              "caption": "Separates Source Paper Scope from KLens Original Extensions alongside PASS / PARTIAL / FAIL empirical cohort verdicts."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "10-diarizer-and-live-websocket-stream",
+      "video": "walkthrough.mp4",
+      "videoBytes": 617873,
+      "title": "4-Track Narrative Diarizer (klens ingest) & Live <60ms WebSocket StreamDelta Console",
+      "runtime": "POST /api/v1/ingest + WS /api/v1/streams/{id}",
+      "measurements": {
+        "diarized_turns": 10,
+        "diarized_speakers": 3,
+        "diarizer_backend": "rules",
+        "ws_telemetry_step2": "Latency: 0.894 ms | Tier: 2 | Warmup: genesis (R2) | Spread: 0.79774 | Novelty: 100% | Basins: 1",
+        "ws_telemetry_step3": "Latency: 1.844 ms | Tier: 3 | Warmup: ignition (R4) | Spread: 0.00639 | Novelty: 25% | Basins: 1",
+        "intervention_cards_fired": 3
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "Diarize raw narrative prose into a 4-track KLens JSON transcript via klens ingest",
+          "screenshot": "step-01.png",
+          "zooms": [
+            {
+              "file": "zoom-01-diarizer-output.png",
+              "title": "4-Track Narrative Diarizer Output (rules backend)",
+              "caption": "Diarized 10 turns across 3 voices (rules) · CLI: klens ingest '<narrative.txt>' --backend rules --narrator-mode context_only --max-speakers 16 --turns-per-round 12 — separates setting, character, event, and narrator tracks cleanly with Download JSON & Inspect 3D Journey."
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "label": "Connect live WebSocket StreamDelta console and stream multi-track turns at <60ms latency",
+          "screenshot": "step-02.png",
+          "zooms": [
+            {
+              "file": "zoom-02-ws-live-telemetry.png",
+              "title": "Live StreamDelta Telemetry Strip & Multi-Track Turn Feed",
+              "caption": "Real-time causal pills (Latency: 0.894 ms · Tier: 2 · Warmup: genesis (R2) · Spread: 0.79774 · Novelty: 100% · Basins: 1) across character, setting_anchor, and event_shock tracks."
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "label": "Stream echoing turns to trigger live proactive DISSENT Evidence Saturation Intervention Card",
+          "screenshot": "step-03.png",
+          "zooms": [
+            {
+              "file": "zoom-03-ws-dissent-intervention.png",
+              "title": "Proactive DISSENT Intervention Card (2612.03780) Fired Live Over WebSocket",
+              "caption": "Latency: 1.844 ms · Tier: 3 · Warmup: ignition (R4) · Spread: 0.00639 · Novelty: 25% · Basins: 1 — live intervention surfaced immediately upon rolling novelty collapse."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "11-dynamical-basins-flow-and-3d-manifold-lenses",
+      "video": "walkthrough.mp4",
+      "videoBytes": 1886192,
+      "title": "Interactive 3D Journey Playback + Dynamical Basins, Alluvial Flow & 3D Manifold Lenses",
+      "runtime": "hybrid/minilm · 3D Journey + Lens Plate (basins, flow, footprints, fields, envelopes, ribbons)",
+      "measurements": {
+        "transcript": "samples/debate_bush_clinton_perot_1992_full.json",
+        "scale_control": "Scale: Log",
+        "lenses_recorded": "basins, flow, footprints, fields, envelopes, ribbons",
+        "lambda_2": 0.957321,
+        "k_star": 3.8361
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "Animate 3D Journey playback and inspect Boltzmann vs. Linear potential well scaling live",
+          "screenshot": "step-01.png",
+          "zooms": [
+            {
+              "file": "zoom-01-journey-scale-playback.png",
+              "title": "Interactive 3D Journey — Live Playback & Boltzmann Scaling Panel",
+              "caption": "Scale: Log active with causal playback stepping across 10 rounds of the 1992 Bush–Clinton–Perot debate."
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "label": "Inspect Koopman Phase-Portrait & Basin Streamlines (basins) and Alluvial Faction Flow (flow)",
+          "screenshot": "step-02.png",
+          "zooms": [
+            {
+              "file": "zoom-02-basins-phase-portrait.png",
+              "title": "Koopman Dynamical Phase-Portrait & Basin Streamlines (basins)",
+              "caption": "Vector streamlines, attractor basins, and saddle boundaries learned from the EDMD Koopman operator."
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "label": "Cycle through Alluvial Faction-Flow (flow), Footprints, 3D Concept Fields, Envelopes & Ribbons",
+          "screenshot": "step-03.png",
+          "zooms": [
+            {
+              "file": "zoom-03-flow-alluvial-plate.png",
+              "title": "Alluvial Faction-Flow & Wedge Terms (flow)",
+              "caption": "Tracks Hungarian-matched coalition streams, speaker migrations across rounds, and distinguishing wedge vocabulary."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "12-spectral-telemetry-congruence-and-provenance-lenses",
+      "video": "walkthrough.mp4",
+      "videoBytes": 842080,
+      "title": "2D Folio Quote Tomograph + Operational Telemetry, Diagnostic, Plate C3 & Plate C5",
+      "runtime": "hybrid/minilm · 2D Folio + Lens Plate (evolution, telemetry, diagnostic, congruence, provenance)",
+      "measurements": {
+        "transcript": "samples/debate_bush_clinton_perot_1992_full.json",
+        "lenses_recorded": "evolution, telemetry, diagnostic, congruence (C3), provenance (C5)",
+        "lambda_2": 0.957321,
+        "t_cert": 69,
+        "k_star": 3.8361
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "Inspect full 2D Folio Broadsheet, Orrery constellation and Round Tomograph quote grounding",
+          "screenshot": "step-01.png",
+          "zooms": [
+            {
+              "file": "zoom-01-folio-broadsheet-live.png",
+              "title": "2D Folio Broadsheet — Orrery, Voice Glyphs & Round Tomograph",
+              "caption": "Pairs unoccluded 2D positional Orrery with synchronized round-by-round quote grounding and spectral telemetry."
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "label": "Cycle operational telemetry plates: evolution, spectral telemetry unit-disk & diagnostic synthesis",
+          "screenshot": "step-02.png",
+          "zooms": [
+            {
+              "file": "zoom-02-diagnostic-operational-plate.png",
+              "title": "Operational Diagnostic & Semantic Synthesis Plate (diagnostic)",
+              "caption": "Consolidates consensus regime verdict, semantic synthesis summary, and key dynamical inflection markers."
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "label": "Inspect Epistemic Bedrock Plates C3 (congruence) and C5 (provenance · 14-Paper Canon)",
+          "screenshot": "step-03.png",
+          "zooms": [
+            {
+              "file": "zoom-03-provenance-c5-plate.png",
+              "title": "Plate C5 · Research Provenance & 14-Paper Canon Bedrock (provenance)",
+              "caption": "Audits bundle schema provenance, applicable papers from the 14-paper canon, and deterministic credit boundaries."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "13-archival-monographs-and-dual-surface-compare",
+      "video": "walkthrough.mp4",
+      "videoBytes": 2141251,
+      "title": "Live Archival Monographs (Origin + 2610.28285 Receipt) & Dual 3D/2D Surface Compare",
+      "runtime": "Surface B Monographs (/api/v1/monograph/origin, --with-receipt) + Dual 3D Journey / 2D Folio Compare",
+      "measurements": {
+        "origin_title": "From Narrow Spectral Clustering to a Validated Geometry of Collective Reasoning",
+        "origin_embedded_svgs": 8,
+        "paper_monograph": "2610.28285 (--with-receipt)",
+        "dual_surface_iframes": 2
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "Inspect live Surface B Archival Origin Monograph (/api/v1/monograph/origin)",
+          "screenshot": "step-01.png",
+          "zooms": [
+            {
+              "file": "zoom-01-origin-monograph-header.png",
+              "title": "KLens Origin & Research Evolution Monograph — Live Surface B Document",
+              "caption": "From Narrow Spectral Clustering to a Validated Geometry of Collective Reasoning rendered live with 8 embedded archival SVG figures."
+            }
+          ]
+        },
+        {
+          "step": 2,
+          "label": "Open Paper Monograph for 2610.28285 with --with-receipt checked inside 02 · Inspect & Playback",
+          "screenshot": "step-02.png",
+          "zooms": [
+            {
+              "file": "zoom-02-paper-2610-monograph-inline.png",
+              "title": "Paper Monograph (2610.28285) with Embedded Live SHA-256 Receipt",
+              "caption": "Weaves live computed conformal plates, Theorem 1 / Corollary 1 scope, and verified receipt inside Surface B."
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "label": "Switch 03 · Compare Synced Visual Diff to live Dual 3D Journey & Dual 2D Folio surfaces",
+          "screenshot": "step-03.png",
+          "zooms": [
+            {
+              "file": "zoom-03-dual-3d-journey-compare.png",
+              "title": "Dual 3D Journey Side-by-Side WebGL Diff (1992 vs. 1960)",
+              "caption": "2 synchronized interactive 3D Journey WebGL viewports comparing multi-party 1992 vs. bilateral 1960 basins."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

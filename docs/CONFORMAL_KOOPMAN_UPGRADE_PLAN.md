@@ -98,11 +98,7 @@ Additional caveats enforced in code and UI:
      - §IV-4 RFF dictionary sweep $D \in \{10, 25, 50, 100, 150, 200\}$ returning $(\kappa(W(D)), |\hat{\lambda}_2(D)|)$ and spurious-mode warning flags.
    - Add `compute_conformal_decision_margin(...)` implementing Theorem 2 (Eq. 8–9) for multi-trace consensus-outcome robustness auditing.
 2. **`src/klens/vis_conformal.py` & `--style conformal`**:
-   - 4-panel publication-grade dashboard mirroring Figures 1–3 of `arXiv:2610.28285` adapted to KLens:
-     - **Panel A**: Observed normalized disagreement $d_k / d_0$ (log scale) vs. Uncalibrated Koopman ($C=1$), Conformal Koopman Envelope ($q_{1-\delta}\hat{\rho}^k$), and Condition-Number Envelope ($\kappa(W)\hat{\rho}^k$), with tolerance lines ($\varepsilon = 10^{-1}, 10^{-2}$) and deadline markers ($\widehat{T}_K$ vs. $\widehat{T}_{\text{CK}}$).
-     - **Panel B**: Simultaneous Deadline-vs.-Tolerance Curve $\widehat{T}(\varepsilon)$ across $\varepsilon \in [10^{-1}, 10^{-4}]$ (Corollary 1) comparing $C=1$, $\widehat{T}_{\text{CK}}$ ($\delta=0.10, 0.05$), and $\kappa(W)$ bound.
-     - **Panel C**: Nonconformity Score Distribution $s(\zeta)$ with conformal cut $q_{1-\delta}$, empirical coverage badge, and explicit calibration-regime tag (`Split CP` vs. `Single-Trace Empirical`).
-     - **Panel D**: RFF Dictionary Condition-Number Guard (§IV-4) plotting $\kappa(W(D))$ and $|\hat{\lambda}_2(D)|$ across dictionary widths $D$ to expose spurious near-unit eigenvalue onset.
+   - Renders the conformal envelope, Corollary 1 deadline curves, nonconformity quantile distribution, and §IV-4 $\kappa(W)$ conditioning sweep (see [**docs/VISUALIZATION_GUIDE.md**](VISUALIZATION_GUIDE.md) for visual layout and channel specifications).
 3. **CLI & Public API Wiring**:
    - Register `--style conformal` in `src/klens/cli.py`, `src/klens/vis.py`, `src/klens/__init__.py`, and `tests/test_vis_effectiveness.py`.
    - Unit and statistical coverage tests in `tests/test_vis_conformal.py`.

@@ -1955,12 +1955,19 @@
         backbone: opts.backbone,
       });
       state.lastReplicationAll = manifest;
-      const results = manifest.results || [];
-      const passCnt = results.filter((r) => r.passed).length;
+      const results = Array.isArray(manifest.results)
+        ? manifest.results
+        : Object.values(manifest.papers || {});
+      const passCnt = Number.isFinite(Number(manifest.passed_count))
+        ? Number(manifest.passed_count)
+        : results.filter((r) => r && r.passed).length;
+      const totalCnt = Number.isFinite(Number(manifest.total_papers))
+        ? Number(manifest.total_papers)
+        : results.length;
       if (out) {
         out.innerHTML = `
-          <div class="receipt-inline${passCnt === results.length ? "" : " is-fail"}">
-            <strong>14-Paper Suite (${esc(opts.mode)}):</strong> ${passCnt}/${results.length} passed
+          <div class="receipt-inline${passCnt === totalCnt && totalCnt > 0 ? "" : " is-fail"}">
+            <strong>14-Paper Suite (${esc(opts.mode)}):</strong> ${passCnt}/${totalCnt} passed
             <button type="button" class="wb-chip-btn" id="btn-dl-all-receipts" style="margin-inline-start:0.5rem;">Download Manifest JSON</button>
           </div>
         `;
@@ -1971,7 +1978,7 @@
       results.forEach((rec) => {
         if (rec && rec.paper_id) renderPaperReceipt(rec.paper_id, rec);
       });
-      setStatus(`14-paper replication complete: ${passCnt}/${results.length} passed.`);
+      setStatus(`14-paper replication complete: ${passCnt}/${totalCnt} passed.`);
     } catch (err) {
       if (out) {
         out.hidden = false;

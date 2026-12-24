@@ -41,7 +41,7 @@ At the top of the Workbench, the **Run Configuration** bar controls the shared s
 | **Encoder** | `hybrid` *(default)*, `dense`, `tfidf`, `tfidf-300` | `hybrid` blends semantic embeddings + NLI stance polarity; `tfidf` runs fast zero-model lexical baselines | `--encoder` |
 | **Backbone** | `minilm` *(default)*, `bge-base`, `e5-base`, `gte-modernbert`, `me5-base`, `pm-mpnet`, `pm-minilm` | Select embedding backbone; pair `me5-base` + `pm-mpnet` for multilingual corpora | `--backbone` |
 | **Threshold Mode** | `adaptive` *(default)*, `fixed` | `adaptive` uses within-trace round-shuffled null calibration; `fixed` reproduces static thresholds | `--threshold-mode` |
-| **Theme** | `daylight` *(Archival Cotton)*, `dusk` *(Dusk Folio)* | Toggle reading surface across Workbench, Journey, Folio, and exported plates | `--ui-theme` |
+| **Theme** | `daylight` *(default)*, `dusk` | Toggle light/dark theme across Workbench, surfaces, and exported plates | `--ui-theme` |
 | **Calibration Dir** *(Advanced)* | Directory path (e.g., `samples`) | Enables exact finite-sample **Split Conformal Prediction** (`arXiv:2610.28285`) | `--calibration-dir` |
 | **Proposition** *(Advanced)* | Free-text claim | Explicit NLI hypothesis for Belief Engine stance scoring (`arXiv:2605.15343`); leave blank for Round-1 anchors | `--proposition` |
 | **Precision** *(Advanced)* | `int8` *(default)*, `fp32` | Choose `fp32` for strict batch-size invariance during calibration | `--precision` |
@@ -58,7 +58,7 @@ Click **Copy CLI** at the bottom of the configuration plate at any time to grab 
 1. In **`01 · Corpus & Ingest`**, search by title/speaker or filter by domain (`Legal`, `Political`, `Finance`, `Game`, `Negotiation`, `Dialogue`), then click **Open 3D Journey** (or **Open Folio**).
    - **Working with raw books, scripts, or your own files?** Expand **`Upload Transcript or Diarize Raw Narrative`**, choose a `.json`/`.jsonl`/`.txt`/`.md` file (or paste text), optionally expand **Diarizer Options** (`rules` / `onnx` / `local-llm`, turns per round, max speakers), and click **Diarize (ingest)** → **Inspect 3D Journey** (or **Pin as Run A / B**).
 2. KLens opens the deliberation inline in **`02 · Inspect & Playback`** and adds it to the persistent **Session Run Tray**:
-   - **Switch surfaces live:** Toggle **3D Journey** (animated Boltzmann potential wells), **2D Folio** (broadsheet + Round Tomograph + 26 SVG lenses), **Observatory** (dark WebGL potential wells), or **Monograph**, or click **Pop Out ↗** for a dedicated window.
+   - **Switch surfaces live:** Toggle **3D Journey**, **2D Folio**, **Lens Plate (27)**, **Observatory**, or **Monograph**, or click **Pop Out ↗** for a dedicated window.
    - **Iterate on parameters:** Adjust any setting in the Configuration bar and click **Re-Run w/ Config** — KLens runs the same trace under the new config and pins the previous run as **A** and the new run as **B**.
    - **Run counterfactual interventions:** Expand **`Counterfactual Steering Simulator`**, drag **Blend Strength $\alpha$** and **Intervention Onset Round**, and click **Simulate Steering**. KLens computes the baseline-vs.-steered contraction curve in milliseconds on the cached read-only `.Z.npz` tensor without mutating state.
    - **Export publication artifacts:** Click **Exports ▾** to download standalone offline HTML (Journey/Folio/Observatory), static **SVG / PNG / PDF** plates for any of the 26 lenses, Telemetry & Conformal CSV, `.klens.json` bundle, `.Z.npz` state tensor, Walkthrough MP4 video, or Legacy Matplotlib PNG.
@@ -93,9 +93,9 @@ Open **`03 · Compare`** (or click **Compare A ↔ B** on the right edge of the 
    - **Pinned Session Runs (Run A vs. Run B):** Compare any two runs pinned from the Corpus, Upload/Diarizer, or **Re-Run w/ Config**.
 2. Optionally set **Exclude Speakers** (e.g., moderators) and custom display labels, then click **Run Comparative Analysis**.
 3. Explore progressively across three layers:
-   - **Delta KPI Broadsheet & Verdict:** Compare $\Delta K^*_{\Delta}$ (backbone-invariant), $\Delta|\lambda_2|$, $\Delta T_{\text{cert}}$, $\Delta T_{\text{CK}}$, $\Delta\text{RMS Spread}$, and $\Delta\text{FCR}$, with automatic **Epistemic Guards** (such as cast-size mismatch alerts). Click **Export JSON** to archive the full comparison payload.
+   - **Delta KPIs & Verdict:** Compare $\Delta K^*_{\Delta}$ (backbone-invariant), $\Delta|\lambda_2|$, $\Delta T_{\text{cert}}$, $\Delta T_{\text{CK}}$, $\Delta\text{RMS Spread}$, and $\Delta\text{FCR}$, with automatic **Epistemic Guards** (such as cast-size mismatch alerts). Click **Export JSON** to archive the full comparison payload.
    - **Aligned Trajectory Overlay:** Switch between `Spread D(t)`, `|λ₂(t)|`, and `K*(t)` to compare round-by-round evolution directly.
-   - **Synced Visual Diff & Round Step-Through:** Choose any of the **26 Archival SVG lenses** (`triad`, `paths`, `conformal`, `integrity`, `geometry`, `leverage`, `channels`, etc.) and scrub or click **▶ Step** to advance Run A and Run B in lockstep — or toggle **Dual 3D Journey** / **Dual 2D Folio** for live side-by-side interactive surfaces.
+   - **Synced Visual Diff & Round Step-Through:** Choose any of the **27 analytical lenses** (`triad`, `paths`, `conformal`, `integrity`, `geometry`, `leverage`, `channels`, etc.) and scrub or click **▶ Step** to advance Run A and Run B in lockstep — or toggle **Dual 3D Journey** / **Dual 2D Folio**.
    - **Multi-Run Session Matrix:** Sort every analyzed run in your session by any KPI column and click **Export Matrix CSV**.
 
 ![KLens Unified Research Workbench — 03 Comparative Analysis with Overlay SVG and Synced Triad Visual Diff](../assets/vis/workbench_compare_ab.png)
@@ -154,7 +154,7 @@ Open **`05 · Replicate & Lineage`** to run machine-verified replications for al
    - **`full`** — multi-dataset cross-trace evaluation.
    - Check **`--with-receipt`** to embed the live verification receipt directly inside any **Paper Monograph**.
 3. **Execute & Inspect:**
-   - Click **Replication Receipt** on any paper card to verify its assertions live — passing checks render in Verdigris Sage (`4/4 checks`, timing, verdict) with a 1-click **Download `.replication.json`** button.
+   - Click **Validate Receipt** on any paper card to verify its assertions live (`k/k checks`, Observed vs. Expected, Epistemic Guards, metrics, timing) with a 1-click **Download `.replication.json`** button.
    - Click **Replicate All (14)** in the section header to run the entire suite at once and download the unified **`klens_replication_manifest.json`**.
    - Click **Monograph** on any card (or **Origin Monograph** in the header) to read the interactive scrollytelling walkthrough inline.
 
@@ -224,7 +224,7 @@ If you are an author of one of the 14 cited papers validating that KLens instrum
 
 ### 6.2 In-Workbench End-to-End Checks
 
-1. **Replication Receipts (`05 · Replicate & Lineage`):** Confirm every card reports **Sage green `PASS`** (`k/k checks`) with zero unexpected `FAIL` badges; click **Download `.replication.json`** (or **Download Manifest JSON** after **Replicate All (14)**) to archive the full `klens.replication.v1` audit trail (`dataset_sha256`, `cli_repro_command`, `checks[]`, `guards[]`, `metrics{}`).
+1. **Replication Receipts (`05 · Replicate & Lineage`):** Confirm every card reports **`PASS`** (`k/k checks`) with zero unexpected `FAIL` badges; click **Download `.replication.json`** (or **Download Manifest JSON** after **Replicate All (14)**) to archive the full `klens.replication.v1` audit trail (`dataset_sha256`, `cli_repro_command`, `checks[]`, `guards[]`, `metrics{}`).
 2. **Counterfactual Read-Only Check (`02 · Inspect & Playback`):** Run **Simulate Steering** and confirm the pill confirms `Computed in <XX> ms (read-only Z.npz)` and that terminal norm reduction and $\Delta|\lambda_2|$ move smoothly as you sweep $\alpha$.
 3. **Comparative Epistemic Guards (`03 · Compare`):** Confirm **Epistemic Guards** surface whenever cast sizes or encoders differ, open the **Why This Lens for Side-by-Side Diff?** drawer inside **Synced Visual Diff**, and verify round-by-round agreement across `triad`, `paths`, `conformal`, and `integrity`.
 4. **Live Causal Streaming (`06 · Live Stream`):** Click **Start & Connect WS Stream** and push turns to verify `<60 ms` `StreamDelta` latency pills, 4-phase instrument warm-up (`genesis` → `ignition`), and proactive DISSENT intervention cards when turns echo without novelty.

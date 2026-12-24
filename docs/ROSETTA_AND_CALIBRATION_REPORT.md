@@ -12,9 +12,7 @@ No raw corpus texts are redistributed in this repository; all public-domain text
 
 ## 1. Q7 Directionality Positive-Control Calibration & Two-Axis Reporting
 
-![KLens Q7 Directionality Positive-Control Calibration & Two-Axis Phase Plane](../assets/directionality_positive_control_calibration.png)
-
-*How to read this figure*: **Panel A** sweeps injected directed peer uptake weight $\alpha \in [0.00, 0.60]$ on the empirical 48-dim MiniLM philosophical manifold (`M = 30` traces/cell, `N = 5` speakers, reversible AR(1) topic walk `rho_topic = 0.72`, `decay_lam = 0.65`, `p_speak = 0.65`). **Panel B** plots the two-axis `(Cohesion, Directionality)` phase plane, separating the horizontal *Reversible Shared-Topic Regime* (`Cohesion > 0`, `Δrev ≈ 0`) from the upward *Directed Peer-Uptake Regime* (`α ≥ 5%`), with all 7 Wave 1+2 philosophical cohorts overlaid.
+Sweep protocol: injected directed peer uptake weight $\alpha \in [0.00, 0.60]$ on the empirical 48-dim MiniLM philosophical manifold (`M = 30` traces/cell, `N = 5` speakers, reversible AR(1) topic walk `rho_topic = 0.72`, `decay_lam = 0.65`, `p_speak = 0.65`), evaluated on the two-axis `(Cohesion, Directionality)` contract separating the *Reversible Shared-Topic Regime* (`Cohesion > 0`, `Δrev ≈ 0`) from the *Directed Peer-Uptake Regime* (`α ≥ 5%`).
 
 ### Calibration Curve & Minimum Detectable Effect Size (MDE)
 
@@ -60,10 +58,6 @@ Using the calibrated `T = 30` slope (`0.1957` per unit `α`), `evaluate_causal_e
 - **Companion — Zhuangzi (4 languages)**: Chinese Wikisource (`zh`), Herbert Giles 1889 Gutenberg `#59709` (`en`, `interpretive_free_translation`), Léon Wieger 1913 French Wikisource (`fr`, `interpretive_free_translation`), Richard Wilhelm 1912 *Dschuang Dsï* Zeno.org (`de`, `Books I–XXVII`, `Ch. 28–33` omitted). `8` four-way dialogue chapters loaded; `25` non-dialogue / omitted chapters logged `not_applicable`.
 - **Pipeline invariants**: `576 / 576` trace-backbone runs completed with **`0` bridge leaks**, **`0` non-finite values**, and **`100%` three-way applicability conservation**.
 
-![Rosetta Stone 4-Language Invariance Heatmap and Variance Decomposition](../assets/rosetta_cross_language_heatmap.png)
-
-*How to read this figure*: **Panel A** shows 4×4 aligned passage-turn cosine on `me5-base` (`0.783–0.833` vs. `RANDOM_NULL = 0.000`). **Panel B** shows mask-immune trajectory similarity: upper triangle `T × T` Trajectory RDM Mantel $\rho$ (`+0.54–+0.64`) and lower triangle full-D mean-centered step cosine (`+0.16–+0.34`). **Panel C** decomposes descriptor Spearman across cross-backbone, fixed-grid, native-segmented, within-English Plato, and free-translation Zhuangzi, displaying the red dashed `Fixed-Grid Mask Null (T1 = 0.83)` ceiling.
-
 ### Cross-Language Invariance & Paired Backbone Recommendation (R-Q1, R-Q2, R-Q3)
 
 | Backbone / Control (Mencius Fixed-Grid, 14 Half-Books, 6 Language Pairs) | Aligned Cell Cos | Centered Step Cos (`ZH` / Latin) | Trajectory RDM Mantel $\rho$ (`ZH` / Latin) | $K^*$ Spearman (`ZH` / Latin) | Raw Tier-1 $\rho$ (`N≥3`) |
@@ -76,23 +70,13 @@ Using the calibrated `T = 30` slope (`0.1957` per unit `α`), `evaluate_causal_e
 
 *\*Raw fixed-grid descriptors carry a high participation-mask floor (`RANDOM_NULL = +0.831`); mask-immune metrics (`Aligned Cell Cos`, `Centered Step Cos`, `Trajectory RDM Mantel`, and `minilm` `ZH` collapse on `K*`) are the primary evidence of cross-lingual semantic preservation.*
 
-![4-Language Semantic Trajectory Overlays of Exact-Aligned Mencius](../assets/rosetta_trajectory_overlay.png)
-
-*How to read this figure*: Raw joint multilingual PCA projections (top row, zero rotation) and 2D orthogonal Procrustes overlays with passage synchrony tethers (bottom row) on `me5-base` for **Mencius Book I.A (*King Hui of Liang*, `T=6`)** and **Book I.B (*King Xuan of Qi*, `T=16, N=4`)**. All four languages preserve both geometric phase arcs and per-speaker `effective_rank` ordering.
-
-![Rosetta Stone R-Q3 Multilingual Backbone x Language Cone Geometry and Mask-Immune Recovery](../assets/rosetta_backbone_language_cone.png)
-
-*How to read this figure*: **Panel A** compares centered effective dimension (`PR`) across backbones and languages (`me5-base` preserves `PR = 55–77`; English-only `minilm` collapses Chinese to `22`). **Panel B** shows cross-lingual aligned passage cosine (`minilm` collapses to `0.11–0.34`). **Panel C** proves mask-immune trajectory recovery separates all three multilingual backbones from both `minilm` and `Random Mask Null (0.00–0.01)`. **Paired backbone recommendation**: use `me5-base` (best RDM Mantel, near-zero CJK penalty) alongside `pm-mpnet` (best centered directional step alignment and `K*` recovery); never use English-only `minilm` cross-lingually.
+- **Cone geometry & paired backbone recommendation (R-Q3):** `me5-base` preserves centered effective dimension (`PR = 55–77`) across all four languages, whereas English-only `minilm` collapses Chinese to `PR = 22` and cross-lingual passage cosine to `0.11–0.34`. Pair **`me5-base`** (best RDM Mantel `+0.581`, near-zero CJK penalty) with **`pm-mpnet`** (best centered step alignment `+0.420` and `K*` recovery `+0.896`); never use English-only `minilm` cross-lingually.
 
 ---
 
 ## 3. 11-Point Segmentation Congruence Contract & 4 Perturbation Tests
 
 Implemented in `klens.calibration.congruence` (`EditionSensitivityTier`, `compute_participation_telemetry`, `evaluate_congruence_gate`, `compute_mask_immune_trajectory_metrics`, `generate_mask_null_state`, `compute_mask_null_excess`, and `P1–P4` perturbation operators).
-
-![KLens Segmentation Congruence Audit & 4 Perturbation Tests](../assets/segmentation_congruence_and_perturbations.png)
-
-*How to read this figure*: **Panel A** compares raw Tier-1 speaker $\rho$, 3-seed mask-null floor, and mask-immune Trajectory RDM Mantel $\rho$ across Mencius, Plato, and Zhuangzi (`✓` = `≥ 95%` alignment & mask Jaccard `CONGRUENT`, `✗` = `NON_CONGRUENT`). **Panel B** reports unperturbed vs. perturbed Tier-1 rank stability across all four perturbations (`P1–P4`). **Panel C** shows spoken fraction, silent carry-forward fraction, and cross-version mask Jaccard explaining why sparse fixed grids carry elevated mask-null floors.
 
 ### Master 3-Corpus Congruence Table (`Fixed` vs. `Native` + 3-Seed Mask-Null Excess)
 

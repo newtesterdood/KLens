@@ -426,6 +426,7 @@ def render_atlas_html(atlas: Dict[str, Any], *, server_base: str = "") -> str:
         "<head>\n"
         '<meta charset="utf-8" />\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1" />\n'
+        '<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 32 32\'%3E%3Crect width=\'32\' height=\'32\' rx=\'6\' fill=\'%23f5f1e8\' stroke=\'%232f4562\' stroke-width=\'2\'/%3E%3Ccircle cx=\'11\' cy=\'11\' r=\'3\' fill=\'%232f4562\'/%3E%3Ccircle cx=\'21\' cy=\'11\' r=\'3\' fill=\'%23973b1f\'/%3E%3Ccircle cx=\'11\' cy=\'21\' r=\'3\' fill=\'%232e6d56\'/%3E%3Ccircle cx=\'21\' cy=\'21\' r=\'3\' fill=\'%2380540d\'/%3E%3C/svg%3E" />\n'
         "<title>KLens · Research Workbench &amp; Act 0 Corpus Atlas</title>\n"
         f"<style>\n{wb_css}\n</style>\n"
         "</head>\n"
@@ -686,23 +687,23 @@ def render_atlas_html(atlas: Dict[str, Any], *, server_base: str = "") -> str:
         '<span class="section-meta">Side-by-side A/B Diff · Same-Trace Config Sweep · Synced Round Step-Through · Multi-Run Matrix</span>\n'
         "</div>\n"
         '<details class="wb-details-box" style="margin-block-end:0.85rem;">\n'
-        "<summary>Why Multi-Backbone Calibration &amp; the C4 Plate? (Epistemic Rationale &amp; Blind Spots)</summary>\n"
+        "<summary>Why Controlled Comparative A/B Diffing &amp; K-Channels? (Epistemic Rationale &amp; Blind Spots)</summary>\n"
         '<div class="rationale-grid" style="margin-block-start:0.55rem;">\n'
         '<div class="rationale-cell"><strong>Mathematical Invariant</strong>'
-        "<p>3-way applicability conservation (<code>computed_active + not_applicable + sparse_zero == M</code>), "
-        "Tier-1 (4 cross-backbone pure-dense + 3 within-backbone hybrid) vs. Tier-2/3 Spearman invariance, "
-        "and LOTO global cone-centered causal placebo bounds (<code>fwd − rev</code> vs. <code>fwd − cross_placebo</code>).</p></div>\n"
+        "<p>Backbone-invariant centered effective channels (<code>ΔK*_delta</code>), matched spectral decay (<code>Δ|λ₂|</code>, "
+        "<code>ΔT_cert</code>, <code>ΔT_CK</code>), RMS spread <code>D(t)</code>, and synchronized round-indexed lens states "
+        "across two traces, two configs on the same trace, or any two pinned runs.</p></div>\n"
         '<div class="rationale-cell"><strong>Why This Representation?</strong>'
-        "<p>Single-backbone numbers hide embedding cone anisotropy, silent-mask floor effects (<code>RANDOM_NULL</code>), "
-        "and Simpson's Paradox in pooled lag-echo curves. The C4 plate pairs cross-backbone invariance tiers with "
-        "adaptive vs. fixed calibration strips so fragile descriptors are explicitly demoted.</p></div>\n"
+        "<p>Raw uncentered <code>K*</code> shifts with embedding cone anisotropy and cast size <code>N</code>. Pairing centered "
+        "<code>K*_delta</code> with explicit Epistemic Guards, aligned trajectory overlays, and lockstep 27-lens scrubbing "
+        "separates genuine dynamical divergence from encoder or cast-size artifacts.</p></div>\n"
         '<div class="rationale-cell"><strong>Author Validation Check</strong>'
-        "<p>Select 2+ backbones (e.g., <code>minilm</code> + <code>bge-base</code>) and confirm Tier-1 descriptors hold "
-        "while any structurally undefined descriptor (e.g., <code>bridge_score</code> on 1-faction traces) is hatched <code>n/a</code> "
-        "rather than silently zeroed.</p></div>\n"
+        "<p>Run <strong>Same Trace · Two Configs</strong> (e.g., <code>hybrid/minilm</code> vs. <code>tfidf</code> or "
+        "<code>adaptive</code> vs. <code>fixed</code>) and confirm Tier-1 trajectories track together while Epistemic Guards "
+        "surface whenever cast sizes or encoders differ.</p></div>\n"
         '<div class="rationale-cell"><strong>Known Blind Spots</strong>'
-        "<p><code>--no-hybrid</code> skips DeBERTa NLI stance pairs (fast dense/lexical check only); small <code>--max-traces</code> "
-        "samples have wider Spearman variance than the full 975-trace corpus benchmark.</p></div>\n"
+        "<p>Cross-trace comparisons across unequal cast sizes (<code>N_A ≠ N_B</code>) or horizon lengths (<code>T_A ≠ T_B</code>) "
+        "require reading <code>K*/N_active</code> and checking the Epistemic Guards strip before attributing deltas to consensus skill.</p></div>\n"
         "</div>\n"
         "</details>\n"
         '<div class="console-panel" style="margin-block-end:0.9rem;">\n'

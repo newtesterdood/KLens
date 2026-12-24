@@ -58,7 +58,7 @@ Convert raw transcripts into sequential turns formatted as JSON (`.json`) or lin
 1. Launch `klens ui` and open **`01 · Corpus & Ingest`** (`http://127.0.0.1:8765`).
 2. To reproduce any built-in institutional benchmark (e.g., `scotus_bruen_oral_argument.json` or `fomc_monetary_policy_aug2011.json`), set any custom alert thresholds (such as **T_cert Limit = `50`**) inside **Run Configuration → Advanced Certification Flags**, then click **Open 3D Journey** or **Open Folio** on the transcript card.
 3. To ingest a new public proceeding (`.json`, `.jsonl`, `.txt`, `.md`, or `.pdf`), drop it into **Upload & 4-Track Diarizer** on the same tab.
-4. From **`02 · Inspect & Playback → Exports ▾`**, download static SVG/PNG/PDF telemetry plates, conformal CSV logs, `.klens.json` bundles, or offline HTML exports. To compare two proceedings side-by-side, pin both runs and open **`03 · Compare`** (see [**docs/REPLICATION_GUIDE.md**](REPLICATION_GUIDE.md) for screenshot walkthroughs).
+4. From **`02 · Inspect & Playback → Exports ▾`**, download static SVG/PNG/PDF telemetry plates, conformal CSV logs, `.klens.json` bundles, or offline HTML exports. To compare two proceedings side-by-side, pin both runs and open **`03 · Compare`** (see [**docs/REPLICATION_GUIDE.md**](REPLICATION_GUIDE.md) for walkthroughs and [**docs/VISUALIZATION_GUIDE.md**](VISUALIZATION_GUIDE.md) for visual plates).
 
 <details>
 <summary>CLI equivalents for headless batch execution</summary>
@@ -123,8 +123,6 @@ $T_{\text{cert}} = \lceil \ln(1/\epsilon) / (-\ln|\lambda_2|) \rceil$ is an **em
 **Case**: *New York State Rifle & Pistol Association v. Bruen*, 597 U.S. 1 (2021)  
 **Transcript**: [`samples/scotus_bruen_oral_argument.json`](../samples/scotus_bruen_oral_argument.json) (370 verbatim turns across 12 speakers: 9 Justices, 3 Advocates)
 
-![SCOTUS Bruen Oral Argument Telemetry](../assets/scotus_bruen_telemetry.png)
-
 ### Turn-by-Turn Spectral Dynamics
 
 ```
@@ -150,8 +148,6 @@ Round  6 | Agents: 12 | λ2: 0.8828 | T_cert:  25 rounds | Orthogonal: Clarence 
 
 **Meeting**: Federal Open Market Committee Meeting, August 9, 2011  
 **Transcript**: [`samples/fomc_monetary_policy_aug2011.json`](../samples/fomc_monetary_policy_aug2011.json) (258 verbatim turns across 25 policymakers)
-
-![FOMC Monetary Policy Telemetry](../assets/fomc_telemetry.png)
 
 ### Turn-by-Turn Spectral Dynamics
 
@@ -180,8 +176,6 @@ Round  5 | Agents: 25 | λ2: 0.9454 | T_cert:  54 rounds | Orthogonal: Duke     
 **Subject**: Biologics License Application (BLA) 761178 for **Aducanumab** (Biogen Inc.) for Alzheimer's Disease  
 **Transcript**: [`samples/fda_aducanumab_adcom.json`](../samples/fda_aducanumab_adcom.json) (335 verbatim turns across 17 clinical voting members, statisticians, and FDA officials)
 
-![FDA AdCom Telemetry](../assets/fda_adcom_telemetry.png)
-
 ### Turn-by-Turn Spectral Dynamics
 
 ```
@@ -204,7 +198,6 @@ Round  5 | Agents: 17 | λ2: 0.8933 | T_cert:  27 rounds | Orthogonal: Bonner | 
 **Proceeding**: Structured case study modeled on Twitter Inc. Board & *Twitter, Inc. v. Elon R. Musk, et al.*, C.A. No. 2022-0613-KSJM  
 **Transcript**: [`samples/delaware_merger_deliberation.json`](../samples/delaware_merger_deliberation.json) (56 reconstructed turns across 14 participants)
 
-![Delaware Merger Deliberation Telemetry](../assets/delaware_merger_telemetry.png)
 ![Delaware Merger Deliberation Evolution](../assets/delaware_merger_evolution.png)
 
 ### Turn-by-Turn Spectral Dynamics
@@ -230,8 +223,6 @@ Round  5 | Agents: 14 | λ2: 0.8656 | T_cert:  21 rounds | Orthogonal: David Ros
 **Proceeding**: Structured case study modeled on CPUC Decision D.22-12-056 (NEM 3.0)  
 **Transcript**: [`samples/puc_infrastructure_hearing.json`](../samples/puc_infrastructure_hearing.json) (45 reconstructed turns across 14 participants)
 
-![CPUC Hearing Telemetry](../assets/puc_hearing_telemetry.png)
-
 ### Turn-by-Turn Spectral Dynamics
 
 ```
@@ -253,8 +244,6 @@ Round  5 | Agents: 14 | λ2: 0.8720 | T_cert:  22 rounds | Orthogonal: ALJ Kelly
 
 **Proceeding**: Structured case study modeled on NYC Council Land Use Matter LU 0118-2024 ("City of Yes for Housing Opportunity")  
 **Transcript**: [`samples/city_council_policy_meeting.json`](../samples/city_council_policy_meeting.json) (48 reconstructed turns across 14 participants)
-
-![City Council Telemetry](../assets/city_council_telemetry.png)
 
 ### Turn-by-Turn Spectral Dynamics
 
@@ -278,8 +267,6 @@ Round  5 | Agents: 14 | λ2: 0.8928 | T_cert:  27 rounds | Orthogonal: Vickie Pa
 
 **Transcript**: [`samples/debate_lincoln_douglas_1858.json`](../samples/debate_lincoln_douglas_1858.json) (20 structured turns across 3 speakers)
 
-![Lincoln-Douglas Debate Telemetry](../assets/debate_lincoln_douglas_telemetry.png)
-
 ```
 Round  1 | Insufficient history for spectral decomposition (< 2 rounds)
 Round  2 | Agents: 3 | λ2: 0.1902 | T_cert:   2 rounds | Orthogonal: Thomas J. Turner | Factions: 2 | K*: 2.33
@@ -297,8 +284,6 @@ Round  5 | Agents: 3 | λ2: 0.8861 | T_cert:  25 rounds | Orthogonal: Thomas J. 
 *(For the full-length primary verbatim transcript, see `samples/debate_kennedy_nixon_1960_full.json`.)*  
 **Transcript**: [`samples/debate_kennedy_nixon_1960.json`](../samples/debate_kennedy_nixon_1960.json) (24 structured turns across 6 speakers)
 
-![Kennedy-Nixon Debate Telemetry](../assets/debate_kennedy_nixon_telemetry.png)
-
 ```
 Round  1 | Insufficient history for spectral decomposition (< 2 rounds)
 Round  2 | Agents: 5 | λ2: 0.0092 | T_cert:   1 rounds | Orthogonal: John F. Kennedy | Factions: 4 | K*: 3.50
@@ -314,8 +299,6 @@ Round  5 | Agents: 6 | λ2: 0.9344 | T_cert:  45 rounds | Orthogonal: Stuart Nov
 ## 13. Benchmark 9: Baldwin vs. Buckley at the Cambridge Union (1965) *(Curated / Reconstructed Excerpt)*
 
 **Transcript**: [`samples/debate_baldwin_buckley_1965.json`](../samples/debate_baldwin_buckley_1965.json) (18 structured turns across 5 speakers)
-
-![Baldwin-Buckley Debate Telemetry](../assets/debate_baldwin_buckley_telemetry.png)
 
 ```
 Round  1 | Insufficient history for spectral decomposition (< 2 rounds)
@@ -333,8 +316,6 @@ Round  5 | Agents: 5 | λ2: 0.7796 | T_cert:  13 rounds | Orthogonal: Mr. Burfor
 
 **Transcript**: [`samples/debate_darrow_bryan_scopes_1925.json`](../samples/debate_darrow_bryan_scopes_1925.json) (25 structured turns across 5 speakers)
 
-![Scopes Trial Darrow vs Bryan Telemetry](../assets/debate_darrow_bryan_telemetry.png)
-
 ```
 Round  1 | Insufficient history for spectral decomposition (< 2 rounds)
 Round  2 | Agents: 5 | λ2: 0.2396 | T_cert:   3 rounds | Orthogonal: Judge John T. Raulston | Factions: 4 | K*: 4.25
@@ -351,8 +332,6 @@ Round  5 | Agents: 5 | λ2: 0.8366 | T_cert:  17 rounds | Orthogonal: Judge John
 
 **Transcript**: [`samples/debate_buckley_vidal_1968.json`](../samples/debate_buckley_vidal_1968.json) (15 structured turns across 3 speakers, 4 rounds)
 
-![Buckley-Vidal Debate Telemetry](../assets/debate_buckley_vidal_telemetry.png)
-
 ```
 Round  1 | Insufficient history for spectral decomposition (< 2 rounds)
 Round  2 | Agents: 3 | λ2: 0.1643 | T_cert:   2 rounds | Orthogonal: William F. Buckley Jr. | Factions: 2 | K*: 2.43
@@ -367,8 +346,6 @@ Round  4 | Agents: 3 | λ2: 0.8087 | T_cert:  15 rounds | Orthogonal: William F.
 ## 16. Benchmark 12: Chomsky vs. Foucault (1971) *(Curated / Reconstructed Excerpt)*
 
 **Transcript**: [`samples/debate_chomsky_foucault_1971.json`](../samples/debate_chomsky_foucault_1971.json) (16 structured turns across 3 speakers)
-
-![Chomsky-Foucault Debate Telemetry](../assets/debate_chomsky_foucault_telemetry.png)
 
 ```
 Round  1 | Insufficient history for spectral decomposition (< 2 rounds)
@@ -386,8 +363,6 @@ Round  5 | Agents: 3 | λ2: 0.8673 | T_cert:  22 rounds | Orthogonal: Noam Choms
 
 *(For the full-length primary verbatim transcript, see `samples/debate_bush_clinton_perot_1992_full.json`.)*  
 **Transcript**: [`samples/debate_bush_clinton_perot_1992.json`](../samples/debate_bush_clinton_perot_1992.json) (22 structured turns across 7 speakers)
-
-![Bush-Clinton-Perot 1992 Debate Telemetry](../assets/debate_bush_clinton_perot_telemetry.png)
 
 ```
 Round  1 | Insufficient history for spectral decomposition (< 2 rounds)

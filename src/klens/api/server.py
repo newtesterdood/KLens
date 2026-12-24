@@ -252,6 +252,8 @@ def _extract_bundle_kpis(bundle: Dict[str, Any]) -> Dict[str, Any]:
     lenses = bundle.get("lenses") if isinstance(bundle.get("lenses"), dict) else {}
     conformal = lenses.get("conformal") if isinstance(lenses.get("conformal"), dict) else {}
     integrity = lenses.get("integrity") if isinstance(lenses.get("integrity"), dict) else {}
+    triad = lenses.get("triad") if isinstance(lenses.get("triad"), dict) else {}
+    spectrum = lenses.get("spectrum") if isinstance(lenses.get("spectrum"), dict) else {}
     last_r = rounds[-1] if rounds and isinstance(rounds[-1], dict) else {}
 
     def _pick(*vals: Any) -> Any:
@@ -261,8 +263,14 @@ def _extract_bundle_kpis(bundle: Dict[str, Any]) -> Dict[str, Any]:
         return None
 
     return {
-        "lambda_2": _pick(summary.get("final_lambda_2"), last_r.get("lambda_2")),
-        "t_cert": _pick(summary.get("final_t_cert"), last_r.get("t_cert")),
+        "lambda_2": _pick(summary.get("final_lambda2"), summary.get("final_lambda_2"), last_r.get("lambda_2")),
+        "t_cert": _pick(
+            summary.get("final_t_cert_koopman"),
+            summary.get("final_t_cert"),
+            last_r.get("t_cert"),
+            triad.get("t_cert"),
+            spectrum.get("t_cert"),
+        ),
         "t_ck": _pick(
             summary.get("final_t_cert_conformal"),
             conformal.get("t_ck"),
@@ -280,12 +288,27 @@ def _extract_bundle_kpis(bundle: Dict[str, Any]) -> Dict[str, Any]:
             summary.get("final_topological_state"),
             last_r.get("topological_state"),
         ),
-        "wf_conf": _pick(summary.get("walk_forward_conf"), last_r.get("walk_forward_conf")),
+        "wf_conf": _pick(
+            summary.get("final_walk_forward_confidence"),
+            summary.get("walk_forward_conf"),
+            last_r.get("walk_forward_conf"),
+        ),
         "rounds_count": len(rounds),
         "speakers_count": len(speakers),
-        "encoder_mode": meta.get("encoder_mode"),
-        "backbone": meta.get("backbone"),
-        "threshold_mode": meta.get("threshold_mode"),
+        "encoder_mode": _pick(
+            meta.get("encoder_mode"),
+            (lenses.get("encoder") or {}).get("encoder_mode") if isinstance(lenses.get("encoder"), dict) else None,
+            (bundle.get("provenance") or {}).get("encoder_mode") if isinstance(bundle.get("provenance"), dict) else None,
+        ),
+        "backbone": _pick(
+            meta.get("backbone"),
+            (lenses.get("encoder") or {}).get("backbone") if isinstance(lenses.get("encoder"), dict) else None,
+            (bundle.get("provenance") or {}).get("backbone") if isinstance(bundle.get("provenance"), dict) else None,
+        ),
+        "threshold_mode": _pick(
+            meta.get("threshold_mode"),
+            (bundle.get("provenance") or {}).get("threshold_mode") if isinstance(bundle.get("provenance"), dict) else None,
+        ),
     }
 
 
@@ -837,13 +860,16 @@ def _analysis_summary_response(bundle: Dict[str, Any]) -> Dict[str, Any]:
     aid = str(bundle.get("analysis_id") or "")
     qid = urllib.parse.quote(aid, safe=":")
     meta = bundle.get("meta") if isinstance(bundle.get("meta"), dict) else {}
+    kpis = _extract_bundle_kpis(bundle)
     return {
         "analysis_id": aid,
         "source_id": bundle.get("source_id"),
         "title": str(meta.get("title") or aid[:16]),
         "domain": str(meta.get("domain") or "dialogue"),
+        "rounds_count": kpis["rounds_count"],
+        "speakers_count": kpis["speakers_count"],
         "summary": meta.get("summary") or {},
-        "metrics": _extract_bundle_kpis(bundle),
+        "metrics": kpis,
         "cli_command": meta.get("cli_command") or "",
         "primary_url": f"/api/v1/analyses/{qid}/journey",
         "bundle_url": f"/api/v1/analyses/{qid}/bundle",
@@ -952,9 +978,12 @@ class _ObservatoryRequestHandler(BaseHTTPRequestHandler):
             safe_name = filename.replace('"', "")
             self.send_header("Content-Disposition", f'attachment; filename="{safe_name}"')
         self.send_header("Connection", "close")
-        self.end_headers()
-        self.wfile.write(payload)
-        self.wfile.flush()
+        try:
+            self.end_headers()
+            self.wfile.write(payload)
+            self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            return
 
     def _send_json(self, status: int, data: Any) -> None:
         body = json.dumps(data, separators=(",", ":"), allow_nan=False, ensure_ascii=False).encode("utf-8")
