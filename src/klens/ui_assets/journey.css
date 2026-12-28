@@ -46,8 +46,9 @@
   -webkit-font-smoothing: antialiased;
 }
 
-.journey-root[hidden] {
-  display: none;
+.journey-root[hidden],
+.journey-root [hidden] {
+  display: none !important;
 }
 
 .journey-root *,
@@ -1171,6 +1172,164 @@
   font-family: var(--j-mono);
   font-size: 0.65rem;
   color: var(--j-ink-muted);
+}
+
+/* Adaptive Detector Panel & Subset Coalition Physics */
+.journey-select {
+  width: 100%;
+  min-block-size: 30px;
+  padding: 0.24rem 0.45rem;
+  border: 1px solid var(--j-rule-strong);
+  background: var(--j-paper);
+  color: var(--j-ink);
+  font-family: var(--j-mono);
+  font-size: 0.72rem;
+}
+
+.journey-det-status {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  padding: 0.48rem 0.55rem;
+  border: 1px solid var(--j-rule);
+  background: var(--j-paper);
+  font-family: var(--j-mono);
+  font-size: 0.68rem;
+}
+
+.journey-det-status-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.journey-det-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.42rem;
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1px solid var(--j-rule-strong);
+  background: var(--j-band);
+  color: var(--j-ink);
+}
+
+.journey-det-pill.is-healthy {
+  border-color: var(--j-sage);
+  background: var(--j-sage-soft);
+  color: var(--j-sage);
+}
+
+.journey-det-pill.is-advisory {
+  border-color: var(--j-ochre);
+  background: var(--j-ochre-soft);
+  color: var(--j-ochre);
+}
+
+.journey-det-pill.is-critical {
+  border-color: var(--j-sienna);
+  background: var(--j-sienna-soft);
+  color: var(--j-sienna);
+}
+
+.journey-det-details {
+  border-top: 1px solid var(--j-rule);
+  padding-top: 0.35rem;
+  font-size: 0.68rem;
+  color: var(--j-ink-soft);
+}
+
+.journey-det-details summary {
+  cursor: pointer;
+  font-family: var(--j-mono);
+  font-size: 0.67rem;
+  color: var(--j-indigo);
+  user-select: none;
+}
+
+.journey-subset-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.32rem;
+}
+
+.journey-subset-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  padding: 0.2rem 0.48rem;
+  border: 1px solid var(--j-rule-strong);
+  background: var(--j-paper);
+  color: var(--j-ink);
+  font-family: var(--j-mono);
+  font-size: 0.7rem;
+  cursor: pointer;
+  user-select: none;
+  accent-color: var(--j-indigo);
+}
+
+.journey-subset-chip:has(input:checked) {
+  border-color: var(--j-indigo);
+  background: var(--j-indigo-soft);
+  color: var(--j-indigo);
+  font-weight: 600;
+}
+
+.journey-subset-chip input[type="checkbox"] {
+  margin: 0;
+  inline-size: 0.85rem;
+  block-size: 0.85rem;
+  cursor: pointer;
+}
+
+@supports not (accent-color: #2f4562) {
+  .journey-subset-chip input[type="checkbox"] {
+    position: absolute;
+    clip-path: inset(50%);
+    overflow: hidden;
+    inline-size: 1px;
+    block-size: 1px;
+  }
+
+  .journey-subset-chip span::before {
+    content: "☐ ";
+  }
+
+  .journey-subset-chip input[type="checkbox"]:checked + span::before {
+    content: "☑ ";
+  }
+}
+
+.journey-subset-badge {
+  display: inline-block;
+  padding: 0.16rem 0.48rem;
+  border: 1px solid var(--j-indigo);
+  background: var(--j-indigo-soft);
+  color: var(--j-indigo);
+  font-family: var(--j-mono);
+  font-size: 0.69rem;
+  font-weight: 600;
+}
+
+.journey-subset-badge.is-alert {
+  border-color: var(--j-sienna);
+  background: var(--j-sienna-soft);
+  color: var(--j-sienna);
+}
+
+.journey-watchlist-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.28rem 0.42rem;
+  border: 1px solid var(--j-rule);
+  background: var(--j-paper);
+  font-family: var(--j-mono);
+  font-size: 0.69rem;
 }
 
 @media (max-width: 1100px) {

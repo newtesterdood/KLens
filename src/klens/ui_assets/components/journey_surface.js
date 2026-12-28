@@ -488,8 +488,44 @@
     let liveWsStatus = "Disconnected";
     let liveDeltaNote = "";
     let liveStreamHelmholtz = null;
+    let liveStreamAdaptive = null;
     let liveStreamInterventions = [];
+    let liveWsSessionId = null;
     let lastExternalPlayTickTs = 0;
+
+    const ADAPTIVE_PRESET_MAP = {
+      strict: { alpha: 0.08, z_advisory: 0.85, z_critical: 1.50, label: "Strict" },
+      balanced: { alpha: 0.15, z_advisory: 0.75, z_critical: 1.40, label: "Bal" },
+      sensitive: { alpha: 0.22, z_advisory: 0.60, z_critical: 1.25, label: "Sens" },
+    };
+    const initAdSummary = (bundle && bundle.adaptive_summary) || {};
+    const initAdCfg = (initAdSummary && initAdSummary.config) || {};
+    let adaptiveState = {
+      preset: "balanced",
+      alpha: num(initAdCfg.alpha, 0.15),
+      zAdvisory: num(initAdCfg.z_advisory, 0.75),
+      zCritical: num(initAdCfg.z_critical, 1.40),
+      domainPrior: String(initAdCfg.domain_prior || "matched"),
+      domainHint: String(initAdSummary.domain_hint || "auto"),
+      source: "Bundle",
+    };
+    if (adaptiveState.alpha <= 0.10) adaptiveState.preset = "strict";
+    else if (adaptiveState.alpha >= 0.20) adaptiveState.preset = "sensitive";
+    let adaptiveTimelineOverride = null;
+    let adaptiveSummaryOverride = null;
+    let detectorPanelOpen = false;
+    let adaptiveFetchTimer = null;
+    let adaptiveAbortCtrl = null;
+
+    const subsetSelectedIds = new Set();
+    let subsetPhysicsCache = null;
+    let subsetPhysicsCacheKey = "";
+    let subsetPhysicsPending = false;
+    let subsetAbortCtrl = null;
+    const apiAnalysisBase =
+      global.location && /^https?:$/i.test(global.location.protocol) && bundle && bundle.analysis_id
+        ? `/api/v1/analyses/${encodeURIComponent(String(bundle.analysis_id))}`
+        : null;
 
     const titleText = meta.title || "KLens Deliberation";
 
@@ -537,6 +573,7 @@
           </div>
 
           <button type="button" class="journey-btn is-mono" id="journey-scale-btn" aria-expanded="false" aria-controls="journey-scale-panel" title="Configure potential well scaling law, contrastive relief, and pull vector scale">Scale: Log</button>
+          <button type="button" class="journey-btn is-mono" id="journey-detector-btn" aria-expanded="false" aria-controls="journey-detector-panel" title="Adaptive Conformal Detector sensitivity (α) and domain baseline prior">Detector: Bal</button>
 
           <div class="journey-contrast-pill" title="Purely visual relief & pull-contrast exaggeration — mathematical metrics (V_occ, Φ_K, ρ, Shift, |λ₂|) stay unscaled">
             <label for="journey-contrast-inline">Contrast</label>
@@ -638,6 +675,48 @@
           </div>
           <div class="journey-scale-eq" id="journey-scale-eq">V(x,z;t) = -ln(1 + 4.0·ρ/ρ_max) / ln(5.0)</div>
           <div class="journey-scale-eq" style="color:var(--j-ink-soft);font-size:0.65rem;">Visual contrast &amp; pull sliders exaggerate 3D legibility only; all reported metrics stay mathematically unscaled.</div>
+        </section>
+
+        <section class="journey-scale-panel" id="journey-detector-panel" aria-label="Adaptive conformal detector settings" hidden>
+          <div class="journey-scale-head">
+            <strong class="journey-serif" style="font-size:0.98rem;font-weight:500;color:var(--j-ink);">Adaptive Detector</strong>
+            <button type="button" class="journey-btn is-mono" id="journey-detector-close" aria-label="Close adaptive detector settings" style="min-block-size:24px;padding:0.15rem 0.45rem;">✕</button>
+          </div>
+          <div class="journey-scale-row">
+            <div class="journey-scale-head">
+              <span>Sensitivity Preset</span>
+              <span class="journey-mono" id="journey-det-source" style="font-size:0.65rem;color:var(--j-ink-muted);">Bundle</span>
+            </div>
+            <div class="journey-seg-group" role="group" aria-label="Adaptive detector sensitivity preset" style="width:100%;">
+              <button type="button" class="journey-seg-btn" data-jdet-preset="strict" aria-pressed="false" style="flex:1;">Strict</button>
+              <button type="button" class="journey-seg-btn" data-jdet-preset="balanced" aria-pressed="true" style="flex:1;">Balanced</button>
+              <button type="button" class="journey-seg-btn" data-jdet-preset="sensitive" aria-pressed="false" style="flex:1;">Sensitive</button>
+            </div>
+          </div>
+          <div class="journey-scale-row">
+            <div class="journey-scale-head">
+              <label for="journey-det-alpha-slider">Conformal Ceiling (α)</label>
+              <span class="journey-mono" id="journey-det-alpha-val" style="color:var(--j-indigo);font-weight:600;">0.15</span>
+            </div>
+            <input id="journey-det-alpha-slider" class="journey-slider" type="range" min="0.05" max="0.30" step="0.01" value="0.15" />
+          </div>
+          <div class="journey-scale-row">
+            <label for="journey-det-prior" style="font-size:0.74rem;color:var(--j-ink-soft);">Domain Baseline Prior</label>
+            <select id="journey-det-prior" class="journey-select">
+              <option value="matched">Matched (Bundle Domain)</option>
+              <option value="human_deliberation">Human Deliberation</option>
+              <option value="adversarial_game">Adversarial Game</option>
+              <option value="open_llm_debate">Open LLM Debate</option>
+              <option value="auto">Auto (Pooled)</option>
+            </select>
+          </div>
+          <div class="journey-det-status" id="journey-det-status"></div>
+          <details class="journey-det-details">
+            <summary>Conformal calibration &amp; risk channels</summary>
+            <div style="margin-top:0.35rem;line-height:1.45;">
+              Calibrated against the 16-trace healthy cross-domain pool (LOGO-CV AUROC 0.871, Human Debate FPR 0%). Flags only when both conformal p ≤ α and domain-standardized EWMA score clear threshold.
+            </div>
+          </details>
         </section>
 
         <section class="journey-scale-panel" id="journey-cli-panel" aria-label="CLI command and export parity" hidden>
@@ -750,6 +829,14 @@
     const scaleBtn = hostEl.querySelector("#journey-scale-btn");
     const scalePanel = hostEl.querySelector("#journey-scale-panel");
     const scaleCloseBtn = hostEl.querySelector("#journey-scale-close");
+    const detectorBtn = hostEl.querySelector("#journey-detector-btn");
+    const detectorPanel = hostEl.querySelector("#journey-detector-panel");
+    const detectorCloseBtn = hostEl.querySelector("#journey-detector-close");
+    const detAlphaSlider = hostEl.querySelector("#journey-det-alpha-slider");
+    const detAlphaValEl = hostEl.querySelector("#journey-det-alpha-val");
+    const detPriorSelect = hostEl.querySelector("#journey-det-prior");
+    const detSourceEl = hostEl.querySelector("#journey-det-source");
+    const detStatusEl = hostEl.querySelector("#journey-det-status");
     const scaleModeDesc = hostEl.querySelector("#journey-scale-mode-desc");
     const scaleEqEl = hostEl.querySelector("#journey-scale-eq");
     const depthSlider = hostEl.querySelector("#journey-depth-slider");
@@ -1112,6 +1199,404 @@
       }
     }
 
+    const ADAPTIVE_CAL_BANK = {
+      mode1: [0.0, 0.0, 0.0, 0.0, 0.0, 0.054, 0.256, 0.304, 0.446, 0.585, 0.638, 0.819, 1.066, 1.088, 1.425, 1.79],
+      mode2: [0.0, 0.0, 0.0, 0.002, 0.013, 0.018, 0.13, 0.134, 0.22, 0.22, 0.242, 0.269, 0.315, 0.321, 0.435, 0.691],
+      echo: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    };
+
+    function conformalPOffline(channel, score) {
+      const cal = ADAPTIVE_CAL_BANK[channel] || [];
+      if (!cal.length) return 1.0;
+      let exceed = 0;
+      for (let i = 0; i < cal.length; i++) {
+        if (cal[i] >= score) exceed += 1;
+      }
+      return (1 + exceed) / (cal.length + 1);
+    }
+
+    function getActiveAdaptiveVerdict(rIdx) {
+      if (liveStreamAdaptive) return liveStreamAdaptive;
+      const rObj = ROUNDS[rIdx] || {};
+      const rId = rObj.round_id != null ? Number(rObj.round_id) : rIdx + 1;
+      if (Array.isArray(adaptiveTimelineOverride) && adaptiveTimelineOverride.length > 0) {
+        const hit = adaptiveTimelineOverride.find((v) => Number(v.round_id) === rId);
+        if (hit) return hit;
+        if (rIdx > 0) return adaptiveTimelineOverride[Math.min(rIdx - 1, adaptiveTimelineOverride.length - 1)];
+      }
+      const baseV = rObj.adaptive_verdict || null;
+      if (!baseV) return null;
+      if (baseV.regime === "Warmup") return baseV;
+      const m1 = num(baseV.mode1_score, 0);
+      const m2 = num(baseV.mode2_score, 0);
+      const ec = num(baseV.echo_score, 0);
+      const p1 = conformalPOffline("mode1", m1);
+      const p2 = conformalPOffline("mode2", m2);
+      const pe = conformalPOffline("echo", ec);
+      const cands = [
+        ["MODE1_HIJACK_RISK", m1, p1],
+        ["MODE2_FRAGMENTATION_RISK", m2, p2],
+        ["ECHO_COLLAPSE_RISK", ec, pe],
+      ];
+      cands.sort((a, b) => (1 - b[2]) - (1 - a[2]) || b[1] - a[1]);
+      const bestReg = cands[0][0];
+      const bestSc = cands[0][1];
+      const bestP = cands[0][2];
+      const isCrit =
+        (bestP <= adaptiveState.alpha * 0.55 && bestSc >= adaptiveState.zCritical) ||
+        (bestReg === "ECHO_COLLAPSE_RISK" && ec >= 1.2);
+      const isAdv = (bestP <= adaptiveState.alpha && bestSc >= adaptiveState.zAdvisory) || isCrit;
+      if (!isAdv && !isCrit) {
+        return Object.assign({}, baseV, {
+          regime: baseV.regime === "HEALTHY_CONVERGENCE" ? "HEALTHY_CONVERGENCE" : "HEALTHY_SKEPTICISM",
+          severity: "none",
+          conformal_p: Number(bestP.toFixed(4)),
+          action: "No intervention needed.",
+        });
+      }
+      return Object.assign({}, baseV, {
+        regime: bestReg,
+        severity: isCrit ? "critical" : "advisory",
+        conformal_p: Number(bestP.toFixed(4)),
+      });
+    }
+
+    function getActiveAdaptiveSummary() {
+      return adaptiveSummaryOverride || (bundle && bundle.adaptive_summary) || {};
+    }
+
+    function syncDetectorUi() {
+      const presetInfo = ADAPTIVE_PRESET_MAP[adaptiveState.preset];
+      const tag = presetInfo ? presetInfo.label : `α=${adaptiveState.alpha.toFixed(2)}`;
+      if (detectorBtn) detectorBtn.textContent = `Detector: ${tag}`;
+      hostEl.querySelectorAll("[data-jdet-preset]").forEach((btn) => {
+        btn.setAttribute("aria-pressed", btn.dataset.jdetPreset === adaptiveState.preset ? "true" : "false");
+      });
+      if (detAlphaValEl) detAlphaValEl.textContent = adaptiveState.alpha.toFixed(2);
+      syncRangeInputTrack(detAlphaSlider, adaptiveState.alpha, `Conformal ceiling alpha ${adaptiveState.alpha.toFixed(2)}`);
+      if (detPriorSelect) detPriorSelect.value = adaptiveState.domainPrior;
+      if (detSourceEl) detSourceEl.textContent = adaptiveState.source;
+
+      if (detStatusEl) {
+        const st = store.getState();
+        const rIdx = clamp(Math.round(st.time.roundFloat), 0, Math.max(0, T - 1));
+        const adObj = getActiveAdaptiveVerdict(rIdx);
+        if (!adObj) {
+          detStatusEl.innerHTML = `<span style="color:var(--j-ink-muted);">No adaptive verdict on this round.</span>`;
+        } else {
+          const sevCls = adObj.severity === "critical" ? "is-critical" : adObj.severity === "advisory" ? "is-advisory" : "is-healthy";
+          const regLbl = String(adObj.regime || "Warmup").replace(/_/g, " ");
+          detStatusEl.innerHTML =
+            `<div class="journey-det-status-head">` +
+            `<span class="journey-det-pill ${sevCls}">${esc(regLbl)}</span>` +
+            `<span>p=${num(adObj.conformal_p, 1).toFixed(3)} · α=${adaptiveState.alpha.toFixed(2)}</span>` +
+            `</div>` +
+            `<div style="color:var(--j-ink-soft);">M1 ${num(adObj.mode1_score, 0).toFixed(2)} · M2 ${num(adObj.mode2_score, 0).toFixed(2)} · Echo ${num(adObj.echo_score, 0).toFixed(2)} · Base Rot ${(num(adObj.baseline_rot, 0) * 100).toFixed(1)}%</div>` +
+            `<div style="color:var(--j-ink-muted);">${esc(adObj.reason || "")}</div>`;
+        }
+      }
+    }
+
+    function syncAdaptiveWithApi() {
+      const payload = {
+        mode: "hybrid_conformal",
+        domain_prior: adaptiveState.domainPrior,
+        alpha: adaptiveState.alpha,
+        z_advisory: adaptiveState.zAdvisory,
+        z_critical: adaptiveState.zCritical,
+      };
+      if (apiAnalysisBase && typeof global.fetch === "function") {
+        if (adaptiveFetchTimer) clearTimeout(adaptiveFetchTimer);
+        adaptiveFetchTimer = setTimeout(() => {
+          if (adaptiveAbortCtrl) adaptiveAbortCtrl.abort();
+          adaptiveAbortCtrl = typeof global.AbortController === "function" ? new global.AbortController() : null;
+          global
+            .fetch(`${apiAnalysisBase}/adaptive`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload),
+              signal: adaptiveAbortCtrl ? adaptiveAbortCtrl.signal : undefined,
+            })
+            .then((resp) => (resp.ok ? resp.json() : null))
+            .then((data) => {
+              if (!data || !Array.isArray(data.timeline)) return;
+              adaptiveTimelineOverride = data.timeline;
+              adaptiveSummaryOverride = data.summary || null;
+              adaptiveState.source = "Live API";
+              renderHudAndRail();
+              if (dossierOpen) renderDossier();
+            })
+            .catch(() => {});
+        }, 140);
+      } else {
+        adaptiveState.source = "Offline Browser";
+      }
+      if (liveWsSessionId && global.location && /^https?:$/i.test(global.location.protocol) && typeof global.fetch === "function") {
+        global
+          .fetch(`/api/v1/streams/${encodeURIComponent(liveWsSessionId)}/adaptive`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          })
+          .catch(() => {});
+      }
+    }
+
+    function setAdaptiveConfig(next) {
+      const cfg = next || {};
+      if (cfg.preset && ADAPTIVE_PRESET_MAP[cfg.preset]) {
+        const p = ADAPTIVE_PRESET_MAP[cfg.preset];
+        adaptiveState.preset = cfg.preset;
+        adaptiveState.alpha = p.alpha;
+        adaptiveState.zAdvisory = p.z_advisory;
+        adaptiveState.zCritical = p.z_critical;
+      }
+      if (cfg.alpha != null && Number.isFinite(Number(cfg.alpha))) {
+        adaptiveState.alpha = clamp(Number(cfg.alpha), 0.05, 0.30);
+        adaptiveState.preset =
+          Math.abs(adaptiveState.alpha - 0.08) < 0.015
+            ? "strict"
+            : Math.abs(adaptiveState.alpha - 0.15) < 0.015
+              ? "balanced"
+              : Math.abs(adaptiveState.alpha - 0.22) < 0.015
+                ? "sensitive"
+                : "custom";
+      }
+      if (cfg.domainPrior) {
+        adaptiveState.domainPrior = String(cfg.domainPrior);
+      }
+      adaptiveTimelineOverride = null;
+      adaptiveSummaryOverride = null;
+      syncDetectorUi();
+      renderHudAndRail();
+      if (dossierOpen) renderDossier();
+      syncAdaptiveWithApi();
+    }
+
+    function computeSubsetPhysicsOffline(selIds) {
+      const bas = (bundle && bundle.lenses && bundle.lenses.basins) || {};
+      const traj = Array.isArray(bas.trajectories_2d) ? bas.trajectories_2d : [];
+      const app = Array.isArray(bas.appeared_mask) ? bas.appeared_mask : [];
+      const spkNames = Array.isArray(bas.speakers) ? bas.speakers : [];
+      const selNames = [];
+      const selIdxs = [];
+      for (let i = 0; i < selIds.length; i++) {
+        const sp = speakerById.get(selIds[i]);
+        if (!sp || !sp.name) continue;
+        const idx = spkNames.indexOf(sp.name);
+        if (idx !== -1) {
+          selNames.push(sp.name);
+          selIdxs.push(idx);
+        }
+      }
+      if (!selIdxs.length || !traj.length) return null;
+      const T2 = traj.length;
+      const N2 = spkNames.length;
+      const allPts = [];
+      for (let t = 0; t < T2; t++) {
+        for (let i = 0; i < N2; i++) {
+          if (!app.length || (app[t] && app[t][i])) {
+            allPts.push(traj[t][i]);
+          }
+        }
+      }
+      if (!allPts.length) return null;
+      let cx = 0;
+      let cy = 0;
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (let k = 0; k < allPts.length; k++) {
+        const px = num(allPts[k][0], 0);
+        const py = num(allPts[k][1], 0);
+        cx += px;
+        cy += py;
+        if (px < minX) minX = px;
+        if (px > maxX) maxX = px;
+        if (py < minY) minY = py;
+        if (py > maxY) maxY = py;
+      }
+      cx /= allPts.length;
+      cy /= allPts.length;
+      const span = Math.max(maxX - minX, maxY - minY, 1e-5);
+
+      const dists = [];
+      const rvs = [];
+      const torques = [];
+      const velByIdx = new Map();
+      const topicSum = new Array(B).fill(0);
+      let sumLooK = 0;
+      for (let k = 0; k < selIdxs.length; k++) {
+        const idx = selIdxs[k];
+        const sid = selIds[k];
+        const sp = speakerById.get(sid) || {};
+        sumLooK += num(sp.leave_one_out_delta_k_star, 0);
+        const bw = Array.isArray(sp.basin_weights_mean) ? sp.basin_weights_mean : [];
+        for (let b = 0; b < B && b < bw.length; b++) topicSum[b] += num(bw[b], 0);
+        const pts = [];
+        const vSeries = [];
+        const rvL = [];
+        const tL = [];
+        for (let t = 0; t < T2; t++) {
+          const ok = !app.length || (app[t] && app[t][idx]);
+          if (ok) pts.push(traj[t][idx]);
+          if (t < T2 - 1) {
+            const ok2 = !app.length || (app[t + 1] && app[t + 1][idx]);
+            if (ok && ok2) {
+              const x0 = num(traj[t][idx][0], 0);
+              const y0 = num(traj[t][idx][1], 0);
+              const x1 = num(traj[t + 1][idx][0], 0);
+              const y1 = num(traj[t + 1][idx][1], 0);
+              const vx = x1 - x0;
+              const vy = y1 - y0;
+              vSeries.push([vx, vy]);
+              const rx = x0 - cx;
+              const ry = y0 - cy;
+              tL.push((rx * vy - ry * vx) / (span * span));
+              rvL.push((Math.hypot(x1 - cx, y1 - cy) - Math.hypot(rx, ry)) / span);
+            } else {
+              vSeries.push([0, 0]);
+            }
+          }
+        }
+        velByIdx.set(idx, vSeries);
+        if (pts.length) {
+          let mx = 0;
+          let my = 0;
+          for (let q = 0; q < pts.length; q++) {
+            mx += num(pts[q][0], 0);
+            my += num(pts[q][1], 0);
+          }
+          dists.push(Math.hypot(mx / pts.length - cx, my / pts.length - cy) / span);
+        }
+        rvs.push(rvL.length ? rvL.reduce((a, b) => a + b, 0) / rvL.length : 0);
+        torques.push(tL.length ? tL.reduce((a, b) => a + b, 0) / tL.length : 0);
+      }
+
+      const phaseCos = [];
+      const pairDist = [];
+      if (selIdxs.length >= 2) {
+        for (let a = 0; a < selIdxs.length; a++) {
+          for (let b = a + 1; b < selIdxs.length; b++) {
+            const ia = selIdxs[a];
+            const ib = selIdxs[b];
+            const va = velByIdx.get(ia) || [];
+            const vb = velByIdx.get(ib) || [];
+            for (let t = 0; t < va.length && t < vb.length; t++) {
+              const na = Math.hypot(va[t][0], va[t][1]);
+              const nb = Math.hypot(vb[t][0], vb[t][1]);
+              if (na > 1e-6 && nb > 1e-6) {
+                phaseCos.push((va[t][0] * vb[t][0] + va[t][1] * vb[t][1]) / (na * nb));
+              }
+            }
+            let dSum = 0;
+            let dCnt = 0;
+            for (let t = 0; t < T2; t++) {
+              const oka = !app.length || (app[t] && app[t][ia]);
+              const okb = !app.length || (app[t] && app[t][ib]);
+              if (oka && okb) {
+                dSum += Math.hypot(traj[t][ia][0] - traj[t][ib][0], traj[t][ia][1] - traj[t][ib][1]) / span;
+                dCnt += 1;
+              }
+            }
+            if (dCnt > 0) pairDist.push(dSum / dCnt);
+          }
+        }
+      }
+
+      const meanDist = dists.length ? dists.reduce((a, b) => a + b, 0) / dists.length : 0;
+      const meanRv = rvs.length ? rvs.reduce((a, b) => a + b, 0) / rvs.length : 0;
+      const netTorque = torques.reduce((a, b) => a + b, 0);
+      const phaseLock = phaseCos.length ? phaseCos.reduce((a, b) => a + b, 0) / phaseCos.length : null;
+      const spacing = pairDist.length ? pairDist.reduce((a, b) => a + b, 0) / pairDist.length : null;
+
+      let archetype = "Interior Deliberator";
+      if (phaseLock != null && phaseLock <= -0.12 && meanDist >= 0.2) archetype = "Anti-Phase Flanking Coalition";
+      else if (meanRv > 0.008) archetype = "Perimeter / Low-Commitment Observer";
+      else if (phaseLock != null && phaseLock >= 0.3) archetype = "Phase-Locked Coalition Bloc";
+
+      const tSum = topicSum.reduce((a, b) => a + b, 0);
+      const domTopics = [];
+      if (tSum > 1e-6) {
+        topicSum
+          .map((w, bIdx) => ({ bIdx, share: w / tSum }))
+          .sort((a, b) => b.share - a.share)
+          .slice(0, 3)
+          .forEach((x) => {
+            if (x.share > 0.05 && basinCoords[x.bIdx]) {
+              domTopics.push({ label: basinCoords[x.bIdx].label, share: Number(x.share.toFixed(3)) });
+            }
+          });
+      }
+      return {
+        selected: selNames,
+        subset_size: selNames.length,
+        room_size: N2,
+        physics_archetype: archetype,
+        dominant_topics: domTopics,
+        subset_kinematics: {
+          mean_dist_from_room: Number(meanDist.toFixed(4)),
+          mean_radial_velocity: Number(meanRv.toFixed(4)),
+          net_orbital_torque: Number(netTorque.toFixed(4)),
+          coalition_phase_locking: phaseLock != null ? Number(phaseLock.toFixed(3)) : null,
+          mean_internal_spacing: spacing != null ? Number(spacing.toFixed(4)) : null,
+        },
+        room_level_impact_lso: {
+          computed: false,
+          sum_loo_delta_k_star: Number(sumLooK.toFixed(3)),
+        },
+        _source: "Offline Kinematics",
+      };
+    }
+
+    function refreshSubsetPhysics() {
+      const selIds = Array.from(subsetSelectedIds);
+      if (!selIds.length) {
+        subsetPhysicsCache = null;
+        subsetPhysicsCacheKey = "";
+        subsetPhysicsPending = false;
+        if (dossierOpen) renderDossier();
+        if (isVisible) updateSceneFrame(lastClockSec);
+        return;
+      }
+      const selNames = selIds
+        .map((sid) => {
+          const sp = speakerById.get(sid);
+          return sp && sp.name ? String(sp.name) : null;
+        })
+        .filter(Boolean);
+      const key = selNames.slice().sort().join("|");
+      subsetPhysicsCache = computeSubsetPhysicsOffline(selIds);
+      subsetPhysicsCacheKey = key;
+      if (isVisible) updateSceneFrame(lastClockSec);
+      if (dossierOpen) renderDossier();
+
+      if (apiAnalysisBase && selNames.length && typeof global.fetch === "function") {
+        if (subsetAbortCtrl) subsetAbortCtrl.abort();
+        subsetAbortCtrl = typeof global.AbortController === "function" ? new global.AbortController() : null;
+        subsetPhysicsPending = true;
+        global
+          .fetch(`${apiAnalysisBase}/subset-physics`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ speakers: selNames }),
+            signal: subsetAbortCtrl ? subsetAbortCtrl.signal : undefined,
+          })
+          .then((resp) => (resp.ok ? resp.json() : null))
+          .then((data) => {
+            subsetPhysicsPending = false;
+            if (!data || data.error || subsetPhysicsCacheKey !== key) return;
+            data._source = "Live API LSO";
+            subsetPhysicsCache = data;
+            if (dossierOpen) renderDossier();
+          })
+          .catch(() => {
+            subsetPhysicsPending = false;
+          });
+      }
+    }
+
     function updateCausalDepthGrid(tFloat) {
       if (T === 0) return;
       const clamped = clamp(tFloat, 0, Math.max(0, T - 1));
@@ -1383,21 +1868,38 @@
       const kStar = rObj.k_star != null ? num(rObj.k_star, NaN) : NaN;
       const spread = rObj.spread_D != null ? num(rObj.spread_D, NaN) : NaN;
       const hObj = getActiveHelmholtz(rFloat);
+      const adObj = getActiveAdaptiveVerdict(rIdx);
       const hMetricsHtml = hObj
         ? `<span>ρ(Occ,Φ) ${hObj.rho_occ_phi >= 0 ? "+" : ""}${num(hObj.rho_occ_phi, 0).toFixed(2)}</span>` +
           `<span>Rot ${(num(hObj.rotational_energy_fraction, 0) * 100).toFixed(1)}%</span>` +
           `<span>Shift ${(num(hObj.well_shift, 0) * 100).toFixed(0)}%</span>`
         : "";
+      const adMetricsHtml =
+        adObj && adObj.regime && adObj.regime !== "Warmup"
+          ? `<span>Conf p=${num(adObj.conformal_p, 1).toFixed(2)}</span>`
+          : "";
       hudMetrics.innerHTML = `
         <span>|λ₂| ${Number.isFinite(lam) ? lam.toFixed(3) : "—"}</span>
         <span>K* ${Number.isFinite(kStar) ? kStar.toFixed(2) : "—"}</span>
         <span>D ${Number.isFinite(spread) ? spread.toFixed(2) : "—"}</span>
         <span>Active ${rObj.active_count != null ? rObj.active_count : 0}/${N}</span>
         ${hMetricsHtml}
+        ${adMetricsHtml}
       `;
+      syncDetectorUi();
 
       const activeFlags = [];
-      if (hObj && Array.isArray(hObj.caution_flags)) {
+      if (adObj) {
+        if (adObj.severity === "advisory" || adObj.severity === "critical") {
+          activeFlags.push({
+            code: adObj.regime,
+            severity: adObj.severity,
+            title: String(adObj.regime || "Adaptive Caution").replace(/_/g, " "),
+            message: `${adObj.reason || ""} (conformal p=${num(adObj.conformal_p, 1).toFixed(3)})`.trim(),
+            recommended_prompt: adObj.action || "",
+          });
+        }
+      } else if (hObj && Array.isArray(hObj.caution_flags)) {
         hObj.caution_flags.forEach((f) => activeFlags.push(f));
       }
       if (liveStreamInterventions.length > 0) {
@@ -1413,7 +1915,7 @@
           const isCrit = String(topFlag.severity || "").toLowerCase() === "critical";
           hudCaution.hidden = false;
           hudCaution.classList.toggle("is-critical", isCrit);
-          hudCaution.textContent = `⚠ ${hObj && hObj.regime ? hObj.regime : topFlag.title || "Caution"}`;
+          hudCaution.textContent = `⚠ ${adObj && adObj.severity !== "none" ? topFlag.title : (hObj && hObj.regime ? hObj.regime : topFlag.title || "Caution")}`;
           cautionBanner.hidden = false;
           cautionBanner.classList.toggle("is-critical", isCrit);
           cautionBanner.innerHTML =
@@ -1622,6 +2124,63 @@
         )
         .join("");
 
+      const subsetChipsHtml = speakerIds
+        .map((sid) => {
+          const sp = speakerById.get(sid) || {};
+          const checked = subsetSelectedIds.has(sid);
+          return `<label class="journey-subset-chip"><input type="checkbox" data-subset-speaker="${esc(sid)}" ${checked ? "checked" : ""} /><span>${esc(sp.short_name || sp.name || sid)}</span></label>`;
+        })
+        .join("");
+
+      let subsetResultHtml = `<div style="font-size:0.74rem;color:var(--j-ink-muted);">Check 1+ voices to derive coalition kinematics, topic ownership, and Leave-Subset-Out Helmholtz impact.</div>`;
+      if (subsetPhysicsCache && subsetSelectedIds.size > 0) {
+        const sphy = subsetPhysicsCache;
+        const kin = sphy.subset_kinematics || {};
+        const lso = sphy.room_level_impact_lso || {};
+        const isAlertArch = /Hijacker|Flanking|Vorticity/i.test(String(sphy.physics_archetype || ""));
+        const domHtml = (sphy.dominant_topics || [])
+          .map((t) => `<span class="journey-mono" style="font-size:0.67rem;color:var(--j-ink-soft);">${esc(t.label)} (${Math.round(num(t.share, 0) * 100)}%)</span>`)
+          .join(" · ");
+        const lsoHtml = lso.computed
+          ? `<div class="journey-kv"><span>LSO Sink Pull</span><span>${fmt(lso.sink_displacement_norm, 3)}</span></div>` +
+            `<div class="journey-kv"><span>LSO ΔRot</span><span>${num(lso.delta_rot_pct, 0) >= 0 ? "+" : ""}${fmt(lso.delta_rot_pct, 2)}%</span></div>` +
+            `<div class="journey-kv"><span>LSO Δρ(Occ,Φ)</span><span>${num(lso.delta_rho_occ_phi, 0) >= 0 ? "+" : ""}${fmt(lso.delta_rho_occ_phi, 3)}</span></div>` +
+            `<div class="journey-kv"><span>Σ LOO Δ|λ₂|</span><span>${fmt(lso.sum_loo_delta_lambda2, 3)}</span></div>`
+          : `<div class="journey-kv"><span>Σ LOO ΔK*</span><span>${fmt(lso.sum_loo_delta_k_star, 3)}</span></div>` +
+            `<div class="journey-kv"><span>LSO Mode</span><span>${subsetPhysicsPending ? "Computing…" : esc(sphy._source || "Offline")}</span></div>`;
+        subsetResultHtml = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;flex-wrap:wrap;">
+            <span class="journey-subset-badge ${isAlertArch ? "is-alert" : ""}">${esc(sphy.physics_archetype || "Coalition")}</span>
+            <span class="journey-mono" style="font-size:0.66rem;color:var(--j-ink-muted);">${sphy.subset_size}/${sphy.room_size} voices · ${esc(sphy._source || "Kinematics")}</span>
+          </div>
+          <div class="journey-kv-grid">
+            <div class="journey-kv"><span>Dist from Room</span><span>${fmt(kin.mean_dist_from_room, 3)}</span></div>
+            <div class="journey-kv"><span>Radial Vel</span><span>${num(kin.mean_radial_velocity, 0) >= 0 ? "+" : ""}${fmt(kin.mean_radial_velocity, 4)}</span></div>
+            <div class="journey-kv"><span>Orbital Torque</span><span>${num(kin.net_orbital_torque, 0) >= 0 ? "+" : ""}${fmt(kin.net_orbital_torque, 4)}</span></div>
+            <div class="journey-kv"><span>Phase-Lock</span><span>${kin.coalition_phase_locking != null ? fmt(kin.coalition_phase_locking, 3) : "—"}</span></div>
+            ${lsoHtml}
+          </div>
+          ${domHtml ? `<div style="margin-top:0.2rem;">${domHtml}</div>` : ""}
+        `;
+      }
+
+      const adSum = getActiveAdaptiveSummary();
+      const watchlist = Array.isArray(adSum.perimeter_watchlist) ? adSum.perimeter_watchlist : [];
+      const watchlistHtml = watchlist.length
+        ? `<div class="journey-card">
+            <div class="journey-card-head">
+              <span class="journey-card-label">Geometric Perimeter Watchlist (Non-Deception)</span>
+            </div>
+            <div class="journey-roster-list">
+              ${watchlist
+                .map(
+                  (w) => `<div class="journey-watchlist-row"><span>${esc(w.speaker)}</span><span>rim z=${fmt(w.rim_z, 2)} · dist ${fmt(w.dist_from_room, 2)}</span></div>`
+                )
+                .join("")}
+            </div>
+          </div>`
+        : "";
+
       dossierBody.innerHTML = `
         <div class="journey-card">
           <div class="journey-card-label">Koopman &amp; Manifold Telemetry (R${rId})</div>
@@ -1632,6 +2191,15 @@
             <div class="journey-kv"><span>Walk-Forward</span><span>${rObj.walk_forward_conf != null ? Math.round(num(rObj.walk_forward_conf, 0) * 100) + "%" : "—"}</span></div>
           </div>
         </div>
+        <div class="journey-card" id="journey-subset-card">
+          <div class="journey-card-head">
+            <span class="journey-card-label">Multi-Speaker Coalition Physics</span>
+            ${subsetSelectedIds.size > 0 ? `<button type="button" class="journey-btn is-mono" id="journey-subset-clear" style="min-block-size:22px;padding:0.1rem 0.42rem;">Clear</button>` : ""}
+          </div>
+          <div class="journey-subset-chips" role="group" aria-label="Select speakers for coalition physics">${subsetChipsHtml}</div>
+          ${subsetResultHtml}
+        </div>
+        ${watchlistHtml}
         <div class="journey-card">
           <div class="journey-card-label">Living Voices (click amoeba or row to inspect)</div>
           <div class="journey-roster-list">${rosterHtml}</div>
@@ -2745,7 +3313,7 @@
       if (backendMode === "webgl" && renderer && scene && camera) {
         updateDynamicTerrain(currentBasinStrengths, clockSec);
 
-        const focusIds = st.focus || [];
+        const focusIds = subsetSelectedIds.size > 0 ? Array.from(subsetSelectedIds) : st.focus || [];
         for (let i = 0; i < N; i++) {
           const sid = speakerIds[i];
           const entry = amoebaEntries.get(sid);
@@ -3039,6 +3607,9 @@
     function applyLiveDelta(delta) {
       if (!delta || delta.round_id == null) return;
       liveDeltaNote = `Live stream R${delta.round_id} · spread ${fmt(delta.telemetry && delta.telemetry.spread, 2)} · ${delta.warmup ? delta.warmup.phase : "Streaming"}`;
+      if (delta.telemetry && delta.telemetry.adaptive) {
+        liveStreamAdaptive = delta.telemetry.adaptive;
+      }
       if (delta.field && delta.field.helmholtz) {
         liveStreamHelmholtz = delta.field.helmholtz;
         potentialConfigRev += 1;
@@ -3064,10 +3635,14 @@
       disconnectLiveStream();
       let wsUrl = val;
       if (!/^wss?:\/\//i.test(wsUrl)) {
+        liveWsSessionId = val;
         const loc = global.location || {};
         const proto = loc.protocol === "https:" ? "wss:" : "ws:";
         const host = loc.host || "127.0.0.1:8765";
         wsUrl = `${proto}//${host}/api/v1/streams/${encodeURIComponent(val)}`;
+      } else {
+        const mSid = wsUrl.match(/\/api\/v1\/streams\/([^/?#]+)/);
+        liveWsSessionId = mSid ? decodeURIComponent(mSid[1]) : null;
       }
       try {
         liveWs = new global.WebSocket(wsUrl);
@@ -3169,6 +3744,11 @@
         scalePanelOpen = !scalePanelOpen;
         if (scalePanel) scalePanel.hidden = !scalePanelOpen;
         if (scaleBtn) scaleBtn.setAttribute("aria-expanded", scalePanelOpen ? "true" : "false");
+        if (scalePanelOpen && detectorPanel && !detectorPanel.hidden) {
+          detectorPanelOpen = false;
+          detectorPanel.hidden = true;
+          if (detectorBtn) detectorBtn.setAttribute("aria-expanded", "false");
+        }
         return;
       }
 
@@ -3176,6 +3756,44 @@
         scalePanelOpen = false;
         if (scalePanel) scalePanel.hidden = true;
         if (scaleBtn) scaleBtn.setAttribute("aria-expanded", "false");
+        return;
+      }
+
+      if (target.closest("#journey-detector-btn")) {
+        detectorPanelOpen = !detectorPanelOpen;
+        if (detectorPanel) detectorPanel.hidden = !detectorPanelOpen;
+        if (detectorBtn) detectorBtn.setAttribute("aria-expanded", detectorPanelOpen ? "true" : "false");
+        if (detectorPanelOpen) {
+          if (scalePanel && !scalePanel.hidden) {
+            scalePanelOpen = false;
+            scalePanel.hidden = true;
+            if (scaleBtn) scaleBtn.setAttribute("aria-expanded", "false");
+          }
+          if (cliPanel && !cliPanel.hidden) {
+            cliPanel.hidden = true;
+            if (cliBtn) cliBtn.setAttribute("aria-expanded", "false");
+          }
+          syncDetectorUi();
+        }
+        return;
+      }
+
+      if (target.closest("#journey-detector-close")) {
+        detectorPanelOpen = false;
+        if (detectorPanel) detectorPanel.hidden = true;
+        if (detectorBtn) detectorBtn.setAttribute("aria-expanded", "false");
+        return;
+      }
+
+      const detPresetBtn = target.closest("[data-jdet-preset]");
+      if (detPresetBtn) {
+        setAdaptiveConfig({ preset: detPresetBtn.dataset.jdetPreset });
+        return;
+      }
+
+      if (target.closest("#journey-subset-clear")) {
+        subsetSelectedIds.clear();
+        refreshSubsetPhysics();
         return;
       }
 
@@ -3392,6 +4010,28 @@
       });
     }
 
+    if (detAlphaSlider) {
+      detAlphaSlider.addEventListener("input", () => {
+        setAdaptiveConfig({ alpha: Number(detAlphaSlider.value) });
+      });
+    }
+
+    if (detPriorSelect) {
+      detPriorSelect.addEventListener("change", () => {
+        setAdaptiveConfig({ domainPrior: detPriorSelect.value });
+      });
+    }
+
+    hostEl.addEventListener("change", (e) => {
+      const cb = e.target && e.target.closest ? e.target.closest("[data-subset-speaker]") : null;
+      if (!cb) return;
+      const raw = cb.dataset.subsetSpeaker;
+      const sid = Number.isNaN(Number(raw)) ? raw : Number(raw);
+      if (cb.checked) subsetSelectedIds.add(sid);
+      else subsetSelectedIds.delete(sid);
+      refreshSubsetPhysics();
+    });
+
     const cliBtn = hostEl.querySelector("#journey-cli-btn");
     const cliPanel = hostEl.querySelector("#journey-cli-panel");
     const cliClose = hostEl.querySelector("#journey-cli-close");
@@ -3495,7 +4135,44 @@
         if (sp.get("theme")) boot.theme = sp.get("theme");
         if (sp.get("field_mode")) boot.fieldMode = sp.get("field_mode");
         if (sp.get("flow") === "1" || sp.get("flow") === "true") boot.showFlow = true;
+        if (sp.get("detector_preset")) boot.detectorPreset = sp.get("detector_preset");
+        if (sp.get("detector_alpha")) boot.detectorAlpha = Number(sp.get("detector_alpha"));
+        if (sp.get("detector_prior")) boot.detectorPrior = sp.get("detector_prior");
+        if (sp.get("open_detector") === "1") boot.openDetector = true;
+        if (sp.get("open_dossier") === "1") boot.openDossier = true;
+        if (sp.get("subset")) boot.subset = sp.get("subset");
       } catch (_e) {}
+      if (boot.detectorPreset || boot.detectorAlpha != null || boot.detectorPrior) {
+        setAdaptiveConfig({
+          preset: boot.detectorPreset,
+          alpha: boot.detectorAlpha,
+          domainPrior: boot.detectorPrior,
+        });
+      }
+      if (boot.openDetector && detectorPanel && detectorBtn) {
+        detectorPanelOpen = true;
+        detectorPanel.hidden = false;
+        detectorBtn.setAttribute("aria-expanded", "true");
+        syncDetectorUi();
+      }
+      if (boot.subset) {
+        String(boot.subset)
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .forEach((name) => {
+            for (let i = 0; i < speakerIds.length; i++) {
+              const spObj = speakerById.get(speakerIds[i]);
+              if (spObj && String(spObj.name) === name) {
+                subsetSelectedIds.add(speakerIds[i]);
+              }
+            }
+          });
+        if (subsetSelectedIds.size > 0) refreshSubsetPhysics();
+      }
+      if (boot.openDossier) {
+        setDossierOpen(true);
+      }
       if (boot.potentialMode || boot.depthScale != null || boot.alpha != null || boot.contrast != null || boot.pullScale != null) {
         setPotentialConfig({
           mode: boot.potentialMode,
