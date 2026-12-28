@@ -203,5 +203,24 @@ class AlertMonitor:
                     )
                 )
 
+        if self.config.alert_on_adaptive_regime and metrics.adaptive_severity in ("advisory", "critical"):
+            lvl = AlertLevel.CRITICAL if metrics.adaptive_severity == "critical" else AlertLevel.WARNING
+            code = metrics.adaptive_regime or "ADAPTIVE_REGIME_RISK"
+            p_tag = (
+                f" [conformal p={metrics.adaptive_conformal_p:.3f}]"
+                if metrics.adaptive_conformal_p is not None
+                else ""
+            )
+            msg = f"{metrics.adaptive_reason or code}{p_tag}"
+            alerts.append(
+                Alert(
+                    level=lvl,
+                    code=code,
+                    message=msg,
+                    round_id=r_id,
+                    metric_value=metrics.adaptive_conformal_p,
+                )
+            )
+
         self.history.append(metrics)
         return alerts

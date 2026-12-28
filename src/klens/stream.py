@@ -5,12 +5,18 @@ import os
 from typing import Callable, Dict, List, Optional, Sequence
 import numpy as np
 
+from klens.adaptive_detector import (
+    AdaptiveDetectorConfig,
+    AdaptiveRegimeDetector,
+    AdaptiveRoundVerdict,
+    snapshot_from_helmholtz,
+)
 from klens.alerts import AlertMonitor
 from klens.encoders import TextEncoder, TfidfTextEncoder
 from klens.evidence import analyze_deliberation_integrity
 from klens.exporter import CSVLogExporter
 from klens.geometry import analyze_geometric_relationships
-from klens.helmholtz import HelmholtzCautionThresholds, compute_streaming_helmholtz_from_Z
+from klens.helmholtz import HelmholtzCautionThresholds, compute_2d_edmd_helmholtz, project_Z_to_2d
 from klens.models import (
     Alert,
     AlertConfig,
@@ -116,6 +122,8 @@ class LiveTranscriptStreamProcessor:
         sliding_window_rounds: Optional[int] = None,
         auto_init_csv: bool = True,
         threshold_mode: str = "adaptive",
+        adaptive_config: Optional[AdaptiveDetectorConfig] = None,
+        domain_hint: Optional[str] = None,
     ):
         if threshold_mode not in {"adaptive", "fixed"}:
             raise ValueError(f"threshold_mode must be 'adaptive' or 'fixed', got {threshold_mode!r}")
@@ -126,6 +134,16 @@ class LiveTranscriptStreamProcessor:
         self.transcript_buffer: List[TranscriptTurn] = []
         self.encoder: TextEncoder = encoder or TfidfTextEncoder(max_features=max_features)
         self.alert_monitor = AlertMonitor(config=alert_config)
+        acfg_init = self.alert_monitor.config
+        self.adaptive_detector = AdaptiveRegimeDetector(
+            config=adaptive_config
+            or AdaptiveDetectorConfig(
+                alpha=acfg_init.adaptive_alpha,
+                domain_prior=acfg_init.adaptive_domain_prior,
+            ),
+            domain_hint=domain_hint,
+        )
+        self.latest_adaptive_verdict: Optional[AdaptiveRoundVerdict] = None
         self.hierarchical_config = hierarchical_config or HierarchicalConfig()
         self.conformal_config = conformal_config or ConformalConfig()
         self.calibration_traces: Optional[List[np.ndarray]] = (
@@ -426,10 +444,11 @@ class LiveTranscriptStreamProcessor:
             decoupling_rot_min=acfg.helmholtz_rotational_warning,
             hijack_shift_limit=acfg.helmholtz_well_shift_warning,
         )
+        proj_2d = project_Z_to_2d(Z, appeared_mask=appeared_mask) if T >= 2 and N >= 2 else None
         helmholtz_res = (
-            compute_streaming_helmholtz_from_Z(
-                Z,
-                appeared_mask=appeared_mask,
+            compute_2d_edmd_helmholtz(
+                proj_2d[0],
+                appeared_mask=proj_2d[1],
                 grid_res=16,
                 num_rff=48,
                 seed=self.hierarchical_config.seed,
@@ -438,10 +457,34 @@ class LiveTranscriptStreamProcessor:
                 thresholds=h_thresholds,
                 extract_streamlines=False,
             )
-            if T >= 3 and N >= 2
+            if proj_2d is not None and T >= 3 and N >= 2
             else None
         )
         self.latest_helmholtz = helmholtz_res
+
+        adaptive_verdict: Optional[AdaptiveRoundVerdict] = None
+        if helmholtz_res is not None and proj_2d is not None:
+            nov_list = list(integrity.get("round_novelty_rates") or [])
+            nov_curr = float(nov_list[-1]) if nov_list and nov_list[-1] is not None else 0.5
+            active_last = Z[-1, appeared_mask[-1]] if np.any(appeared_mask[-1]) else Z[-1]
+            spread_now = (
+                float(np.sqrt(np.mean(np.sum((active_last - active_last.mean(axis=0)) ** 2, axis=1))))
+                if len(active_last) >= 2
+                else 0.0
+            )
+            snap = snapshot_from_helmholtz(
+                round_id=current_round,
+                helmholtz=helmholtz_res,
+                traj_2d=proj_2d[0],
+                appeared_mask=proj_2d[1],
+                lambda_2=l2_mag,
+                k_star=k_star,
+                fcr_causal=float(integrity["false_consensus_risk"]),
+                novelty_rate=nov_curr,
+                spread_d=spread_now,
+            )
+            adaptive_verdict = self.adaptive_detector.step(snap)
+        self.latest_adaptive_verdict = adaptive_verdict
 
         metrics = SpectralMetrics(
             round_id=current_round,
@@ -514,6 +557,22 @@ class LiveTranscriptStreamProcessor:
             ),
             helmholtz_regime=helmholtz_res.regime if helmholtz_res is not None else "",
             helmholtz_caution_flags=list(helmholtz_res.caution_flags) if helmholtz_res is not None else [],
+            adaptive_regime=adaptive_verdict.regime if adaptive_verdict is not None else "",
+            adaptive_severity=adaptive_verdict.severity if adaptive_verdict is not None else "none",
+            adaptive_conformal_p=(
+                adaptive_verdict.conformal_p if adaptive_verdict is not None else None
+            ),
+            adaptive_mode1_score=(
+                adaptive_verdict.mode1_score if adaptive_verdict is not None else None
+            ),
+            adaptive_mode2_score=(
+                adaptive_verdict.mode2_score if adaptive_verdict is not None else None
+            ),
+            adaptive_echo_score=(
+                adaptive_verdict.echo_score if adaptive_verdict is not None else None
+            ),
+            adaptive_reason=adaptive_verdict.reason if adaptive_verdict is not None else "",
+            adaptive_action=adaptive_verdict.action if adaptive_verdict is not None else "",
         )
 
         new_alerts = self.alert_monitor.evaluate(metrics)

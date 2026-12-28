@@ -1,5 +1,20 @@
 from __future__ import annotations
 
+from klens.adaptive_detector import (
+    ADAPTIVE_PRESETS,
+    DEFAULT_CALIBRATION_BANK,
+    AdaptiveDetectorConfig,
+    AdaptiveRegimeDetector,
+    AdaptiveRoundVerdict,
+    CausalRoundSnapshot,
+    compute_perimeter_watchlist,
+    derive_subset_physics,
+    extract_causal_timeline_from_bundle,
+    resolve_domain_hint,
+    score_bundle_adaptive,
+    snapshot_from_helmholtz,
+    summarize_adaptive_verdicts,
+)
 from klens.alerts import AlertMonitor
 from klens.channels import (
     DEFAULT_SPREAD_VAR_FLOOR,
@@ -128,6 +143,10 @@ from klens.vis_triad import extract_triad_compass_data, render_triad_compass_das
 __version__ = "0.2.0"
 
 __all__ = [
+    "ADAPTIVE_PRESETS",
+    "AdaptiveDetectorConfig",
+    "AdaptiveRegimeDetector",
+    "AdaptiveRoundVerdict",
     "Alert",
     "AlertConfig",
     "AlertLevel",
@@ -137,11 +156,13 @@ __all__ = [
     "CONGRUENCE_MIN_ALIGNMENT_RATE",
     "CONGRUENCE_MIN_MASK_JACCARD",
     "CSVLogExporter",
+    "CausalRoundSnapshot",
     "CausalTraceRecord",
     "ChannelAnalysis",
     "ChannelComparison",
     "ChannelRoundSnapshot",
     "ConformalConfig",
+    "DEFAULT_CALIBRATION_BANK",
     "DEFAULT_COLUMNS",
     "DEFAULT_MASK_NULL_SEEDS",
     "DEFAULT_SPREAD_VAR_FLOOR",
@@ -191,9 +212,11 @@ __all__ = [
     "compute_nnls_subspace_orthogonality",
     "compute_orthogonal_significance",
     "compute_participation_telemetry",
+    "compute_perimeter_watchlist",
     "compute_reference_mean",
     "compute_subdominant_mode_loadings",
     "compute_true_nnls_weights",
+    "derive_subset_physics",
     "detect_rogue_agent",
     "detect_rogue_from_states",
     "evaluate_causal_echo_and_placebos",
@@ -201,6 +224,7 @@ __all__ = [
     "evaluate_descriptor_pair",
     "export_dynamics_threejs_html",
     "export_interactive_timeline_html",
+    "extract_causal_timeline_from_bundle",
     "extract_centroid_keywords",
     "extract_conformal_koopman_data",
     "extract_deliberation_integrity_data",
@@ -224,8 +248,12 @@ __all__ = [
     "perturb_split_long_turns",
     "plot_from_transcript_file",
     "predict_agent_trajectories",
+    "resolve_domain_hint",
     "run_directory_calibration",
     "sample_rff_weights",
+    "score_bundle_adaptive",
+    "snapshot_from_helmholtz",
+    "summarize_adaptive_verdicts",
     "render_concept_fields_dashboard",
     "render_concept_fields_video",
     "render_concept_flow_dashboard",

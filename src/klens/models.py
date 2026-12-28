@@ -37,6 +37,9 @@ class AlertConfig:
     helmholtz_decoupling_corr_limit: float = 0.25
     helmholtz_rotational_warning: float = 0.08
     helmholtz_well_shift_warning: float = 0.48
+    alert_on_adaptive_regime: bool = True
+    adaptive_alpha: float = 0.15
+    adaptive_domain_prior: str = "matched"
     enabled: bool = True
 
     def __post_init__(self):
@@ -183,6 +186,14 @@ class SpectralMetrics:
     helmholtz_curl_div_ratio: Optional[float] = None
     helmholtz_regime: str = ""
     helmholtz_caution_flags: List[dict] = field(default_factory=list)
+    adaptive_regime: str = ""
+    adaptive_severity: str = "none"
+    adaptive_conformal_p: Optional[float] = None
+    adaptive_mode1_score: Optional[float] = None
+    adaptive_mode2_score: Optional[float] = None
+    adaptive_echo_score: Optional[float] = None
+    adaptive_reason: str = ""
+    adaptive_action: str = ""
 
     def __post_init__(self):
         if self.orthogonal_agent_detected and not self.rogue_agent_detected:

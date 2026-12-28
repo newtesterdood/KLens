@@ -495,14 +495,17 @@ def compute_2d_edmd_helmholtz(
     half_extent: Optional[float] = None,
     grid_res: int = 18,
     num_rff: int = 48,
-    ridge_rho: float = 1e-2,
+    ridge_rho: Optional[float] = None,
+    kernel: str = "affine_rbf",
+    rbf_scale: float = 1.4,
+    rbf_weight: float = 0.5,
     seed: int = 42,
     lambda_2: Optional[float] = None,
     round_id: Optional[int] = None,
     thresholds: Optional[HelmholtzCautionThresholds] = None,
     extract_streamlines: bool = True,
 ) -> Optional[HelmholtzAnalysis]:
-    """Strictly causal 2D RFF-EDMD Koopman vector field + Helmholtz decomposition on any 2D trajectory tensor."""
+    """Strictly causal 2D Koopman vector field + Helmholtz decomposition on any 2D trajectory tensor."""
     traj = np.asarray(trajectories_2d, dtype=np.float64)
     if traj.ndim != 3 or traj.shape[0] < 2 or traj.shape[1] < 2 or traj.shape[2] != 2:
         return None
@@ -513,6 +516,13 @@ def compute_2d_edmd_helmholtz(
         else np.ones((T, N), dtype=bool)
     )
 
+    active_pts = traj[mask] if np.any(mask) else traj.reshape(-1, 2)
+    x_lo, x_hi = float(np.min(active_pts[:, 0])), float(np.max(active_pts[:, 0]))
+    y_lo, y_hi = float(np.min(active_pts[:, 1])), float(np.max(active_pts[:, 1]))
+    sx = max(x_hi - x_lo, 0.4)
+    sy = max(y_hi - y_lo, 0.4)
+    active_span = max(sx, sy, 0.4)
+
     if grid_x is not None and grid_y is not None:
         gx = np.asarray(grid_x, dtype=np.float64)
         gy = np.asarray(grid_y, dtype=np.float64)
@@ -521,15 +531,9 @@ def compute_2d_edmd_helmholtz(
         gx = np.linspace(-he, he, grid_res)
         gy = np.linspace(-he, he, grid_res)
     else:
-        active_pts = traj[mask] if np.any(mask) else traj.reshape(-1, 2)
-        x_lo, x_hi = float(np.min(active_pts[:, 0])), float(np.max(active_pts[:, 0]))
-        y_lo, y_hi = float(np.min(active_pts[:, 1])), float(np.max(active_pts[:, 1]))
-        sx = max(x_hi - x_lo, 0.4)
-        sy = max(y_hi - y_lo, 0.4)
         gx = np.linspace(x_lo - 0.22 * sx, x_hi + 0.22 * sx, grid_res)
         gy = np.linspace(y_lo - 0.22 * sy, y_hi + 0.22 * sy, grid_res)
 
-    # Center each round around active centroid to isolate disagreement dynamics
     centroids = np.zeros((T, 2), dtype=np.float64)
     for t in range(T):
         mt = mask[t]
@@ -554,20 +558,33 @@ def compute_2d_edmd_helmholtz(
             Vx = np.zeros_like(XX)
             Vy = np.zeros_like(YY)
         else:
-            W_f, b_f = sample_rff_weights(X_tr, num_rff=num_rff, seed=seed)
-            Psi_X = lift_state(X_tr, W_f, b_f)
             c_T = centroids[-1]
             probes = np.stack([XX.ravel() - c_T[0], YY.ravel() - c_T[1]], axis=1)
-            Psi_P = lift_state(probes, W_f, b_f)
-            n_obs = Psi_X.shape[1]
-            if Psi_X.shape[0] < n_obs:
-                K_mat = Psi_X @ Psi_X.T + ridge_rho * np.eye(Psi_X.shape[0])
-                alpha = np.linalg.solve(K_mat, Y_tr)
-                Y_pred = (Psi_P @ Psi_X.T) @ alpha
+            if kernel == "rff":
+                rho = 1e-2 if ridge_rho is None else float(ridge_rho)
+                W_f, b_f = sample_rff_weights(X_tr, num_rff=num_rff, seed=seed)
+                Psi_X = lift_state(X_tr, W_f, b_f)
+                Psi_P = lift_state(probes, W_f, b_f)
+                n_obs = Psi_X.shape[1]
+                if Psi_X.shape[0] < n_obs:
+                    K_mat = Psi_X @ Psi_X.T + rho * np.eye(Psi_X.shape[0])
+                    alpha = np.linalg.solve(K_mat, Y_tr)
+                    Y_pred = (Psi_P @ Psi_X.T) @ alpha
+                else:
+                    G_mat = Psi_X.T @ Psi_X + rho * np.eye(n_obs)
+                    W_out = np.linalg.solve(G_mat, Psi_X.T @ Y_tr)
+                    Y_pred = Psi_P @ W_out
             else:
-                G_mat = Psi_X.T @ Psi_X + ridge_rho * np.eye(n_obs)
-                W_out = np.linalg.solve(G_mat, Psi_X.T @ Y_tr)
-                Y_pred = Psi_P @ W_out
+                rho = 0.5 if ridge_rho is None else float(ridge_rho)
+                sig = max(float(rbf_scale) * active_span, 1e-3)
+                inv_2sig2 = 1.0 / (2.0 * sig * sig)
+                inv_span2 = 1.0 / (active_span * active_span)
+                d2_xx = np.sum((X_tr[:, None, :] - X_tr[None, :, :]) ** 2, axis=2)
+                d2_px = np.sum((probes[:, None, :] - X_tr[None, :, :]) ** 2, axis=2)
+                K_xx = (1.0 + (X_tr @ X_tr.T) * inv_span2) + float(rbf_weight) * np.exp(-d2_xx * inv_2sig2)
+                K_px = (1.0 + (probes @ X_tr.T) * inv_span2) + float(rbf_weight) * np.exp(-d2_px * inv_2sig2)
+                alpha = np.linalg.solve(K_xx + rho * np.eye(len(X_tr)), Y_tr)
+                Y_pred = K_px @ alpha
             disp = Y_pred - probes
             Vx = disp[:, 0].reshape(XX.shape)
             Vy = disp[:, 1].reshape(YY.shape)
@@ -587,19 +604,10 @@ def compute_2d_edmd_helmholtz(
     )
 
 
-def compute_streaming_helmholtz_from_Z(
+def project_Z_to_2d(
     Z: np.ndarray,
     appeared_mask: Optional[np.ndarray] = None,
-    *,
-    grid_res: int = 16,
-    num_rff: int = 48,
-    seed: int = 42,
-    lambda_2: Optional[float] = None,
-    round_id: Optional[int] = None,
-    thresholds: Optional[HelmholtzCautionThresholds] = None,
-    extract_streamlines: bool = False,
-) -> Optional[HelmholtzAnalysis]:
-    """Fast strictly-causal Helmholtz analysis directly from high-D Z (T, N, d) for LiveTranscriptStreamProcessor."""
+) -> Optional[Tuple[np.ndarray, np.ndarray]]:
     Z_arr = np.asarray(Z, dtype=np.float64)
     if Z_arr.ndim != 3 or Z_arr.shape[0] < 2 or Z_arr.shape[1] < 2:
         return None
@@ -623,6 +631,26 @@ def compute_streaming_helmholtz_from_Z(
         W_2 = np.zeros((2, d), dtype=np.float64)
         W_2[0] = vt[0]
     traj_2d = ((Z_arr.reshape(-1, d) - mu[None, :]) @ W_2.T).reshape(T, N, 2)
+    return traj_2d, mask
+
+
+def compute_streaming_helmholtz_from_Z(
+    Z: np.ndarray,
+    appeared_mask: Optional[np.ndarray] = None,
+    *,
+    grid_res: int = 16,
+    num_rff: int = 48,
+    seed: int = 42,
+    lambda_2: Optional[float] = None,
+    round_id: Optional[int] = None,
+    thresholds: Optional[HelmholtzCautionThresholds] = None,
+    extract_streamlines: bool = False,
+) -> Optional[HelmholtzAnalysis]:
+    """Fast strictly-causal Helmholtz analysis directly from high-D Z (T, N, d) for LiveTranscriptStreamProcessor."""
+    proj = project_Z_to_2d(Z, appeared_mask=appeared_mask)
+    if proj is None:
+        return None
+    traj_2d, mask = proj
     return compute_2d_edmd_helmholtz(
         traj_2d,
         appeared_mask=mask,

@@ -19,6 +19,11 @@ from typing import Any, Dict, List, Optional, Tuple
 import urllib.parse
 
 import klens
+from klens.adaptive_detector import (
+    AdaptiveDetectorConfig,
+    derive_subset_physics,
+    score_bundle_adaptive,
+)
 from klens.api.atlas import build_corpus_atlas, render_atlas_html
 from klens.api.stream_service import LiveAnalysisStore, StreamSessionManager
 from klens.representation_catalog import build_representation_catalog
@@ -881,6 +886,8 @@ def _analysis_summary_response(bundle: Dict[str, Any]) -> Dict[str, Any]:
         "workbench_url": f"/api/v1/analyses/{qid}/workbench",
         "monograph_url": f"/api/v1/analyses/{qid}/monograph",
         "shortcut_url": f"/api/v1/analyses/{qid}/shortcut",
+        "adaptive_url": f"/api/v1/analyses/{qid}/adaptive",
+        "subset_physics_url": f"/api/v1/analyses/{qid}/subset-physics",
         "rerun_url": f"/api/v1/analyses/{qid}/rerun",
     }
 
@@ -1141,6 +1148,27 @@ class _ObservatoryRequestHandler(BaseHTTPRequestHandler):
                         _rerun_analysis_payload(self._owner.analysis_store, aid, body),
                     )
                     return
+                if len(parts) == 5 and parts[4] == "adaptive":
+                    aid = parts[3]
+                    bundle = self._owner.analysis_store.get_bundle(aid)
+                    cfg_raw = body.get("config") if isinstance(body.get("config"), dict) else body
+                    cfg = AdaptiveDetectorConfig.from_dict(cfg_raw)
+                    res = score_bundle_adaptive(
+                        bundle,
+                        config=cfg,
+                        domain_hint=body.get("domain_hint"),
+                    )
+                    self._send_json(HTTPStatus.OK, res)
+                    return
+                if len(parts) == 5 and parts[4] == "subset-physics":
+                    aid = parts[3]
+                    bundle = self._owner.analysis_store.get_bundle(aid)
+                    speakers = body.get("speakers") or body.get("selected_speakers") or []
+                    if not isinstance(speakers, list) or not speakers:
+                        raise ValueError("'speakers' must be a non-empty list of speaker names.")
+                    res = derive_subset_physics(bundle, [str(s) for s in speakers])
+                    self._send_json(HTTPStatus.OK, res)
+                    return
 
             if path.startswith("/api/v1/replicate/"):
                 parts = [urllib.parse.unquote(p) for p in path.split("/") if p]
@@ -1153,10 +1181,15 @@ class _ObservatoryRequestHandler(BaseHTTPRequestHandler):
                 title = str(body.get("title") or "Live Deliberation")
                 dim = int(body.get("dim", 64))
                 novelty_threshold = float(body.get("novelty_threshold", 0.72))
+                domain = str(body.get("domain") or "dialogue")
+                ad_raw = body.get("adaptive_config") if isinstance(body.get("adaptive_config"), dict) else body
+                ad_cfg = AdaptiveDetectorConfig.from_dict(ad_raw)
                 session = self._owner.session_manager.create_session(
                     title=title,
                     dim=dim,
                     novelty_threshold=novelty_threshold,
+                    domain=domain,
+                    adaptive_config=ad_cfg,
                 )
                 sid = session.session_id
                 self._send_json(
@@ -1167,12 +1200,24 @@ class _ObservatoryRequestHandler(BaseHTTPRequestHandler):
                         "ws_url": f"/api/v1/streams/{sid}",
                         "sse_url": f"/api/v1/streams/{sid}/events",
                         "snapshot_url": f"/api/v1/streams/{sid}",
+                        "adaptive_url": f"/api/v1/streams/{sid}/adaptive",
                     },
                 )
                 return
 
             if path.startswith("/api/v1/streams/"):
                 parts = [urllib.parse.unquote(p) for p in path.split("/") if p]
+                if len(parts) == 5 and parts[4] == "adaptive":
+                    sid = parts[3]
+                    cfg_raw = body.get("config") if isinstance(body.get("config"), dict) else body
+                    cfg = AdaptiveDetectorConfig.from_dict(cfg_raw)
+                    res = self._owner.session_manager.update_adaptive_config(
+                        sid,
+                        cfg,
+                        domain_hint=body.get("domain_hint"),
+                    )
+                    self._send_json(HTTPStatus.OK, res)
+                    return
                 if len(parts) == 5 and parts[4] == "turns":
                     sid = parts[3]
                     speaker = str(body.get("speaker") or "").strip()
@@ -1893,6 +1938,31 @@ def create_fastapi_app(
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
+    @app.post("/api/v1/analyses/{analysis_id}/adaptive")
+    def run_adaptive_rescore(analysis_id: str, body: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        payload = body or {}
+        try:
+            bundle = analysis_store.get_bundle(analysis_id)
+            cfg_raw = payload.get("config") if isinstance(payload.get("config"), dict) else payload
+            cfg = AdaptiveDetectorConfig.from_dict(cfg_raw)
+            return score_bundle_adaptive(bundle, config=cfg, domain_hint=payload.get("domain_hint"))
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/v1/analyses/{analysis_id}/subset-physics")
+    def run_subset_physics(analysis_id: str, body: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        payload = body or {}
+        speakers = payload.get("speakers") or payload.get("selected_speakers") or []
+        if not isinstance(speakers, list) or not speakers:
+            raise HTTPException(status_code=400, detail="'speakers' must be a non-empty list of speaker names.")
+        try:
+            bundle = analysis_store.get_bundle(analysis_id)
+            return derive_subset_physics(bundle, [str(s) for s in speakers])
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
     @app.post("/api/v1/replicate/{paper_id}")
     def replicate_paper(paper_id: str, body: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         payload = body or {}
@@ -1906,10 +1976,17 @@ def create_fastapi_app(
     @app.post("/api/v1/streams")
     def create_stream(body: Optional[Dict[str, Any]] = None) -> JSONResponse:
         payload = body or {}
+        ad_raw = payload.get("adaptive_config") if isinstance(payload.get("adaptive_config"), dict) else payload
+        try:
+            ad_cfg = AdaptiveDetectorConfig.from_dict(ad_raw)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         session = session_manager.create_session(
             title=str(payload.get("title") or "Live Deliberation"),
             dim=int(payload.get("dim", 64)),
             novelty_threshold=float(payload.get("novelty_threshold", 0.72)),
+            domain=str(payload.get("domain") or "dialogue"),
+            adaptive_config=ad_cfg,
         )
         sid = session.session_id
         return JSONResponse(
@@ -1920,8 +1997,25 @@ def create_fastapi_app(
                 "ws_url": f"/api/v1/streams/{sid}",
                 "sse_url": f"/api/v1/streams/{sid}/events",
                 "snapshot_url": f"/api/v1/streams/{sid}",
+                "adaptive_url": f"/api/v1/streams/{sid}/adaptive",
             },
         )
+
+    @app.post("/api/v1/streams/{session_id}/adaptive")
+    def update_stream_adaptive(session_id: str, body: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        payload = body or {}
+        cfg_raw = payload.get("config") if isinstance(payload.get("config"), dict) else payload
+        try:
+            cfg = AdaptiveDetectorConfig.from_dict(cfg_raw)
+            return session_manager.update_adaptive_config(
+                session_id,
+                cfg,
+                domain_hint=payload.get("domain_hint"),
+            )
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.get("/api/v1/streams/{session_id}")
     def stream_snapshot(session_id: str) -> Dict[str, Any]:

@@ -16,6 +16,12 @@ import zlib
 
 import numpy as np
 
+from klens.adaptive_detector import (
+    AdaptiveDetectorConfig,
+    AdaptiveRegimeDetector,
+    resolve_domain_hint,
+    snapshot_from_helmholtz,
+)
 from klens.bundle import load_klens_bundle, load_z_sidecar, save_klens_bundle, save_z_sidecar
 from klens.causal_stream import (
     AdaptiveMacroBeatScheduler,
@@ -27,7 +33,7 @@ from klens.causal_stream import (
 )
 from klens.engine import AnalysisRequest, AnalysisResult, run_analysis
 from klens.helmholtz import compute_2d_edmd_helmholtz
-from klens.spectral import compute_koopman_metrics
+from klens.spectral import compute_effective_channels_k_star, compute_koopman_metrics
 from klens.vis import simulate_centroid_blending_counterfactual
 
 STREAM_DELTA_SCHEMA_VERSION = "klens.stream_delta.v1"
@@ -226,10 +232,13 @@ class LiveStreamSession:
     dim: int = 64
     novelty_threshold: float = 0.72
     rolling_window: int = 4
+    domain: str = "dialogue"
+    adaptive_config: Optional[AdaptiveDetectorConfig] = None
     ledger: CausalStreamLedger = dc_field(init=False)
     projector: ProcrustesOnlineProjector = dc_field(init=False)
     field: AdditivePotentialField = dc_field(init=False)
     vectorizer: IncrementalHashingVectorizer = dc_field(init=False)
+    adaptive_detector: AdaptiveRegimeDetector = dc_field(init=False)
     created_at_utc: str = dc_field(
         default_factory=lambda: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     )
@@ -249,6 +258,11 @@ class LiveStreamSession:
             n_grid=25, half_extent=3.5, sigma=0.65, rescale_trigger=0.85
         )
         self.vectorizer = IncrementalHashingVectorizer(dim=self.dim)
+        self._domain_hint = resolve_domain_hint(self.domain)
+        self.adaptive_detector = AdaptiveRegimeDetector(
+            config=self.adaptive_config or AdaptiveDetectorConfig(),
+            domain_hint=self._domain_hint,
+        )
         self._utterance_vectors: List[np.ndarray] = []
         self._latest_speaker_vectors: Dict[str, np.ndarray] = {}
         self._latest_coords: Optional[np.ndarray] = None
@@ -257,14 +271,36 @@ class LiveStreamSession:
         self._no_novel_streak: int = 0
         self._total_novel_turns: int = 0
         self._total_utterance_turns: int = 0
+        self._initial_spread: Optional[float] = None
         self._last_beat_id: int = 0
         self._spectral_summary: Optional[Dict[str, Any]] = None
         self._helmholtz_payload: Optional[Dict[str, Any]] = None
+        self._adaptive_verdict: Optional[Dict[str, Any]] = None
+        self._adaptive_history: List[Dict[str, Any]] = []
+        self._last_adaptive_code: str = ""
         self._beat_speaker_xy: Dict[int, Dict[str, Tuple[float, float]]] = {}
         self._last_helmholtz_codes: set[str] = set()
         self._deltas: List[Dict[str, Any]] = []
         self._intervention_history: List[Dict[str, Any]] = []
         self._card_counter: int = 0
+
+    def update_adaptive_config(
+        self,
+        config: AdaptiveDetectorConfig,
+        *,
+        domain_hint: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        with self._lock:
+            if domain_hint is not None:
+                self._domain_hint = resolve_domain_hint(domain_hint)
+            self.adaptive_config = config
+            self.adaptive_detector.reconfigure(config, domain_hint=self._domain_hint)
+            return {
+                "session_id": self.session_id,
+                "domain_hint": self._domain_hint,
+                "config": config.to_dict(),
+                "latest_verdict": self._adaptive_verdict,
+            }
 
     def push_turn(
         self,
@@ -364,6 +400,8 @@ class LiveStreamSession:
                 tier = 2
 
             spread = self._compute_speaker_spread()
+            if self._initial_spread is None and spread > 1e-6:
+                self._initial_spread = spread
             rolling_novelty = (
                 sum(1 for flag in self._novelty_history if flag)
                 / float(len(self._novelty_history))
@@ -429,6 +467,51 @@ class LiveStreamSession:
                     )
                     if h_res is not None:
                         self._helmholtz_payload = h_res.to_payload(include_grids=True, decimals=4)
+                        active_last = state.Z_cf[-1, state.present_mask[-1]] if np.any(state.present_mask[-1]) else state.Z_cf[-1]
+                        k_star_live = float(compute_effective_channels_k_star(active_last)) if len(active_last) >= 2 else 1.0
+                        cum_novelty = (
+                            float(self._total_novel_turns) / float(max(1, self._total_utterance_turns))
+                        )
+                        drop_frac = (
+                            max(0.0, 1.0 - spread / max(self._initial_spread, 1e-6))
+                            if self._initial_spread is not None
+                            else 0.0
+                        )
+                        fcr_live = float(np.clip(drop_frac * (1.0 - cum_novelty), 0.0, 1.0))
+                        ad_snap = snapshot_from_helmholtz(
+                            round_id=current_beat,
+                            helmholtz=h_res,
+                            traj_2d=traj_2d,
+                            appeared_mask=mask_2d,
+                            lambda_2=float(abs_l2),
+                            k_star=k_star_live,
+                            fcr_causal=fcr_live,
+                            novelty_rate=novelty_rate,
+                            spread_d=spread,
+                        )
+                        ad_verdict = self.adaptive_detector.step(ad_snap, domain_hint=self._domain_hint)
+                        self._adaptive_verdict = ad_verdict.to_dict()
+                        self._adaptive_history.append(self._adaptive_verdict)
+                        if ad_verdict.severity in ("advisory", "critical"):
+                            if ad_verdict.regime != self._last_adaptive_code:
+                                self._card_counter += 1
+                                ad_card = {
+                                    "card_id": f"{self.session_id}-card-{self._card_counter}",
+                                    "code": ad_verdict.regime,
+                                    "severity": "critical" if ad_verdict.severity == "critical" else "warning",
+                                    "title": f"Adaptive Conformal Alert: {ad_verdict.regime.replace('_', ' ').title()}",
+                                    "message": f"{ad_verdict.reason} (conformal p={ad_verdict.conformal_p:.3f})",
+                                    "recommended_prompt": ad_verdict.action,
+                                    "paper_id": "2610.28285",
+                                    "round_id": int(current_beat),
+                                    "conformal_p": ad_verdict.conformal_p,
+                                }
+                                intervention_cards.append(ad_card)
+                                self._intervention_history.append(ad_card)
+                            self._last_adaptive_code = ad_verdict.regime
+                        else:
+                            self._last_adaptive_code = ""
+
                         new_codes = {str(f["code"]) for f in h_res.caution_flags}
                         for flag in h_res.caution_flags:
                             if str(flag["code"]) not in self._last_helmholtz_codes:
@@ -510,6 +593,7 @@ class LiveStreamSession:
                         if self._helmholtz_payload
                         else None
                     ),
+                    "adaptive": self._adaptive_verdict,
                 },
                 "intervention_cards": intervention_cards,
             }
@@ -596,6 +680,12 @@ class LiveStreamSession:
                 "speakers": list(self.ledger.speakers()),
                 "warmup": warmup,
                 "latest_delta": latest,
+                "adaptive": {
+                    "domain_hint": self._domain_hint,
+                    "config": self.adaptive_detector.cfg.to_dict(),
+                    "latest_verdict": self._adaptive_verdict,
+                    "history": list(self._adaptive_history[-24:]),
+                },
                 "intervention_history": list(self._intervention_history),
             }
 
@@ -613,6 +703,8 @@ class StreamSessionManager:
         session_id: Optional[str] = None,
         dim: int = 64,
         novelty_threshold: float = 0.72,
+        domain: str = "dialogue",
+        adaptive_config: Optional[AdaptiveDetectorConfig] = None,
     ) -> LiveStreamSession:
         sid = str(session_id or uuid.uuid4().hex[:12])
         with self._lock:
@@ -623,10 +715,22 @@ class StreamSessionManager:
                 title=str(title or "Live Deliberation"),
                 dim=dim,
                 novelty_threshold=novelty_threshold,
+                domain=str(domain or "dialogue"),
+                adaptive_config=adaptive_config,
             )
             self._sessions[sid] = session
             self._subscribers[sid] = []
             return session
+
+    def update_adaptive_config(
+        self,
+        session_id: str,
+        config: AdaptiveDetectorConfig,
+        *,
+        domain_hint: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        session = self.get_session(session_id)
+        return session.update_adaptive_config(config, domain_hint=domain_hint)
 
     def get_session(self, session_id: str) -> LiveStreamSession:
         with self._lock:

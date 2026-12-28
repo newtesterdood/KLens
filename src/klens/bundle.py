@@ -2814,9 +2814,20 @@ def build_klens_bundle(
         "contours": terrain_raw["contours"],
     }
 
-    # Causal per-round 3D-aligned Helmholtz Koopman potential & caution stream
+    # Causal per-round 3D-aligned Helmholtz Koopman potential & adaptive conformal regime stream
     helmholtz_timeline: List[Dict[str, object]] = []
+    adaptive_timeline: List[Dict[str, object]] = []
+    adaptive_summary: Dict[str, object] = {}
     if T >= 2 and N >= 2:
+        from klens.adaptive_detector import (
+            AdaptiveDetectorConfig,
+            AdaptiveRegimeDetector,
+            AdaptiveRoundVerdict,
+            compute_perimeter_watchlist,
+            resolve_domain_hint,
+            snapshot_from_helmholtz,
+            summarize_adaptive_verdicts,
+        )
         from klens.helmholtz import compute_2d_edmd_helmholtz
 
         he_3d = float(terrain_out["half_extent"])
@@ -2832,10 +2843,23 @@ def build_klens_bundle(
             for a in all_alerts
             if isinstance(a, dict)
         }
+        domain_hint = resolve_domain_hint(domain)
+        ad_cfg = (
+            AdaptiveDetectorConfig.from_dict(processor.adaptive_detector.cfg.to_dict())
+            if hasattr(processor, "adaptive_detector") and processor.adaptive_detector is not None
+            else AdaptiveDetectorConfig()
+        )
+        ad_det = AdaptiveRegimeDetector(config=ad_cfg, domain_hint=domain_hint)
+        ad_verdicts: List[AdaptiveRoundVerdict] = []
+        nov_rates = list(integrity_data.get("round_novelty_rates") or [])
+        norm_dis = list(integrity_data.get("normalized_disagreement") or [])
+        final_fcr = float(integrity_data.get("false_consensus_risk") or 0.0)
+
         for ti, r_ent in enumerate(round_entries):
             r_id_h = int(r_ent["round_id"])
             if ti == 0:
                 r_ent["helmholtz"] = None
+                r_ent["adaptive_verdict"] = None
                 continue
             lam_t = float(r_ent["lambda_2"]) if r_ent.get("lambda_2") is not None else None
             h_t = compute_2d_edmd_helmholtz(
@@ -2851,6 +2875,7 @@ def build_klens_bundle(
             )
             if h_t is None:
                 r_ent["helmholtz"] = None
+                r_ent["adaptive_verdict"] = None
                 continue
             h_payload = h_t.to_payload(include_grids=True, decimals=4)
             r_ent["helmholtz"] = h_payload
@@ -2865,6 +2890,54 @@ def build_klens_bundle(
                     "caution_codes": [str(f["code"]) for f in h_payload["caution_flags"]],
                 }
             )
+            nov_t = float(nov_rates[ti]) if ti < len(nov_rates) and nov_rates[ti] is not None else 0.5
+            if len(norm_dis) > ti and norm_dis[0] and norm_dis[ti] is not None:
+                drop_frac = max(0.0, 1.0 - float(norm_dis[ti]) / max(float(norm_dis[0]), 1e-6))
+                mean_nov = (
+                    float(np.mean([float(x) for x in nov_rates[: ti + 1] if x is not None]))
+                    if nov_rates
+                    else 0.5
+                )
+                fcr_causal = float(np.clip(drop_frac * (1.0 - mean_nov), 0.0, 1.0))
+            else:
+                fcr_causal = final_fcr * ((ti + 1) / T)
+            if ti == T - 1:
+                fcr_causal = final_fcr
+
+            ad_snap = snapshot_from_helmholtz(
+                round_id=r_id_h,
+                helmholtz=h_t,
+                traj_2d=traj_3d_xz[: ti + 1],
+                appeared_mask=present_mask[: ti + 1],
+                lambda_2=lam_t if lam_t is not None else 0.95,
+                k_star=float(r_ent.get("k_star") if r_ent.get("k_star") is not None else 1.5),
+                fcr_causal=fcr_causal,
+                novelty_rate=nov_t,
+                spread_d=float(r_ent.get("spread_D") or 0.0),
+            )
+            verdict_t = ad_det.step(ad_snap, domain_hint=domain_hint)
+            ad_verdicts.append(verdict_t)
+            v_dict = verdict_t.to_dict()
+            r_ent["adaptive_verdict"] = v_dict
+            adaptive_timeline.append(v_dict)
+
+            if verdict_t.severity in ("advisory", "critical"):
+                akey_ad = (r_id_h, verdict_t.regime)
+                if akey_ad not in seen_alert_keys:
+                    seen_alert_keys.add(akey_ad)
+                    det_ad = {
+                        "round_id": r_id_h,
+                        "code": verdict_t.regime,
+                        "level": "CRITICAL" if verdict_t.severity == "critical" else "WARNING",
+                        "message": f"{verdict_t.reason} [conformal p={verdict_t.conformal_p:.3f}]",
+                        "action": verdict_t.action,
+                        "paper_id": "2610.28285",
+                        "metric_value": verdict_t.conformal_p,
+                    }
+                    r_ent["alert_details"].append(det_ad)
+                    r_ent["alerts"].append(verdict_t.regime)
+                    all_alerts.append(det_ad)
+
             for flag in h_payload["caution_flags"]:
                 akey = (r_id_h, str(flag["code"]))
                 if akey not in seen_alert_keys:
@@ -2881,6 +2954,31 @@ def build_klens_bundle(
                     r_ent["alerts"].append(str(flag["code"]))
                     all_alerts.append(det)
 
+        anchor_map = {
+            str(p.get("speaker") or p.get("name")): float(p.get("anchor_score") or 0.0)
+            for p in (geometry_audit.get("speaker_profiles") or [])
+            if isinstance(p, dict)
+        }
+        turns_map = {
+            str(s.get("name")): int(s.get("turns_spoken") or 0)
+            for s in speaker_entries
+            if isinstance(s, dict)
+        }
+        watchlist = compute_perimeter_watchlist(
+            traj_3d_xz,
+            present_mask,
+            speakers,
+            ad_cfg,
+            anchor_scores=anchor_map,
+            turns_spoken=turns_map,
+        )
+        adaptive_summary = summarize_adaptive_verdicts(
+            ad_verdicts,
+            config=ad_cfg,
+            domain_hint=domain_hint,
+            watchlist=watchlist,
+        )
+
     summary = dict(dyn["summary"])
     bas_h = basins_data.get("helmholtz") if isinstance(basins_data, dict) else None
     if isinstance(bas_h, dict):
@@ -2890,6 +2988,11 @@ def build_klens_bundle(
         summary["helmholtz_curl_div_ratio"] = bas_h.get("curl_to_div_ratio")
         summary["helmholtz_regime"] = bas_h.get("regime")
         summary["helmholtz_caution_codes"] = [str(f["code"]) for f in (bas_h.get("caution_flags") or [])]
+    if adaptive_summary:
+        summary["adaptive_regime"] = adaptive_summary.get("peak_regime")
+        summary["adaptive_severity"] = adaptive_summary.get("peak_severity")
+        summary["adaptive_min_conformal_p"] = adaptive_summary.get("min_conformal_p")
+        summary["adaptive_final_regime"] = adaptive_summary.get("final_regime")
     spread_ratio = float(summary.get("spread_ratio_final_to_init", 1.0))
     summary["spread_ratio"] = spread_ratio
     summary["k_star_delta_terminal"] = channels_analysis.summary.get("terminal_k_star_delta")
@@ -3116,6 +3219,8 @@ def build_klens_bundle(
         "rounds": round_entries,
         "alerts": all_alerts,
         "helmholtz_timeline": helmholtz_timeline,
+        "adaptive_timeline": adaptive_timeline,
+        "adaptive_summary": adaptive_summary,
         "terrain": terrain_out,
         "dspace_summaries": {
             "pairwise_cos_start": cos_start.tolist(),
